@@ -26,6 +26,7 @@
 #include "motor.h"
 #include "web_ui.h"
 #include "pwm.h"
+#include "ble.h"
 
 #define FW_VERSION "1.0.0"
 
@@ -101,6 +102,15 @@ static bool     rebootNeeded = false;
 static bool     apMode = false;
 static uint32_t apStaOkSince = 0;
 static uint32_t staLostSince = 0;
+
+// Bluetooth
+static uint32_t bleT0 = 0;          // Start von Bluetooth
+static uint32_t bleStaSince = 0;    // seit wann WLAN verbunden ist
+static String   bleWifiReq;         // WLAN-Daten aus der App (vom BLE-Task)
+static String   bleWifiState;       // "", "connecting", "ok", "fail", "key"
+static String   bleTrySsid, bleTryPass;
+static uint32_t bleTryT0 = 0;
+static int      bleLeft = 0;        // Sekunden bis Bluetooth aus
 static uint32_t ledTestStart = 0;
 static uint32_t rebootAt = 0;
 static uint32_t stirIntervalStart = 0;
@@ -341,7 +351,7 @@ static void ntcUpdate() {
 
 // ---------------------------------------------------------------- Lüfter-Tacho (optional)
 static volatile uint32_t tachoCount = 0;
-static void IRAM_ATTR tachoIsr() { tachoCount++; }
+static void IRAM_ATTR tachoIsr() { tachoCount = tachoCount + 1; }
 static int fanRpm = -1;  // -1 = kein Tacho
 
 static void tachoUpdate() {
@@ -819,6 +829,11 @@ static void buildStatus() {
   w["rssi"] = WiFi.RSSI();
   w["ssid"] = WiFi.SSID();
 
+  JsonObject bl = d["ble"].to<JsonObject>();
+  bl["on"] = bleActive();
+  bl["left"] = bleActive() ? bleLeft : 0;
+  bl["client"] = bleClientConnected();
+
   d["phase"] = PHASE_ID[run.ph];
   d["phaseText"] = PHASE_TXT[run.ph];
   d["progress"] = runProgress();
@@ -930,7 +945,8 @@ static void wifiBegin() {
   }
   if (WiFi.status() == WL_CONNECTED) Serial.printf("[wifi] Verbunden, IP %s\n", WiFi.localIP().toString().c_str());
   else startAP();
-  WiFi.setSleep(false);
+  // Mit aktivem Bluetooth muss das WLAN-Modem schlafen dürfen (sonst Absturz), danach volle Leistung
+  WiFi.setSleep(bleActive());
   if (MDNS.begin(cfg.hostname.c_str())) MDNS.addService("http", "tcp", 80);
 }
 
@@ -946,6 +962,110 @@ static void wifiUpdate() {
     if (!staLostSince) staLostSince = now;
     if (now - staLostSince > 60000) startAP();  // nach 1 min ohne WLAN Setup-AP an
   } else staLostSince = 0;
+}
+
+// ======================================================================= Bluetooth
+static String deviceName() {
+  char name[32];
+  snprintf(name, sizeof name, "Frostfutter-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
+  return name;
+}
+
+// Aufrufe aus dem BLE-Task: nur puffern, Verarbeitung in loop()
+static void bleWifiWrite(const String& json) {
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  bleWifiReq = json;
+  xSemaphoreGive(mtx);
+}
+
+static void bleCmdWrite(const String& json) {
+  JsonDocument d;
+  if (deserializeJson(d, json)) return;
+  if (cfg.apPass != (d["key"] | "")) return;  // Setup-Passwort nötig
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  if (cmdQueue.size() < 20) cmdQueue.push_back(json);
+  xSemaphoreGive(mtx);
+}
+
+static void bleStart() {
+  if (!cfg.bleEnabled) return;
+  bleT0 = millis();
+  bleBegin(deviceName().c_str(), bleWifiWrite, bleCmdWrite);
+}
+
+static void bleUpdate(uint32_t now) {
+  if (!bleActive()) return;
+
+  // Neues WLAN aus der App: verbinden testen, erst bei Erfolg speichern
+  String req;
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  req = bleWifiReq;
+  bleWifiReq = "";
+  xSemaphoreGive(mtx);
+  if (req.length() && !bleTryT0) {
+    JsonDocument d;
+    if (!deserializeJson(d, req)) {
+      if (cfg.apPass != (d["key"] | "")) bleWifiState = "key";
+      else if (!String(d["ssid"] | "").length()) bleWifiState = "fail";
+      else {
+        bleTrySsid = d["ssid"] | "";
+        bleTryPass = d["pass"] | "";
+        Serial.printf("[ble] Teste WLAN '%s'\n", bleTrySsid.c_str());
+        WiFi.mode(apMode ? WIFI_AP_STA : WIFI_STA);
+        WiFi.disconnect(false);
+        WiFi.begin(bleTrySsid.c_str(), bleTryPass.c_str());
+        bleTryT0 = now ? now : 1;
+        bleWifiState = "connecting";
+      }
+    }
+  }
+  bool sta = WiFi.status() == WL_CONNECTED;
+  if (bleTryT0) {
+    if (sta && WiFi.SSID() == bleTrySsid) {
+      cfg.ssid = bleTrySsid;
+      cfg.pass = bleTryPass;
+      configSave();
+      configDirty = true;
+      bleWifiState = "ok";
+      bleTryT0 = 0;
+      Serial.printf("[ble] WLAN gespeichert, IP %s\n", WiFi.localIP().toString().c_str());
+    } else if (now - bleTryT0 > 20000) {
+      bleWifiState = "fail";
+      bleTryT0 = 0;
+      if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());  // altes WLAN wieder
+      else if (!apMode) startAP();
+    }
+  }
+
+  // Abschaltzeit: mit WLAN x s nach Verbindung, ohne WLAN x s nach dem Start
+  if (sta && !bleTryT0) {
+    if (!bleStaSince) bleStaSince = now;
+  } else bleStaSince = 0;
+  uint32_t off = bleStaSince ? bleStaSince + cfg.bleWifiSec * 1000UL : bleT0 + cfg.bleNoWifiSec * 1000UL;
+  int32_t left = (int32_t)(off - now);
+  // Solange die App verbunden ist oder ein WLAN getestet wird, warten (höchstens 5 min nach Start)
+  bool busy = bleClientConnected() || bleTryT0;
+  if (busy && now - bleT0 < 300000 && left < 3000) left = 3000;
+  bleLeft = max<int32_t>(0, left / 1000);
+  if (left <= 0) {
+    bleEnd();
+    WiFi.setSleep(false);
+    return;
+  }
+
+  JsonDocument i;
+  i["name"] = deviceName();
+  i["host"] = cfg.hostname;
+  i["sta"] = sta;
+  i["ip"] = sta ? WiFi.localIP().toString() : String("");
+  i["ssid"] = sta ? WiFi.SSID() : cfg.ssid;
+  i["ap"] = apMode;
+  i["fw"] = FW_VERSION;
+  i["left"] = bleLeft;
+  i["wifi"] = bleWifiState;
+  String js;
+  serializeJson(i, js);
+  bleSetInfo(js);
 }
 
 // ======================================================================= Webserver
@@ -1079,6 +1199,7 @@ void setup() {
   strip.clear();
   strip.show();
 
+  bleStart();  // vor dem WLAN, damit die App das Gerät auch während des Verbindens findet
   wifiBegin();
   configTzTime(cfg.tz.c_str(), cfg.ntp.c_str());
   setupServer();
@@ -1129,6 +1250,7 @@ void loop() {
     for (int i = 0; i < MAX_NTC; i++) alarmActive |= ntcs[i].alarm;
     alarmActive |= hotTrip;
     resLow = cfg.reservoirMl > 0 && stats.remaining < cfg.warnMl;
+    bleUpdate(now);
   }
   if (now - tLed >= 33) {
     tLed = now;

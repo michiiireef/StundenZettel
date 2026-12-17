@@ -44,6 +44,10 @@ struct SchedCfg {
 struct Config {
   // --- WLAN / System
   String ssid, pass, hostname, apPass, tz, ntp;
+  // Bluetooth (BLE) nach dem Start: WLAN-Einrichtung und Status über die App
+  bool     bleEnabled;
+  uint16_t bleWifiSec;    // aus nach x s, sobald WLAN verbunden
+  uint16_t bleNoWifiSec;  // aus nach x s, wenn kein WLAN
 
   // --- H-Brücke
   MotorCfg stir;

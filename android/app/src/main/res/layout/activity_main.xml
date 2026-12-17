@@ -144,10 +144,22 @@
             </LinearLayout>
 
             <Button
-                android:id="@+id/apMode"
+                android:id="@+id/bleSetup"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:layout_marginTop="16dp"
+                android:background="@drawable/bg_button_primary"
+                android:stateListAnimator="@null"
+                android:text="Über Bluetooth einrichten"
+                android:textAllCaps="false"
+                android:textColor="@color/text"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/apMode"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_button"
                 android:stateListAnimator="@null"
                 android:text="Ersteinrichtung über Setup-WLAN (192.168.4.1)"

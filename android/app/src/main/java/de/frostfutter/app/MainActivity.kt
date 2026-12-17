@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private val found = HashSet<String>()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var currentBase: String? = null
+    private lateinit var bleSetup: BleSetup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +74,13 @@ class MainActivity : Activity() {
             tryConnect("http://192.168.4.1", remember = false, ap = true)
         }
         findViewById<Button>(R.id.demo).setOnClickListener { openDemo() }
+        bleSetup = BleSetup(this) { url ->
+            prefs.url = url
+            Net.bindToWifi(this, false)
+            address.setText(url.removePrefix("http://"))
+            tryConnect(url, remember = true, ap = false)
+        }
+        findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
 
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.notify
@@ -175,6 +183,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Activity-API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == BleSetup.REQ_PERM) {
+            bleSetup.resume()
+            return
+        }
         if (requestCode == 2) {
             val r = if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null
             fileCallback?.onReceiveValue(r)
@@ -183,6 +195,11 @@ class MainActivity : Activity() {
         }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BleSetup.REQ_PERM) bleSetup.resume()
     }
 
     private fun connectManual() {

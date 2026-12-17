@@ -2,6 +2,7 @@
 {
 const T0=Date.now(),now=()=>Date.now();
 const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apPass:'',tz:'CET-1CEST,M3.5.0,M10.5.0/3',ntp:'pool.ntp.org'},
+ ble:{enabled:true,wifiSec:10,noWifiSec:60},
  stir:{in1:25,in2:26,en:-1,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600},
  pump:{in1:18,in2:19,en:-1,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
@@ -71,6 +72,7 @@ function nextDose(){const d=new Date(),nm=d.getHours()*60+d.getMinutes(),today=(
 let lastKey=-1;setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),k=m;if(k==lastKey)return;lastKey=k;const b=1<<((d.getDay()+6)%7);cfg.sched.forEach((s,i)=>{if(s.enabled&&s.min==m&&(s.days&b))startDose(s.ml,'Zeitplan '+(i+1))})},1000);
 function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idle',dosing=['prestir','settle','pump','retract'].includes(st.ph);
  return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',
+ ble:(()=>{const up=(Date.now()-T0)/1000,l=Math.round(cfg.ble.wifiSec-up);return {on:cfg.ble.enabled&&l>0,left:Math.max(0,l),client:false}})(),
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
  doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,

@@ -27,6 +27,8 @@ Firmware für einen Frostfutter-Dosierautomaten mit Weboberfläche. Die Oberflä
 5. Unter **System → WLAN** dein WLAN eintragen, speichern und neu starten.
 6. Danach erreichst du die Oberfläche unter **http://frostfutter.local** oder unter der IP-Adresse (steht im seriellen Monitor bzw. im Router).
 
+**Arduino IDE:** Ordner `Frostfutter` aus `Frostfutter-ArduinoIDE.zip` öffnen. Board „ESP32 Dev Module“, Partition Scheme „Minimal SPIFFS (1.9MB APP with OTA)“. Bibliotheken über den Bibliotheksverwalter: **ArduinoJson** (Benoit Blanchon), **Adafruit NeoPixel**, **ESP Async WebServer** und **Async TCP** (beide ESP32Async), **NimBLE-Arduino** (h2zero). Getestet: Kompilieren mit ESP32-Core 3.3.4 und 4.0.0.
+
 **Als App auf dem Handy:** Seite öffnen, dann im Browsermenü „Zum Startbildschirm hinzufügen“ wählen.
 
 ## Platine Frostfutter CTRL v2.2 – Pinbelegung (Standard)
@@ -113,6 +115,16 @@ Die Kalibrierung gilt für die eingestellte Pumpengeschwindigkeit. Wenn du die G
 ## Ohne ESP32 testen (Demo)
 
 `demo.html` mit einem Doppelklick im Browser öffnen. Die Oberfläche läuft dann mit einem simulierten ESP32. Nach Änderungen an `src/web_ui.h` erzeugst du die Demo neu mit `python3 tools/make_demo.py`.
+
+## Bluetooth
+
+Nach dem Einschalten ist Bluetooth (BLE) kurz an, damit die Android-App den Automaten findet und das WLAN einrichten kann („Über Bluetooth einrichten“):
+
+- **mit WLAN-Verbindung:** aus 10 s nachdem das WLAN verbunden ist
+- **ohne WLAN:** aus 60 s nach dem Start
+- **App verbunden oder WLAN-Test läuft:** wartet, höchstens 5 min nach dem Start
+
+Danach wird Bluetooth komplett abgeschaltet und sein Speicher freigegeben, damit WLAN und Webserver stabil laufen. Zeiten und Ein/Aus unter **System → Bluetooth**. Neue WLAN-Daten werden erst getestet und nur bei Erfolg gespeichert; das Senden erfordert das Setup-Passwort (Standard `frostfutter`).
 
 ## Android-App
 

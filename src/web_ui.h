@@ -506,6 +506,15 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="mut">Ohne WLAN-Verbindung öffnet das Gerät den Access-Point „Frostfutter-XXXX“ (Standardpasswort „frostfutter“), Oberfläche dann unter http://192.168.4.1</div>
  </div>
  <div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Bluetooth</h2>
+  <div class="row"><label>Bluetooth nach dem Start</label><input type="checkbox" data-k="ble.enabled"></div>
+  <div class="row"><label>Mit WLAN aus nach</label><div class="in"><input type="number" data-k="ble.wifiSec" min="5" max="600" step="1"><span class="unit">s</span></div></div>
+  <div class="row"><label>Ohne WLAN aus nach</label><div class="in"><input type="number" data-k="ble.noWifiSec" min="10" max="600" step="1"><span class="unit">s</span></div></div>
+  <div class="kv" id="bleInfo"></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+  <div class="mut">Bluetooth ist nur kurz nach dem Start an: zum Einrichten des WLANs mit der App. Danach wird es abgeschaltet und sein Speicher freigegeben, damit WLAN und Webserver stabil laufen. Ist die App verbunden, wartet es (höchstens 5 min nach dem Start). Wieder an: nach einem Neustart.</div>
+ </div>
+ <div class="card">
   <h2>Info</h2>
   <div class="kv" id="sysInfo"></div>
   <div class="btns"><button class="b" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Neustart</button><button class="b r" onclick="if(confirm('Alle Einstellungen und Kalibrierungen löschen?'))cmd({cmd:'factory'})">Werkseinstellungen</button></div>
@@ -687,6 +696,7 @@ function render(){const s=S;$('#conn').classList.add('on');
  anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
  $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':'Automatik aktiv';
  $('#reboot').style.display=s.rebootNeeded?'block':'none';
+ if($('#bleInfo')){const bl=s.ble||{};$('#bleInfo').innerHTML=`<span>Status</span><b>${bl.on?(bl.client?'an, App verbunden':'an, aus in '+bl.left+' s'):'aus'}</b>`}
  const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>`;
  if(s.cal.done){const c=calCard(s.cal.dir);$('.calRes',c).textContent=`Lauf beendet nach ${f(s.cal.sec,1)} s – gemessene Menge eintragen und speichern.`}
  if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}

@@ -10,6 +10,9 @@ void configDefaults(Config& c) {
   c.pass = "";
   c.hostname = "frostfutter";
   c.apPass = "frostfutter";
+  c.bleEnabled = true;
+  c.bleWifiSec = 10;
+  c.bleNoWifiSec = 60;
   c.tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   c.ntp = "pool.ntp.org";
 
@@ -138,6 +141,11 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   w["apPass"] = withSecrets ? c.apPass : String("");
   w["tz"] = c.tz;
   w["ntp"] = c.ntp;
+
+  JsonObject bl = o["ble"].to<JsonObject>();
+  bl["enabled"] = c.bleEnabled;
+  bl["wifiSec"] = c.bleWifiSec;
+  bl["noWifiSec"] = c.bleNoWifiSec;
 
   JsonObject s = o["stir"].to<JsonObject>();
   motorToJson(c.stir, s);
@@ -305,6 +313,13 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rd(w["tz"], c.tz);
     rd(w["ntp"], c.ntp);
     if (old != c.ssid + "|" + c.pass + "|" + c.hostname + "|" + c.apPass) reboot = true;
+  }
+
+  JsonObjectConst bl = o["ble"].as<JsonObjectConst>();
+  if (!bl.isNull()) {
+    rd(bl["enabled"], c.bleEnabled);
+    rdClamp(bl["wifiSec"], c.bleWifiSec, 5, 600);
+    rdClamp(bl["noWifiSec"], c.bleNoWifiSec, 10, 600);
   }
 
   JsonObjectConst s = o["stir"].as<JsonObjectConst>();
