@@ -1,0 +1,19 @@
+name: Android-App bauen
+on:
+  push:
+    paths: ['android/**', 'src/web_ui.h', 'tools/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - run: python3 tools/make_demo.py
+      - run: cd android && chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frostfutter-App
+          path: android/app/build/outputs/apk/release/*.apk

@@ -763,7 +763,7 @@ function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v
  $('#pinWarn').innerHTML=[...new Set(w)].join('<br>');return w}
 function savePins(){const w=checkPins();if(w.some(x=>x.includes('mehrfach'))&&!confirm('Pins sind mehrfach belegt. Trotzdem speichern?'))return;
  const o={};$$('select.pin').forEach(s=>setP(o,s.dataset.k,+s.value));saveCfg(o);setTimeout(()=>{cmd({cmd:'reboot'});toast('Neustart...')},600)}
-function exportCfg(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C,null,1)],{type:'application/json'}));a.download='frostfutter-config.json';a.click()}
+function exportCfg(){if(window.FrostfutterApp){FrostfutterApp.share('frostfutter-config.json',JSON.stringify(C,null,1));return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C,null,1)],{type:'application/json'}));a.download='frostfutter-config.json';a.click()}
 function importCfg(inp){const fl=inp.files[0];if(!fl)return;fl.text().then(t=>{const o=JSON.parse(t);if(o.wifi){delete o.wifi.pass;delete o.wifi.apPass}saveCfg(o);toast('Importiert')}).catch(()=>toast('Datei ungültig'))}
 function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');return}const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);
  x.upload.onprogress=e=>$('#fwBar').style.width=(e.loaded/e.total*100)+'%';x.onload=()=>toast(x.responseText);x.onerror=()=>toast('Upload fehlgeschlagen');x.open('POST','/update');x.send(fd)}

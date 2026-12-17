@@ -14,4 +14,8 @@ sim = (root / 'tools' / 'demo_sim.js').read_text(encoding='utf-8')
 html = html.replace('<script>\nconst $=', '<script>\n' + sim + '\n</script>\n<script>\nconst $=', 1)
 html = html.replace('<main>', '<main>\n<div class="info" style="text-align:center">Demo-Modus – alle Werte sind simuliert, kein ESP32 verbunden.</div>', 1)
 (root / 'demo.html').write_text(html, encoding='utf-8')
+assets = root / 'android' / 'app' / 'src' / 'main' / 'assets'
+if assets.parent.is_dir():
+    assets.mkdir(exist_ok=True)
+    (assets / 'demo.html').write_text(html, encoding='utf-8')
 print('demo.html geschrieben,', len(html), 'Bytes')
