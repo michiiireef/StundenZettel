@@ -1,26 +1,7 @@
 #include "motor.h"
-#include <esp_arduino_version.h>
+#include "pwm.h"
 
-static const uint8_t PWM_BITS = 8;
-
-static void pwmSetup(int8_t pin, uint8_t ch, uint32_t freq) {
-  if (pin < 0) return;
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcAttachChannel(pin, freq, PWM_BITS, ch);
-#else
-  ledcSetup(ch, freq, PWM_BITS);
-  ledcAttachPin(pin, ch);
-#endif
-}
-
-void HBridge::out(int8_t pin, uint8_t ch, uint32_t duty) {
-  if (pin < 0) return;
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(pin, duty);
-#else
-  ledcWrite(ch, duty);
-#endif
-}
+void HBridge::out(int8_t pin, uint8_t ch, uint32_t duty) { pwmWrite(pin, ch, duty); }
 
 void HBridge::begin(const MotorCfg* c, uint8_t chBase) {
   _c = c;

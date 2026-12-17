@@ -4,6 +4,7 @@
 
 #define MAX_NTC   3
 #define MAX_SCHED 8
+#define FAN_PTS   4
 
 // Richtungen
 enum { DIR_FWD = 0, DIR_REV = 1, DIR_ALT = 2 };
@@ -83,14 +84,29 @@ struct Config {
   uint8_t  adcSamples;
   NtcCfg   ntc[MAX_NTC];
 
-  // --- Thermostat-Ausgang (optional, z.B. Lüfter/Peltier/Relais)
-  bool     thermoEnabled;
-  int8_t   thermoPin;
-  uint8_t  thermoSensor;
-  bool     thermoCooling; // true = Kühlen, false = Heizen
-  float    thermoSet;
-  float    thermoHyst;
-  bool     thermoInvert;
+  // --- Kühlung (Peltier-Element am Futterbecher)
+  bool     coolEnabled;
+  int8_t   coolPin;       // MOSFET (PWM) oder Relais
+  uint8_t  coolMode;      // 0 = Ein/Aus (Relais), 1 = PWM (MOSFET)
+  uint8_t  coolSensor;    // Fühler am Becher
+  float    coolSet;       // Solltemperatur Becher
+  float    coolHyst;      // Hysterese (K)
+  float    coolBand;      // PWM: volle Leistung bei Soll + Band (K)
+  uint8_t  coolMinPwr;    // PWM: Mindestleistung %
+  uint8_t  coolMaxPwr;    // PWM: Höchstleistung %
+  uint32_t coolFreq;      // PWM-Frequenz
+  bool     coolInvert;    // Ausgang Low-aktiv
+  int8_t   hotSensor;     // Fühler heiße Seite (-1 = keiner)
+  float    hotMax;        // Übertemperatur heiße Seite -> Peltier aus
+
+  // --- Lüfter heiße Seite
+  bool     fanEnabled;
+  int8_t   fanPin;        // PWM (4-Pin-Lüfter oder MOSFET)
+  uint32_t fanFreq;
+  bool     fanInvert;
+  uint8_t  fanMinCool;    // Mindestdrehzahl %, solange die Kühlung läuft
+  float    fanT[FAN_PTS]; // Lüfterkurve: Temperatur ...
+  uint8_t  fanP[FAN_PTS]; // ... -> Drehzahl %
 
   // --- LEDs (WS2812B)
   int8_t   ledPin;

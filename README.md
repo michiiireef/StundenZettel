@@ -11,7 +11,8 @@ Firmware für einen Frostfutter-Dosierautomaten mit Weboberfläche. Die Oberflä
 - **Füllstand** des Futterbehälters wird mitgerechnet, mit Warnung bei wenig Vorrat
 - **Rücksaugen** nach dem Dosieren (Schlauch wird geleert). Diese Menge wird bei der nächsten Dosierung automatisch wieder vorgepumpt.
 - **NTC-Fühler** (bis zu 3): R25, B-Wert, **Festwiderstand**, Schaltungsart, Offset. Kalibrierung über einen Punkt (Offset) oder zwei Punkte (B-Wert und R25 werden berechnet). Alarmgrenzen einstellbar.
-- Optionaler **Thermostat-Ausgang** (Kühlen/Heizen mit Hysterese)
+- **Kühlung mit Peltier-Element** für den Futterbecher: Solltemperatur (z.B. −1 °C), Hysterese, Leistung per PWM geregelt oder Ein/Aus über ein Relais, Abschaltung bei Übertemperatur der heißen Seite
+- **Lüfter der heißen Seite** mit einstellbarer Lüfterkurve (z.B. 40 °C → 30 %, 70 °C → 100 %), Mindestdrehzahl während der Kühlung, Anlaufhilfe, Lüfter-Test
 - **2× WS2812B 8×8 Panels** (128 LEDs) an **GPIO 23**: Farbe, Regenbogen, Atmen, Statusanzeige, Temperaturfarbe, Fortschrittsbalken beim Dosieren, Alarm-Blinken, Zeitsteuerung, LED-Test
 - **Alle GPIOs frei einstellbar**, mit Warnung bei doppelt belegten Pins und Boot-Pins
 - Optionaler **Taster**: drücken = Standardmenge dosieren bzw. Abbruch
@@ -38,7 +39,8 @@ Alle Pins kannst du unter **GPIO** in der Oberfläche ändern.
 | Rührer IN1 / IN2 / EN | 25 / 26 / 27 |
 | Pumpe IN1 / IN2 / EN | 18 / 19 / 13 |
 | NTC 1 / NTC 2 / NTC 3 | 34 / 35 / 32 (nur ADC1-Pins 32–39!) |
-| Thermostat-Ausgang | – |
+| Peltier (MOSFET-Gate oder Relais) | 16 |
+| Lüfter PWM | 17 |
 | Taster | – |
 
 ### H-Brücke L293D
@@ -77,6 +79,15 @@ Für Messungen im Gefrierbereich mit einem 10k-NTC liefert ein Festwiderstand vo
 - 128 LEDs ziehen bei vollem Weiß bis zu ca. **7,7 A**. Netzteil entsprechend wählen oder die Helligkeit begrenzen (Standard 40/255).
 - Einen 330-Ω-Widerstand in die Datenleitung setzen und einen 1000-µF-Elko an die 5-V-Versorgung der Panels.
 - 3,3-V-Daten funktionieren meistens. Falls nicht, einen Pegelwandler einsetzen (z.B. 74AHCT125).
+
+## Kühlung (Peltier) und Lüfter
+
+- **NTC 1** sitzt am Futterbecher, **NTC 2** am Kühlkörper der heißen Seite. Die Zuordnung kannst du in der Oberfläche ändern.
+- **Peltier per PWM:** Einen Logic-Level-N-MOSFET verwenden, z.B. IRLZ44N oder IRLB8721. Gate über 100 Ω an GPIO 16, 10 kΩ vom Gate nach GND. Drain an den Minuspol des Peltiers, Source an GND, Pluspol des Peltiers an 12 V. Eine Freilaufdiode über das Peltier setzen. Für die PWM-Frequenz eignen sich etwa 1 kHz.
+- **Peltier per Relais:** Unter **Ansteuerung** „Ein/Aus (Relais)“ wählen. Die Hysterese verhindert ständiges Klicken.
+- **Lüfter:** Bei einem 4-Pin-PC-Lüfter geht der PWM-Pin (blau) direkt an GPIO 17, die Frequenz ist 25 kHz und die Versorgung 12 V. Einen 2- oder 3-Pin-Lüfter steuerst du über einen Logic-Level-MOSFET mit Freilaufdiode.
+- **Schutz:** Wird die heiße Seite heißer als der eingestellte Wert (Standard 75 °C) oder fällt ihr Fühler aus, schaltet das Peltier ab und der Lüfter läuft auf 100 %.
+- **Nie ohne Lüfter:** Ein Peltier ohne Kühlung der heißen Seite überhitzt in Sekunden.
 
 ## Pumpe kalibrieren
 

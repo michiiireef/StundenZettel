@@ -6,11 +6,12 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  pump:{in1:18,in2:19,en:13,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
  sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
- ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbehälter','Umgebung','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i==0,tMin:-30,tMax:8}))},
- thermo:{enabled:false,pin:-1,sensor:0,cooling:true,set:4,hyst:1,invert:false},
+ ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbecher','Kühlkörper heiß','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i<2,tMin:i==1?-10:-30,tMax:i==1?70:8}))},
+ cool:{enabled:true,pin:16,mode:1,sensor:0,set:-1,hyst:1,band:3,minPwr:30,maxPwr:100,freq:1000,invert:false,hotSensor:1,hotMax:75},
+ fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:30,curve:[{t:30,p:0},{t:40,p:30},{t:55,p:60},{t:70,p:100}]},
  led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,order:0,doseFx:true,alarmFx:true,sched:false,onMin:480,offMin:1320}};
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
-const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[-18.6,22.3,20]};
+const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};
 const enter=(p,ms)=>{st.ph=p;st.t0=now();st.dur=ms};
 const startPump=()=>{enter('pump',(st.ml+st.retracted)/cfg.pump.mlsFwd*1000)};
@@ -40,6 +41,20 @@ function tick(){const el=now()-st.t0;
  const step=cfg.stir.rampMs?100*0.2/(cfg.stir.rampMs/1000):200;st.stir+=Math.max(-step,Math.min(step,t-st.stir));
  st.pump=st.ph=='pump'?cfg.pump.speed:st.ph=='retract'?-cfg.pump.speed:(st.ph=='manual'||st.ph=='cal')?st.dir*st.speed:0}
 setInterval(tick,200);
+function fanCurve(t){const c=cfg.fan.curve;if(t<c[0].t)return 0;for(let i=0;i<3;i++){const a=c[i],b=c[i+1];if(t<=b.t)return b.t<=a.t?b.p:Math.round(a.p+(b.p-a.p)*(t-a.t)/(b.t-a.t))}return c[3].p}
+setInterval(()=>{const c=cfg.cool,T=st.trueT,amb=22;
+ // Regelung wie in der Firmware
+ const hs=c.hotSensor>=0?T[c.hotSensor]:null;if(hs!=null){if(hs>=c.hotMax)st.hotTrip=true;else if(hs<c.hotMax-10)st.hotTrip=false}
+ let pwr=0,state='aus';const bt=T[c.sensor];
+ if(c.enabled){if(st.hotTrip)state='Übertemperatur heiße Seite';else{const h=c.hyst/2;if(bt>c.set+h)st.coolOn=true;else if(bt<c.set-h)st.coolOn=false;
+  if(st.coolOn)pwr=c.mode==0?100:c.minPwr+(c.maxPwr-c.minPwr)*Math.min(1,Math.max(0,(bt-(c.set-h))/c.band));state=st.coolOn?'kühlt':'Soll erreicht'}}
+ st.coolPwr=Math.round(pwr);st.coolState=state;
+ let fp=0;if(st.fanTest>now())fp=100;else if(cfg.fan.enabled){if(hs!=null)fp=fanCurve(hs);if(st.coolPwr>0&&fp<cfg.fan.minCool)fp=cfg.fan.minCool;if(st.hotTrip)fp=100}st.fan=fp;
+ // Physik (vereinfacht)
+ const P=st.coolPwr/100,F=st.fan/100,hotTarget=amb+P*55*(1-0.55*F)+3;
+ T[1]+=(hotTarget-T[1])*0.06;
+ const eff=Math.max(0,1-(T[1]-35)/60);
+ T[0]+=(amb-T[0])*0.003-P*eff*0.35},500);
 function ntcRead(i){const c=cfg.ntc.sensors[i],T=st.trueT[i]+Math.sin(now()/9000+i)*0.15+(Math.random()-.5)*.05,v=cfg.ntc.vccMv;
  if(!c.enabled)return{name:c.name,enabled:false,fault:true,alarm:false};
  const R=10000*Math.exp(3950*(1/(T+273.15)-1/298.15)),mv=c.ntcToGnd?v*R/(R+c.rSeries):v*c.rSeries/(R+c.rSeries);
@@ -56,9 +71,9 @@ function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idl
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
  doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,
- ntc,thermoOn:false,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
+ ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip},fan:st.fan,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
  todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
- alarm:ntc.some(n=>n.alarm),msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
+ alarm:ntc.some(n=>n.alarm)||st.hotTrip,msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
 function merge(t,s){for(const k in s){const v=s[k];if(v===null)continue;if(typeof v=='object'){if(t[k]==null)t[k]=Array.isArray(v)?[]:{};merge(t[k],v)}else t[k]=v}}
 const PINKEYS=['in1','in2','en','pin','buttonPin','freq'];
 function setCfg(o){const before=JSON.stringify(cfg);if(o.wifi){if(!o.wifi.pass)delete o.wifi.pass;delete o.wifi.apPass}merge(cfg,o);
@@ -79,6 +94,7 @@ function cmd(c){const d=cfg;switch(c.cmd){
  case'retractNow':if(st.ph!='idle'){note('Pumpe ist beschäftigt');break}{const e=cfg.pump.retract;cfg.pump.retract=true;retract();cfg.pump.retract=e}break;
  case'resetLine':st.retracted=0;break;
  case'resetStats':st.today=0;st.total=0;break;
+ case'fanTest':st.fanTest=now()+5000;break;
  case'ledTest':note('LED-Test läuft (in der Demo ohne Panels)');break;
  case'reboot':st.reboot=false;note('Neustart (simuliert)');break;
  case'factory':note('Werkseinstellungen (in der Demo ohne Wirkung)');break}}

@@ -53,6 +53,7 @@ input[type=range]{padding:0;height:6px;border:0;accent-color:var(--acc);backgrou
 input[type=color]{padding:3px;height:42px}
 .unit{color:var(--mut);font-size:13px;min-width:28px}
 .in{display:flex;align-items:center;gap:6px}
+.in input{padding-left:10px;padding-right:6px}
 button.b,label.b{background:rgba(120,220,255,.08);color:var(--txt);border:1px solid rgba(120,220,255,.2);border-radius:14px;padding:11px 16px;font-size:15px;font-weight:560;cursor:pointer;transition:transform .1s,filter .2s}
 button.b:active,label.b:active{transform:scale(.97)}
 button.p{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:transparent;color:#02202e;box-shadow:0 6px 18px rgba(53,214,255,.25)}
@@ -139,6 +140,8 @@ code{background:rgba(3,20,31,.7);padding:1px 6px;border-radius:6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .flow{animation:flow 1s ease-in-out infinite;animation-play-state:paused}
 @keyframes flow{50%{transform:translateY(4px) scale(.92)}}
+.fpt{display:grid;grid-template-columns:26px minmax(0,1fr) 26px 16px minmax(0,1fr) 20px;gap:8px;align-items:center;margin:8px 0}
+.fpt input{text-align:center}
 /* ---- Navigation ---- */
 nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(2,13,22,.95),rgba(4,24,36,.85));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
 nav#tabs button{flex:1;max-width:110px;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:4px 0;cursor:pointer;border-radius:14px;transition:color .2s}
@@ -331,6 +334,44 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 <!-- ============================================================ TEMPERATUR -->
 <section id="t-ntc">
 <div class="ptitle">Temperatur</div>
+<div class="grid">
+ <div class="card" id="coolCard">
+  <h2>Kühlung Futterbecher (Peltier) <span class="badge" id="coolB">aus</span></h2>
+  <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="coolRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="coolPwr">0 %</b><span class="mut">Leistung</span></div></div>
+   <div style="flex:1"><div class="mut">Becher</div><div class="big" id="coolT">–</div><div class="mut">Soll <b id="coolSetV">–</b></div></div></div>
+  <div class="row"><label>Kühlung aktiv</label><input type="checkbox" data-k="cool.enabled"></div>
+  <div class="row"><label>Solltemperatur Becher</label><div class="in"><input type="number" data-k="cool.set" step="0.5"><span class="unit">°C</span></div></div>
+  <div class="row"><label>Hysterese</label><div class="in"><input type="number" data-k="cool.hyst" step="0.1" min="0.1"><span class="unit">K</span></div></div>
+  <div class="row"><label>Fühler am Becher</label><select data-k="cool.sensor" data-n class="sensSel"></select></div>
+  <div class="row"><label>Ansteuerung</label><select data-k="cool.mode" data-n><option value="1">PWM (MOSFET) – Leistung geregelt</option><option value="0">Ein/Aus (Relais)</option></select></div>
+  <div class="row"><label>Volle Leistung ab Soll +</label><div class="in"><input type="number" data-k="cool.band" step="0.5" min="0.5"><span class="unit">K</span></div></div>
+  <div class="row"><label>Leistung min / max</label><div class="in"><input type="number" data-k="cool.minPwr" min="0" max="100"><input type="number" data-k="cool.maxPwr" min="1" max="100"><span class="unit">%</span></div></div>
+  <div class="mut">PWM: Knapp über dem Soll läuft das Peltier mit Mindestleistung, bei „Soll + Band“ mit voller Leistung. Ein Peltier auf Teillast kühlt effizienter und die heiße Seite wird weniger heiß.</div>
+  <h3>Schutz heiße Seite</h3>
+  <div class="row"><label>Fühler heiße Seite</label><select data-k="cool.hotSensor" data-n id="hotSens"></select></div>
+  <div class="row"><label>Peltier aus ab</label><div class="in"><input type="number" data-k="cool.hotMax" step="1"><span class="unit">°C</span></div></div>
+  <div class="mut">Wird die heiße Seite zu heiß (oder fällt ihr Fühler aus), schaltet das Peltier ab und der Lüfter läuft auf 100 %. Wieder an, wenn sie 10 K abgekühlt ist.</div>
+  <h3>Ausgang</h3>
+  <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="cool.freq" min="1" max="40000"><span class="unit">Hz</span></div></div>
+  <div class="row"><label>Ausgang invertieren (Low-aktiv)</label><input type="checkbox" data-k="cool.invert"></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+ <div class="card" id="fanCard">
+  <h2>Lüfter heiße Seite <span class="badge" id="fanB">–</span></h2>
+  <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="fanRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="fanPct">0 %</b><span class="mut">Drehzahl</span></div></div>
+   <div style="flex:1"><div class="mut">Kühlkörper heiße Seite</div><div class="big" id="hotT">–</div></div></div>
+  <svg id="fanChart" viewBox="0 0 320 170" style="width:100%;margin-top:10px"></svg>
+  <div class="row"><label>Lüfter automatisch</label><input type="checkbox" data-k="fan.enabled"></div>
+  <div class="mut">Lüfterkurve: Temperatur der heißen Seite → Drehzahl. Dazwischen wird gleitend gerechnet, unter dem ersten Punkt ist der Lüfter aus, über dem letzten Punkt gilt dessen Wert.</div>
+  <div id="fanPts"></div>
+  <div class="row"><label>Mindestens, solange Peltier kühlt</label><div class="in"><input type="number" data-k="fan.minCool" min="0" max="100"><span class="unit">%</span></div></div>
+  <h3>Ausgang</h3>
+  <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="fan.freq" min="1" max="40000"><span class="unit">Hz</span></div></div>
+  <div class="mut">4-Pin-PC-Lüfter: 25000 Hz an den PWM-Pin (blau). 2-/3-Pin-Lüfter über Logic-Level-MOSFET: 25000 Hz oder 100–1000 Hz probieren.</div>
+  <div class="row"><label>Ausgang invertieren</label><input type="checkbox" data-k="fan.invert"></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'fanTest'})">Lüfter-Test 5 s</button></div>
+ </div>
+</div>
 <div class="card">
  <h2>NTC – allgemein</h2>
  <pre class="sch">A „NTC gegen GND“ (Standard):
@@ -346,17 +387,6 @@ B „NTC gegen 3,3 V“:
  <div class="btns"><button class="b p" data-save>Speichern</button></div>
 </div>
 <div class="grid" id="ntcList"></div>
-<div class="card">
- <h2>Thermostat-Ausgang (optional)</h2>
- <div class="mut">Schaltet einen GPIO (Relais, Lüfter, Peltier-MOSFET) abhängig von einem Fühler. Pin unter „GPIO“ festlegen. Bei Fühlerfehler wird der Ausgang abgeschaltet.</div>
- <div class="row"><label>Aktiv</label><input type="checkbox" data-k="thermo.enabled"></div>
- <div class="row"><label>Fühler</label><select data-k="thermo.sensor" data-n id="thSens"></select></div>
- <div class="row"><label>Betriebsart</label><select data-k="thermo.cooling" data-t="bool"><option value="1">Kühlen</option><option value="0">Heizen</option></select></div>
- <div class="row"><label>Sollwert</label><div class="in"><input type="number" data-k="thermo.set" step="0.1"><span class="unit">°C</span></div></div>
- <div class="row"><label>Hysterese</label><div class="in"><input type="number" data-k="thermo.hyst" step="0.1" min="0.1"><span class="unit">K</span></div></div>
- <div class="row"><label>Ausgang invertieren (Low-aktiv)</label><input type="checkbox" data-k="thermo.invert"></div>
- <div class="btns"><button class="b p" data-save>Speichern</button></div>
-</div>
 </section>
 
 <!-- ============================================================ LEDs -->
@@ -409,7 +439,8 @@ B „NTC gegen 3,3 V“:
   <tr><td>NTC 2</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
   <tr><td>NTC 3</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.2.pin"></select></td></tr>
   <tr><td colspan="2"><b>Sonstiges</b></td></tr>
-  <tr><td>Thermostat-Ausgang</td><td><select class="pin" data-kind="out" data-k="thermo.pin"></select></td></tr>
+  <tr><td>Peltier (MOSFET/Relais)</td><td><select class="pin" data-kind="out" data-k="cool.pin"></select></td></tr>
+  <tr><td>Lüfter PWM</td><td><select class="pin" data-kind="out" data-k="fan.pin"></select></td></tr>
   <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
  </table>
  <div class="pinwarn" id="pinWarn"></div>
@@ -469,11 +500,12 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  pump:{in1:18,in2:19,en:13,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
  sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
- ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbehälter','Umgebung','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i==0,tMin:-30,tMax:8}))},
- thermo:{enabled:false,pin:-1,sensor:0,cooling:true,set:4,hyst:1,invert:false},
+ ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbecher','Kühlkörper heiß','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i<2,tMin:i==1?-10:-30,tMax:i==1?70:8}))},
+ cool:{enabled:true,pin:16,mode:1,sensor:0,set:-1,hyst:1,band:3,minPwr:30,maxPwr:100,freq:1000,invert:false,hotSensor:1,hotMax:75},
+ fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:30,curve:[{t:30,p:0},{t:40,p:30},{t:55,p:60},{t:70,p:100}]},
  led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,order:0,doseFx:true,alarmFx:true,sched:false,onMin:480,offMin:1320}};
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
-const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[-18.6,22.3,20]};
+const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};
 const enter=(p,ms)=>{st.ph=p;st.t0=now();st.dur=ms};
 const startPump=()=>{enter('pump',(st.ml+st.retracted)/cfg.pump.mlsFwd*1000)};
@@ -503,6 +535,20 @@ function tick(){const el=now()-st.t0;
  const step=cfg.stir.rampMs?100*0.2/(cfg.stir.rampMs/1000):200;st.stir+=Math.max(-step,Math.min(step,t-st.stir));
  st.pump=st.ph=='pump'?cfg.pump.speed:st.ph=='retract'?-cfg.pump.speed:(st.ph=='manual'||st.ph=='cal')?st.dir*st.speed:0}
 setInterval(tick,200);
+function fanCurve(t){const c=cfg.fan.curve;if(t<c[0].t)return 0;for(let i=0;i<3;i++){const a=c[i],b=c[i+1];if(t<=b.t)return b.t<=a.t?b.p:Math.round(a.p+(b.p-a.p)*(t-a.t)/(b.t-a.t))}return c[3].p}
+setInterval(()=>{const c=cfg.cool,T=st.trueT,amb=22;
+ // Regelung wie in der Firmware
+ const hs=c.hotSensor>=0?T[c.hotSensor]:null;if(hs!=null){if(hs>=c.hotMax)st.hotTrip=true;else if(hs<c.hotMax-10)st.hotTrip=false}
+ let pwr=0,state='aus';const bt=T[c.sensor];
+ if(c.enabled){if(st.hotTrip)state='Übertemperatur heiße Seite';else{const h=c.hyst/2;if(bt>c.set+h)st.coolOn=true;else if(bt<c.set-h)st.coolOn=false;
+  if(st.coolOn)pwr=c.mode==0?100:c.minPwr+(c.maxPwr-c.minPwr)*Math.min(1,Math.max(0,(bt-(c.set-h))/c.band));state=st.coolOn?'kühlt':'Soll erreicht'}}
+ st.coolPwr=Math.round(pwr);st.coolState=state;
+ let fp=0;if(st.fanTest>now())fp=100;else if(cfg.fan.enabled){if(hs!=null)fp=fanCurve(hs);if(st.coolPwr>0&&fp<cfg.fan.minCool)fp=cfg.fan.minCool;if(st.hotTrip)fp=100}st.fan=fp;
+ // Physik (vereinfacht)
+ const P=st.coolPwr/100,F=st.fan/100,hotTarget=amb+P*55*(1-0.55*F)+3;
+ T[1]+=(hotTarget-T[1])*0.06;
+ const eff=Math.max(0,1-(T[1]-35)/60);
+ T[0]+=(amb-T[0])*0.003-P*eff*0.35},500);
 function ntcRead(i){const c=cfg.ntc.sensors[i],T=st.trueT[i]+Math.sin(now()/9000+i)*0.15+(Math.random()-.5)*.05,v=cfg.ntc.vccMv;
  if(!c.enabled)return{name:c.name,enabled:false,fault:true,alarm:false};
  const R=10000*Math.exp(3950*(1/(T+273.15)-1/298.15)),mv=c.ntcToGnd?v*R/(R+c.rSeries):v*c.rSeries/(R+c.rSeries);
@@ -519,9 +565,9 @@ function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idl
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
  doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,
- ntc,thermoOn:false,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
+ ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip},fan:st.fan,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
  todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
- alarm:ntc.some(n=>n.alarm),msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
+ alarm:ntc.some(n=>n.alarm)||st.hotTrip,msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
 function merge(t,s){for(const k in s){const v=s[k];if(v===null)continue;if(typeof v=='object'){if(t[k]==null)t[k]=Array.isArray(v)?[]:{};merge(t[k],v)}else t[k]=v}}
 const PINKEYS=['in1','in2','en','pin','buttonPin','freq'];
 function setCfg(o){const before=JSON.stringify(cfg);if(o.wifi){if(!o.wifi.pass)delete o.wifi.pass;delete o.wifi.apPass}merge(cfg,o);
@@ -542,6 +588,7 @@ function cmd(c){const d=cfg;switch(c.cmd){
  case'retractNow':if(st.ph!='idle'){note('Pumpe ist beschäftigt');break}{const e=cfg.pump.retract;cfg.pump.retract=true;retract();cfg.pump.retract=e}break;
  case'resetLine':st.retracted=0;break;
  case'resetStats':st.today=0;st.total=0;break;
+ case'fanTest':st.fanTest=now()+5000;break;
  case'ledTest':note('LED-Test läuft (in der Demo ohne Panels)');break;
  case'reboot':st.reboot=false;note('Neustart (simuliert)');break;
  case'factory':note('Werkseinstellungen (in der Demo ohne Wirkung)');break}}
@@ -610,7 +657,8 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="mut" id="ptI${i}"></div>
 <div class="btns"><button class="b" onclick="ntcBeta(${i})">B-Wert &amp; R25 berechnen</button></div>
 </div>`}
-$('#ntcList').innerHTML=h;$('#thSens').innerHTML=o}
+$('#ntcList').innerHTML=h;$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
+ $('#fanPts').innerHTML=[0,1,2,3].map(i=>`<div class="fpt"><span class="mut">P${i+1}</span><input type="number" data-k="fan.curve.${i}.t" step="1" oninput="fanChart()"><span class="unit">°C</span><span class="mut">→</span><input type="number" data-k="fan.curve.${i}.p" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div>`).join('')}
 function buildPins(){$$('select.pin').forEach(s=>{const k=s.dataset.kind;let h='<option value="-1">– nicht verwendet –</option>';GPIOS.forEach(g=>{if(k=='out'&&g>=34)return;if(k=='adc'&&g<32)return;let n=`GPIO ${g}`;if(g>=34)n+=' (nur Eingang)';if(STRAP[g])n+=` ⚠ ${STRAP[g]}`;h+=`<option value="${g}">${n}</option>`});s.innerHTML=h;s.dataset.n='';s.onchange=checkPins})}
 buildSched();buildNtc();buildPins();
 
@@ -626,7 +674,7 @@ function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===un
  $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
  $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
  $$('.calSec').forEach(e=>e.value=C.pump.calSec);
- briInfo();checkPins();calInfo()}
+ briInfo();checkPins();calInfo();fanChart()}
 function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
  if(t=='time'){const[h,m]=(e.value||'0:0').split(':');v=(+h)*60+(+m)}
  else if(t=='color')v=parseInt(e.value.slice(1),16);
@@ -650,6 +698,16 @@ function hoseStart(){if(!(C.pump.mlsFwd>0)){toast('Erst die Pumpe vorwärts kali
 function hoseStop(){if(!hoseT0){cmd({cmd:'pumpStop'});return}cmd({cmd:'pumpStop'});cmd({cmd:'resetLine'});const sec=(Date.now()-hoseT0)/1000;hoseT0=0;
  const ml=sec*C.pump.mlsFwd,sug=Math.ceil(ml*1.15*10)/10;$('#hoseMl').value=sug;
  $('#hoseRes').textContent=`Gemessen: ${f(sec,1)} s ≈ ${f(ml,2)} ml Schlauchvolumen. Vorschlag mit Reserve: ${f(sug,1)} ml – jetzt „Speichern“.`}
+function fanPts(){return [0,1,2,3].map(i=>({t:+$(`[data-k="fan.curve.${i}.t"]`).value,p:+$(`[data-k="fan.curve.${i}.p"]`).value}))}
+function fanChart(){const sv=$('#fanChart');if(!sv)return;const P=fanPts(),t0=Math.min(...P.map(q=>q.t))-10,t1=Math.max(...P.map(q=>q.t))+10,W=320,H=170,L=34,B=24,
+ X=t=>L+(t-t0)/(t1-t0)*(W-L-8),Y=p=>H-B-p/100*(H-B-10);
+ let g='';for(const p of [0,50,100])g+=`<line x1="${L}" x2="${W-8}" y1="${Y(p)}" y2="${Y(p)}" stroke="rgba(120,220,255,.12)"/><text x="${L-6}" y="${Y(p)+4}" fill="#84a8bc" font-size="11" text-anchor="end">${p}%</text>`;
+ for(let t=Math.ceil(t0/10)*10;t<=t1;t+=10)g+=`<text x="${X(t)}" y="${H-6}" fill="#84a8bc" font-size="11" text-anchor="middle">${t}°</text>`;
+ const pts=[[t0,0],[P[0].t,0],...P.map(q=>[q.t,q.p]),[t1,P[3].p]];
+ g+=`<polyline points="${pts.map(([t,p])=>X(t)+','+Y(p)).join(' ')}" fill="none" stroke="url(#gAcc)" stroke-width="3" stroke-linejoin="round"/>`;
+ g+=P.map(q=>`<circle cx="${X(q.t)}" cy="${Y(q.p)}" r="4" fill="#35d6ff"/>`).join('');
+ if(S&&C&&C.cool.hotSensor>=0){const n=S.ntc[C.cool.hotSensor];if(n&&n.t!=null)g+=`<line x1="${X(n.t)}" x2="${X(n.t)}" y1="10" y2="${H-B}" stroke="#ffc65c" stroke-dasharray="4 4"/><circle cx="${X(n.t)}" cy="${Y(S.fan)}" r="6" fill="#ffc65c" stroke="#02202e" stroke-width="2"/>`}
+ sv.innerHTML=g}
 function calCard(d){return $(d?'#calR':'#calF')}
 function calStart(d){const s=+$('.calSec',calCard(d)).value||30;cmd({cmd:'calStart',dir:d,sec:s})}
 function calSave(d){const c=calCard(d),ml=+$('.calMl',c).value;if(!(ml>0)){toast('Gemessene Menge eintragen');return}
@@ -694,7 +752,13 @@ function render(){const s=S;$('#conn').classList.add('on');
   $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':'OK');$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':'ok')});
  s.ntc.forEach((n,i)=>{if(!n.enabled){$('#ntcT'+i).textContent='deaktiviert';$('#ntcB'+i).textContent='aus';$('#ntcB'+i).className='badge'}});
  $('#temps').innerHTML=th||'<div class="mut">Keine Fühler aktiv</div>';
- $('#thermoS').textContent=C&&C.thermo.enabled?`Thermostat: ${s.thermoOn?'EIN':'aus'}`:'';
+ const co=s.cool;$('#thermoS').textContent=C?`Kühlung: ${co.enabled?co.state+(co.pwr?` ${co.pwr} %`:''):'aus'} · Lüfter ${s.fan} %`:'';
+ if(C){const cn=s.ntc[C.cool.sensor];$('#coolT').textContent=cn&&cn.t!=null?f(cn.t)+' °C':'–';$('#coolSetV').textContent=f(C.cool.set)+' °C';
+  ring('#coolRing',co.pwr/100);$('#coolPwr').textContent=co.pwr+' %';$('#coolB').textContent=co.enabled?co.state:'aus';
+  $('#coolB').className='badge '+(!co.enabled?'':co.hotTrip||co.state.includes('Fehler')?'bad':co.pwr?'ok':'');
+  const hn=C.cool.hotSensor>=0?s.ntc[C.cool.hotSensor]:null;$('#hotT').textContent=hn&&hn.t!=null?f(hn.t)+' °C':'–';
+  ring('#fanRing',s.fan/100);$('#fanPct').textContent=s.fan+' %';$('#fanB').textContent=s.fan?'läuft':'aus';$('#fanB').className='badge '+(s.fan?'ok':'');
+  if($('#t-ntc').classList.contains('act'))fanChart()}
  $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
  [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});
  anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
