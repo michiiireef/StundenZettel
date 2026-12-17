@@ -92,3 +92,7 @@ Die Kalibrierung gilt für die eingestellte Pumpengeschwindigkeit. Wenn du die G
 - `GET /api/status`: aktueller Zustand
 - `GET /api/config` / `POST /api/config`: Einstellungen (Teil-Updates möglich)
 - `POST /api/cmd`: Befehle, z.B. `{"cmd":"dose","ml":2}`, `{"cmd":"stir","speed":60,"dir":1,"sec":10}`, `{"cmd":"pump","dir":0,"sec":5}`, `{"cmd":"abort"}`
+
+## Ohne ESP32 testen (Demo)
+
+`demo.html` mit einem Doppelklick im Browser öffnen. Die Oberfläche läuft dann mit einem simulierten ESP32. Nach Änderungen an `src/web_ui.h` erzeugst du die Demo neu mit `python3 tools/make_demo.py`.

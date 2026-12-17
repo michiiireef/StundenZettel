@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frostfutter">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMzMyNGEiLz48ZyBzdHJva2U9IiM3ZmQzZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48bGluZSB4MT0iMzIiIHkxPSIxMCIgeDI9IjMyIiB5Mj0iNTQiLz48bGluZSB4MT0iMTMiIHkxPSIyMSIgeDI9IjUxIiB5Mj0iNDMiLz48bGluZSB4MT0iMTMiIHkxPSI0MyIgeDI9IjUxIiB5Mj0iMjEiLz48L2c+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNiIgZmlsbD0iI2ZmYjM0NyIvPjwvc3ZnPg==">
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMzMyNGEiLz48ZyBzdHJva2U9IiM3ZmQzZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48bGluZSB4MT0iMzIiIHkxPSIxMCIgeDI9IjMyIiB5Mj0iNTQiLz48bGluZSB4MT0iMTMiIHkxPSIyMSIgeDI9IjUxIiB5Mj0iNDMiLz48bGluZSB4MT0iMTMiIHkxPSI0MyIgeDI9IjUxIiB5Mj0iMjEiLz48L2c+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNiIgZmlsbD0iI2ZmYjM0NyIvPjwvc3ZnPg==">
+<title>Frostfutter-Automat Demo</title>
+<meta name="claude:search" content="Interaktive Demo der Steuer-App für einen Frostfutter-Dosierautomaten im dunklen Aquarium-Look. Man kann füttern, Rührer und Dosierpumpe steuern, die Pumpe kalibrieren, NTC-Temperaturfühler einstellen und LEDs sowie GPIOs konfigurieren. Alle Werte kommen von einem simulierten ESP32.">
+<style>
+:root{--bg1:#020d16;--bg2:#05263a;--glass:rgba(14,46,66,.55);--glass2:rgba(8,30,45,.7);--line:rgba(120,220,255,.14);--txt:#e8f6ff;--mut:#84a8bc;--acc:#35d6ff;--acc2:#0aa6c9;--coral:#ff7a5c;--ok:#3fe0a0;--warn:#ffc65c;--bad:#ff5c6c;--r:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg1)}
+body{margin:0;min-height:100vh;color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% -10%,#0b4a66 0%,rgba(11,74,102,0) 60%),linear-gradient(180deg,var(--bg2) 0%,var(--bg1) 70%);background-attachment:fixed}
+#sea{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+#sea:before{content:"";position:absolute;inset:-20% -50% auto;height:70%;background:repeating-linear-gradient(100deg,rgba(130,230,255,.05) 0 40px,transparent 40px 110px);filter:blur(18px);animation:rays 18s ease-in-out infinite alternate}
+@keyframes rays{to{transform:translateX(8%) skewX(-6deg)}}
+.bub{position:absolute;bottom:-20px;border-radius:50%;border:1px solid rgba(160,235,255,.35);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.35),rgba(120,220,255,.05) 60%);animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:.8}50%{transform:translate(12px,-55vh)}100%{transform:translate(-6px,-110vh);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bub,#sea:before,.spin{animation:none!important}}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(180deg,rgba(2,13,22,.9),rgba(2,13,22,.55));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1;display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.2px}
+header img{width:30px;height:30px;border-radius:9px;box-shadow:0 0 18px rgba(53,214,255,.35)}
+#clock{color:var(--acc);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block;box-shadow:0 0 8px var(--bad)}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+main{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:14px 14px calc(110px + env(safe-area-inset-bottom))}
+section{display:none;animation:fade .25s ease}section.act{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.ptitle{font-size:24px;font-weight:700;margin:4px 4px 12px;letter-spacing:.2px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.grid>.card{margin-bottom:0}
+.card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04)}
+.card h2{font-size:15px;margin:0 0 12px;color:#cdefff;display:flex;align-items:center;gap:8px;font-weight:620}
+.card h2 .ic{width:18px;height:18px;color:var(--acc)}
+.card h3{font-size:13px;margin:16px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}
+.row label,.lbl{flex:1 1 150px;color:var(--mut);font-size:14px}
+.row>input,.row>select,.row>.in{flex:1 1 140px;min-width:0}
+input,select{background:rgba(3,20,31,.65);color:var(--txt);border:1px solid rgba(120,220,255,.18);border-radius:12px;padding:10px 12px;font-size:15px;width:100%;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(53,214,255,.15)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:26px;flex:0 0 auto;border-radius:13px;padding:0;position:relative;background:rgba(3,20,31,.8);cursor:pointer}
+input[type=checkbox]:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#6c8a9c;transition:.2s}
+input[type=checkbox]:checked{background:linear-gradient(90deg,var(--acc2),var(--acc));border-color:transparent}
+input[type=checkbox]:checked:after{left:23px;background:#fff}
+.days input[type=checkbox]{width:30px;height:30px;border-radius:9px}
+.days input[type=checkbox]:after{display:none}
+input[type=range]{padding:0;height:6px;border:0;accent-color:var(--acc);background:transparent}
+input[type=color]{padding:3px;height:42px}
+.unit{color:var(--mut);font-size:13px;min-width:28px}
+.in{display:flex;align-items:center;gap:6px}
+button.b,label.b{background:rgba(120,220,255,.08);color:var(--txt);border:1px solid rgba(120,220,255,.2);border-radius:14px;padding:11px 16px;font-size:15px;font-weight:560;cursor:pointer;transition:transform .1s,filter .2s}
+button.b:active,label.b:active{transform:scale(.97)}
+button.p{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:transparent;color:#02202e;box-shadow:0 6px 18px rgba(53,214,255,.25)}
+button.g{background:linear-gradient(135deg,#0fae83,var(--ok));border-color:transparent;color:#032419}
+button.r{background:linear-gradient(135deg,#d9454f,var(--coral));border-color:transparent;color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns .b{flex:1 1 auto}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:13px}
+.bar{height:8px;background:rgba(3,20,31,.7);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));width:0;transition:width .5s;border-radius:6px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:14px}
+.kv span{color:var(--mut)}
+.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.temps{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.temp{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center}
+.temp .ic{width:28px;height:28px;color:var(--acc);flex:0 0 auto}
+.temp .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.temp .ic{width:24px!important;height:24px!important}
+.temp.al{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad),0 0 20px rgba(255,92,108,.25)}
+.temp.al .ic{color:var(--bad)}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days label{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;font-size:11px;color:var(--mut);flex:0 0 auto}
+.sched{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;display:grid;grid-template-columns:auto 1fr 1fr;gap:10px;align-items:center}
+.sched .days{grid-column:1/-1}
+.badge{font-size:12px;padding:3px 10px;border-radius:20px;background:rgba(120,220,255,.1);color:var(--mut);font-weight:600}
+.badge.ok{background:rgba(63,224,160,.15);color:var(--ok)}.badge.warn{background:rgba(255,198,92,.15);color:var(--warn)}.badge.bad{background:rgba(255,92,108,.18);color:var(--bad)}
+.alert{background:rgba(255,92,108,.18);border:1px solid var(--bad);color:#ffd5d9;padding:12px 16px;border-radius:16px;margin-bottom:14px;display:none}
+.info{background:rgba(53,214,255,.08);border:1px solid rgba(53,214,255,.2);color:#bfeaff;padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+.warnbox{background:rgba(255,198,92,.1);border:1px solid rgba(255,198,92,.3);color:#ffe2a8;padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+pre.sch{background:rgba(3,20,31,.7);padding:12px;border-radius:12px;font-size:12px;overflow:auto;color:#bfe0ee;line-height:1.35}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;visibility:hidden;background:rgba(10,40,58,.95);border:1px solid var(--line);color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 30px #000a;transition:.3s;z-index:20;max-width:92vw;backdrop-filter:blur(10px)}
+#toast.show{transform:translateX(-50%);opacity:1;visibility:visible}
+#reboot{display:none}
+.motor{display:flex;align-items:center;gap:10px}
+.mbar{flex:1;height:10px;background:rgba(3,20,31,.7);border-radius:6px;position:relative;overflow:hidden}
+.mbar i{position:absolute;top:0;bottom:0;left:50%;background:linear-gradient(90deg,var(--acc2),var(--acc));border-radius:6px;transition:.3s}
+.mbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.25)}
+.seg{display:flex;background:rgba(3,20,31,.7);border-radius:14px;padding:4px;gap:4px;flex:1 1 220px}
+.seg label{flex:1;text-align:center;padding:8px 4px;border-radius:10px;cursor:pointer;color:var(--mut);font-size:14px;transition:.2s}
+.seg input{display:none}
+.seg label:has(input:checked){background:linear-gradient(135deg,var(--acc2),var(--acc));color:#02202e;font-weight:600}
+.pinwarn{color:var(--warn);font-size:12px;margin-top:8px}
+table.pins{width:100%;border-collapse:collapse}
+table.pins td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.pins td:first-child{color:var(--mut);font-size:14px}
+code{background:rgba(3,20,31,.7);padding:1px 6px;border-radius:6px}
+/* ---- Übersicht ---- */
+.hero{text-align:center;padding:22px 16px 18px;background:radial-gradient(80% 70% at 50% 30%,rgba(53,214,255,.12),transparent 70%),var(--glass)}
+.ringwrap{position:relative;width:230px;height:230px;margin:0 auto}
+.ring{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.rbg{stroke:rgba(120,220,255,.1)}
+.rfg{stroke:url(#gAcc);stroke-linecap:round;transition:stroke-dashoffset .6s;filter:drop-shadow(0 0 6px rgba(53,214,255,.6))}
+.feedbtn{position:absolute;inset:22px;border-radius:50%;border:0;cursor:pointer;color:#02202e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:radial-gradient(circle at 35% 30%,#8af0ff,var(--acc) 45%,var(--acc2));box-shadow:0 0 0 6px rgba(53,214,255,.08),0 12px 40px rgba(53,214,255,.35),inset 0 -8px 20px rgba(0,60,90,.35);transition:transform .15s}
+.feedbtn:active{transform:scale(.96)}
+.feedbtn .ic{width:46px;height:46px;stroke-width:1.6}
+.feedbtn b{font-size:22px;font-weight:750}
+.feedbtn small{font-size:14px;font-weight:600;opacity:.8}
+.feedbtn.busy{background:radial-gradient(circle at 35% 30%,#1f5f7a,#0d3a52 60%,#082a3d);color:var(--txt);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(53,214,255,.05),0 12px 50px rgba(53,214,255,.45),inset 0 -8px 20px rgba(0,0,0,.3)}}
+.phase{margin-top:14px}
+.phase .ph{font-size:18px;font-weight:650;margin-top:6px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px auto 4px;max-width:280px}
+.stepper button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(120,220,255,.25);background:rgba(120,220,255,.08);color:var(--txt);font-size:24px;cursor:pointer}
+.stepper .in{flex:1}
+.stepper input{text-align:center;font-size:20px;font-weight:650}
+.chip{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 12px;border-radius:20px;background:rgba(3,20,31,.55);border:1px solid var(--line);font-size:13px;color:var(--mut)}
+.chip b{color:var(--txt)}
+.res{display:flex;align-items:center;gap:16px}
+.res .ringwrap{width:120px;height:120px;flex:0 0 auto;margin:0}
+.res .ring circle{stroke-width:11}
+.res .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.res .rc b{font-size:24px;font-weight:750}
+.res.low .rfg{stroke:var(--warn);filter:drop-shadow(0 0 6px rgba(255,198,92,.6))}
+.drives{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.drive{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.drive .ic{display:block;width:44px;height:44px;color:var(--acc);margin:4px auto 6px}
+.drive .mbar{margin-top:8px}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stepper input{-moz-appearance:textfield}
+.drive b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.spin{animation:spin 1s linear infinite;animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flow{animation:flow 1s ease-in-out infinite;animation-play-state:paused}
+@keyframes flow{50%{transform:translateY(4px) scale(.92)}}
+/* ---- Navigation ---- */
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(2,13,22,.95),rgba(4,24,36,.85));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+nav#tabs button{flex:1;max-width:110px;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:4px 0;cursor:pointer;border-radius:14px;transition:color .2s}
+nav#tabs .ic{width:26px;height:26px;padding:2px;border-radius:10px;transition:.2s}
+nav#tabs button.act{color:var(--acc)}
+nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba(53,214,255,.3)}
+#more{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:7;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;border-radius:20px;background:rgba(6,30,45,.96);border:1px solid var(--line);box-shadow:0 -10px 40px rgba(0,0,0,.5);transform:translateY(20px);opacity:0;visibility:hidden;transition:.25s;max-width:560px;margin:0 auto}
+#more.open{transform:none;opacity:1;visibility:visible}
+#more button{background:rgba(120,220,255,.06);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+#more button.act{border-color:var(--acc);color:var(--acc)}
+#more .ic{width:26px;height:26px;color:var(--acc)}
+@media (min-width:900px){.hero-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start}}
+</style></head><body>
+<div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
+<header><h1><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMzMyNGEiLz48ZyBzdHJva2U9IiM3ZmQzZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48bGluZSB4MT0iMzIiIHkxPSIxMCIgeDI9IjMyIiB5Mj0iNTQiLz48bGluZSB4MT0iMTMiIHkxPSIyMSIgeDI9IjUxIiB5Mj0iNDMiLz48bGluZSB4MT0iMTMiIHkxPSI0MyIgeDI9IjUxIiB5Mj0iMjEiLz48L2c+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNiIgZmlsbD0iI2ZmYjM0NyIvPjwvc3ZnPg==" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
+<main>
+<div class="info" style="text-align:center">Demo-Modus – alle Werte sind simuliert, kein ESP32 verbunden.</div>
+<div class="alert" id="alarm"></div>
+<div class="warnbox" id="reboot">Einige Änderungen (Pins/WLAN/PWM-Frequenz) werden erst nach einem Neustart aktiv. <button class="b p" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Jetzt neu starten</button></div>
+
+<!-- ============================================================ ÜBERSICHT -->
+<section id="t-home" class="act">
+<div class="hero-grid">
+ <div class="card hero">
+  <div class="ringwrap">
+   <svg class="ring" viewBox="0 0 230 230"><circle class="rbg" cx="115" cy="115" r="105"/><circle class="rfg" id="feedRing" cx="115" cy="115" r="105"/></svg>
+   <button class="feedbtn" id="feedBtn" onclick="feed()"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg><b id="feedLbl">Füttern</b><small id="feedMl">– ml</small></button>
+  </div>
+  <div class="phase"><span class="badge" id="phB">Bereit</span><div class="ph" id="phT">Bereit</div><div class="mut" id="phInfo">&nbsp;</div></div>
+  <div class="bar" style="max-width:280px;margin:10px auto"><i id="phBar"></i></div>
+  <div class="stepper"><button onclick="stepMl(-0.5)">−</button><div class="in"><input type="number" id="qMl" step="0.1" min="0.1" oninput="mlLbl()"><span class="unit">ml</span></div><button onclick="stepMl(0.5)">+</button></div>
+  <div class="chip">Nächste Fütterung: <b id="next2">–</b></div>
+  <div class="btns" style="max-width:320px;margin:14px auto 0"><button class="b r" onclick="cmd({cmd:'abort'})">Stopp</button></div>
+ </div>
+ <div>
+  <div class="card">
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat <span class="badge" id="resB"></span></h2>
+   <div class="res" id="resBox">
+    <div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="resRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="resPct">–</b><span class="mut">voll</span></div></div>
+    <div style="flex:1"><div class="big"><span id="resV">–</span><span class="mut" style="font-size:14px"> / <span id="resC">–</span> ml</span></div>
+     <div class="kv" style="margin-top:6px"><span>Heute</span><b id="today">–</b><span>Gesamt</span><b id="total">–</b></div></div>
+   </div>
+   <div class="kv" style="margin-top:12px"><span>Letzte Fütterung</span><b id="last">–</b><span>Nächste</span><b id="next">–</b></div>
+   <div class="btns"><button class="b" onclick="refill()">Nachgefüllt</button></div>
+  </div>
+  <div class="card">
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperaturen</h2>
+   <div class="temps" id="temps"></div>
+   <div class="mut" id="thermoS" style="margin-top:8px"></div>
+  </div>
+ </div>
+</div>
+<div class="card">
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Antriebe</h2>
+ <div class="drives">
+  <div class="drive"><svg class="ic spin" id="stirIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg><span class="mut">Rührer</span><b id="stirV">0 %</b><div class="mbar"><i id="stirBar"></i></div></div>
+  <div class="drive"><svg class="ic flow" id="pumpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg><span class="mut">Dosierpumpe</span><b id="pumpV">0 %</b><div class="mbar"><i id="pumpBar"></i></div></div>
+ </div>
+ <div class="btns"><button class="b" onclick="cmd({cmd:'stir',speed:C.dose.preStirSpeed,dir:0,sec:10})">10 s rühren</button><button class="b" onclick="cmd({cmd:'stirAuto'})">Rührer Automatik</button></div>
+</div>
+</section>
+
+<!-- ============================================================ DOSIERUNG -->
+<section id="t-dose">
+<div class="ptitle">Füttern</div>
+<div class="grid">
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Dosierablauf</h2>
+  <div class="info">Vor jeder Dosierung wird der Rührer für die eingestellte Zeit eingeschaltet, damit das Futter kurz vorher durchgemischt ist. Danach (optional Pause) pumpt die Pumpe die Menge.</div>
+  <div class="row"><label>Rühren vor Dosierung</label><div class="in"><input type="number" data-k="dose.preStirSec" min="0" step="1"><span class="unit">s</span></div></div>
+  <div class="row"><label>Rührgeschwindigkeit</label><div class="in"><input type="number" data-k="dose.preStirSpeed" min="0" max="100"><span class="unit">%</span></div></div>
+  <div class="row"><label>Rührrichtung</label><select data-k="dose.preStirDir" data-n><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2">Wechselnd</option></select></div>
+  <div class="row"><label>Pause nach Rühren</label><div class="in"><input type="number" data-k="dose.settleSec" min="0" step="0.5"><span class="unit">s</span></div></div>
+  <div class="row"><label>Rührer läuft während Pumpen weiter</label><input type="checkbox" data-k="dose.stirDuring"></div>
+  <div class="row"><label>Standardmenge (Button/Taster)</label><div class="in"><input type="number" data-k="dose.defaultMl" min="0.1" step="0.1"><span class="unit">ml</span></div></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat</h2>
+  <div class="row"><label>Behältervolumen</label><div class="in"><input type="number" data-k="dose.reservoirMl" min="0" step="1"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Warnung unter</label><div class="in"><input type="number" data-k="dose.warnMl" min="0" step="1"><span class="unit">ml</span></div></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="refill()">Nachgefüllt (voll)</button></div>
+  <div class="btns"><button class="b" onclick="if(confirm('Zähler zurücksetzen?'))cmd({cmd:'resetStats'})">Zähler zurücksetzen</button></div>
+ </div>
+</div>
+<div class="card">
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Zeitplan</h2>
+ <div class="mut">Bis zu 8 Fütterungszeiten. Uhrzeit kommt per NTP aus dem Internet (Zeitzone unter „System“).</div>
+ <div id="schedList"></div>
+ <div class="btns"><button class="b p" data-save>Zeitplan speichern</button></div>
+</div>
+</section>
+
+<!-- ============================================================ RÜHRER -->
+<section id="t-stir">
+<div class="ptitle">Rührer</div>
+<div class="grid">
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer manuell</h2>
+  <div class="motor"><svg class="ic spin" id="stirIco2" style="width:34px;height:34px;color:var(--acc)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg><div class="mbar"><i id="stirBar2"></i></div><b id="stirV2" style="min-width:60px;text-align:right">0 %</b></div>
+  <div class="row"><label>Geschwindigkeit <b id="msSpV">60</b> %</label><input type="range" id="msSp" min="0" max="100" value="60" oninput="$('#msSpV').textContent=this.value"></div>
+  <div class="row"><span class="lbl">Richtung</span><div class="seg"><label><input type="radio" name="msDir" value="0" checked><span>Vorwärts</span></label><label><input type="radio" name="msDir" value="1"><span>Rückwärts</span></label><label><input type="radio" name="msDir" value="2"><span>Wechselnd</span></label></div></div>
+  <div class="row"><label>Dauer (0 = bis Stopp)</label><div class="in"><input type="number" id="msSec" value="0" min="0"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b g" onclick="stirStart()">Start</button><button class="b r" onclick="cmd({cmd:'stirStop'})">Stopp</button><button class="b" onclick="cmd({cmd:'stirAuto'})">Automatik</button></div>
+  <div class="mut" id="stirMode" style="margin-top:6px"></div>
+ </div>
+ <div class="card">
+  <h2>Rührer Automatik (unabhängig von der Pumpe)</h2>
+  <div class="row"><label>Betriebsart</label><select data-k="stir.mode" data-n><option value="0">Aus</option><option value="1">Dauerbetrieb</option><option value="2">Intervall</option></select></div>
+  <div class="row"><label>Geschwindigkeit</label><div class="in"><input type="number" data-k="stir.speed" min="0" max="100"><span class="unit">%</span></div></div>
+  <div class="row"><label>Richtung</label><select data-k="stir.dir" data-n><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2">Wechselnd</option></select></div>
+  <div class="row"><label>Richtungswechsel alle</label><div class="in"><input type="number" data-k="stir.altSec" min="1"><span class="unit">s</span></div></div>
+  <div class="row"><label>Intervall: an</label><div class="in"><input type="number" data-k="stir.onSec" min="1"><span class="unit">s</span></div></div>
+  <div class="row"><label>Intervall: aus</label><div class="in"><input type="number" data-k="stir.offSec" min="1"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+ <div class="card">
+  <h2>Motor-Einstellungen Rührer</h2>
+  <div class="row"><label>Drehrichtung umkehren</label><input type="checkbox" data-k="stir.invert"></div>
+  <div class="row"><label>Anlaufschwelle (min. PWM)</label><div class="in"><input type="number" data-k="stir.minDuty" min="0" max="99"><span class="unit">%</span></div></div>
+  <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="stir.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
+  <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="stir.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
+  <div class="mut">Tipp: L293D/L298N 1–5 kHz (Standard 2 kHz). 20 kHz = unhörbar, nur für DRV8833/TB6612/BTS7960. Frequenzänderung erfordert Neustart.</div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ============================================================ PUMPE -->
+<section id="t-pump">
+<div class="ptitle">Pumpe</div>
+<div class="grid">
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe manuell</h2>
+  <div class="motor"><svg class="ic flow" id="pumpIco2" style="width:34px;height:34px;color:var(--acc)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg><div class="mbar"><i id="pumpBar2"></i></div><b id="pumpV2" style="min-width:60px;text-align:right">0 %</b></div>
+  <div class="row"><label>Geschwindigkeit <b id="mpSpV">100</b> %</label><input type="range" id="mpSp" min="1" max="100" value="100" oninput="$('#mpSpV').textContent=this.value"></div>
+  <div class="row"><span class="lbl">Richtung</span><div class="seg"><label><input type="radio" name="mpDir" value="0" checked><span>Vorwärts</span></label><label><input type="radio" name="mpDir" value="1"><span>Rückwärts</span></label></div></div>
+  <div class="row"><label>Dauer (0 = bis Stopp, max. 10 min)</label><div class="in"><input type="number" id="mpSec" value="5" min="0"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b g" onclick="pumpStart()">Start</button><button class="b r" onclick="cmd({cmd:'pumpStop'})">Stopp</button></div>
+  <div class="mut">Zum Befüllen/Entlüften des Schlauchs. Wird nicht vom Vorrat abgezogen.</div>
+ </div>
+ <div class="card" id="calF">
+  <h2>Kalibrierung vorwärts <span class="badge" id="calFB"></span></h2>
+  <div class="info">1. Schlauch füllen. 2. Messbecher unter den Auslass. 3. Kalibrierlauf starten. 4. Gepumpte Menge messen (z.B. Spritze/Waage: 1 g ≈ 1 ml) und eintragen.</div>
+  <div class="row"><label>Laufzeit</label><div class="in"><input type="number" class="calSec" min="1" step="1"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b g" onclick="calStart(0)">Kalibrierlauf starten</button><button class="b r" onclick="cmd({cmd:'pumpStop'})">Stopp</button></div>
+  <div class="row"><label>Gemessene Menge</label><div class="in"><input type="number" class="calMl" min="0" step="0.1"><span class="unit">ml</span></div></div>
+  <div class="btns"><button class="b p" onclick="calSave(0)">Kalibrierung speichern</button></div>
+  <div class="mut calRes"></div>
+ </div>
+ <div class="card" id="calR">
+  <h2>Kalibrierung rückwärts <span class="badge" id="calRB"></span></h2>
+  <div class="info">Wird für das Rücksaugen benötigt. Gleiches Vorgehen: Schlauch am Behälter-Ende in den Messbecher, Pumpe läuft rückwärts.</div>
+  <div class="row"><label>Laufzeit</label><div class="in"><input type="number" class="calSec" min="1" step="1"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b g" onclick="calStart(1)">Kalibrierlauf starten</button><button class="b r" onclick="cmd({cmd:'pumpStop'})">Stopp</button></div>
+  <div class="row"><label>Gemessene Menge</label><div class="in"><input type="number" class="calMl" min="0" step="0.1"><span class="unit">ml</span></div></div>
+  <div class="btns"><button class="b p" onclick="calSave(1)">Kalibrierung speichern</button></div>
+  <div class="mut calRes"></div>
+ </div>
+ <div class="card">
+  <h2>Pumpen-Einstellungen</h2>
+  <div class="row"><label>Geschwindigkeit beim Dosieren</label><div class="in"><input type="number" data-k="pump.speed" min="1" max="100"><span class="unit">%</span></div></div>
+  <div class="warnbox">Die Kalibrierung gilt für genau diese Geschwindigkeit. Nach Änderung bitte neu kalibrieren.</div>
+  <div class="row"><label>Förderrate vorwärts</label><div class="in"><input type="number" data-k="pump.mlsFwd" min="0" step="0.0001"><span class="unit">ml/s</span></div></div>
+  <div class="row"><label>Förderrate rückwärts</label><div class="in"><input type="number" data-k="pump.mlsRev" min="0" step="0.0001"><span class="unit">ml/s</span></div></div>
+  <div class="row"><label>Rücksaugen nach Dosierung</label><div class="in"><input type="number" data-k="pump.retractMl" min="0" step="0.1"><span class="unit">ml</span></div></div>
+  <div class="mut">Saugt den Schlauch nach dem Dosieren leer (kein Nachtropfen / kein Futter im Schlauch). Die Menge wird bei der nächsten Dosierung automatisch wieder vorgepumpt.</div>
+  <div class="row"><label>Max. Menge pro Dosierung</label><div class="in"><input type="number" data-k="pump.maxDoseMl" min="0.1" step="0.1"><span class="unit">ml</span></div></div>
+  <h3>Motor</h3>
+  <div class="row"><label>Drehrichtung umkehren</label><input type="checkbox" data-k="pump.invert"></div>
+  <div class="row"><label>Anlaufschwelle (min. PWM)</label><div class="in"><input type="number" data-k="pump.minDuty" min="0" max="99"><span class="unit">%</span></div></div>
+  <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="pump.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
+  <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="pump.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
+  <div class="mut">Für genaue Dosierung Sanftanlauf bei 0 lassen.</div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'resetLine'})">Schlauch gilt als gefüllt</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ============================================================ TEMPERATUR -->
+<section id="t-ntc">
+<div class="ptitle">Temperatur</div>
+<div class="card">
+ <h2>NTC – allgemein</h2>
+ <pre class="sch">A „NTC gegen GND“ (Standard):
+3,3V ─ Festwiderstand ─┬─ GPIO
+                       └─ NTC ─ GND
+
+B „NTC gegen 3,3 V“:
+3,3V ─ NTC ─┬─ GPIO
+            └─ Festwiderstand ─ GND</pre>
+ <div class="info">Nur ADC1-Pins verwenden (GPIO 32–39), ADC2 funktioniert bei aktivem WLAN nicht. Festwiderstand ≈ NTC-Widerstand im Arbeitsbereich wählen (bei 10k-NTC im Gefrierbereich z.B. 22k–33k für mehr Auflösung). Optional 100 nF vom GPIO nach GND gegen Rauschen.</div>
+ <div class="row"><label>Teilerspannung</label><div class="in"><input type="number" data-k="ntc.vccMv" min="1000" max="5500"><span class="unit">mV</span></div></div>
+ <div class="row"><label>Messungen mitteln</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
+ <div class="btns"><button class="b p" data-save>Speichern</button></div>
+</div>
+<div class="grid" id="ntcList"></div>
+<div class="card">
+ <h2>Thermostat-Ausgang (optional)</h2>
+ <div class="mut">Schaltet einen GPIO (Relais, Lüfter, Peltier-MOSFET) abhängig von einem Fühler. Pin unter „GPIO“ festlegen. Bei Fühlerfehler wird der Ausgang abgeschaltet.</div>
+ <div class="row"><label>Aktiv</label><input type="checkbox" data-k="thermo.enabled"></div>
+ <div class="row"><label>Fühler</label><select data-k="thermo.sensor" data-n id="thSens"></select></div>
+ <div class="row"><label>Betriebsart</label><select data-k="thermo.cooling" data-t="bool"><option value="1">Kühlen</option><option value="0">Heizen</option></select></div>
+ <div class="row"><label>Sollwert</label><div class="in"><input type="number" data-k="thermo.set" step="0.1"><span class="unit">°C</span></div></div>
+ <div class="row"><label>Hysterese</label><div class="in"><input type="number" data-k="thermo.hyst" step="0.1" min="0.1"><span class="unit">K</span></div></div>
+ <div class="row"><label>Ausgang invertieren (Low-aktiv)</label><input type="checkbox" data-k="thermo.invert"></div>
+ <div class="btns"><button class="b p" data-save>Speichern</button></div>
+</div>
+</section>
+
+<!-- ============================================================ LEDs -->
+<section id="t-led">
+<div class="ptitle">LEDs</div>
+<div class="grid">
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LED-Panels (WS2812B)</h2>
+  <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option></select></div>
+  <div class="row"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
+  <div class="row"><label>Helligkeit <b id="briV"></b></label><input type="range" data-k="led.brightness" min="0" max="255" oninput="briInfo()"></div>
+  <div class="mut" id="briA"></div>
+  <div class="row"><label>Fortschritt beim Dosieren anzeigen</label><input type="checkbox" data-k="led.doseFx"></div>
+  <div class="row"><label>Bei Alarm rot blinken</label><input type="checkbox" data-k="led.alarmFx"></div>
+  <div class="mut">Status: grün = OK, gelb = Vorrat niedrig, blau = Pumpe manuell, cyan blinkend = Setup-WLAN, rot = Alarm.</div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'ledTest'})">LED-Test</button></div>
+ </div>
+ <div class="card">
+  <h2>Zeitsteuerung &amp; Hardware</h2>
+  <div class="row"><label>Nur zwischen Ein/Aus-Zeit leuchten</label><input type="checkbox" data-k="led.sched"></div>
+  <div class="row"><label>Ein</label><input type="time" data-k="led.onMin" data-t="time"></div>
+  <div class="row"><label>Aus</label><input type="time" data-k="led.offMin" data-t="time"></div>
+  <div class="row"><label>Anzahl LEDs</label><input type="number" data-k="led.count" min="0" max="1024"></div>
+  <div class="mut">2 Panels 8×8 = 128 LEDs. Panel 2 an DOUT von Panel 1 anschließen.</div>
+  <div class="row"><label>Farbreihenfolge</label><select data-k="led.order" data-n><option value="0">GRB (WS2812B)</option><option value="1">RGB</option><option value="2">BRG</option><option value="3">RBG</option><option value="4">GBR</option><option value="5">BGR</option></select></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ============================================================ GPIO -->
+<section id="t-gpio">
+<div class="ptitle">GPIO</div>
+<div class="card">
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO-Zuordnung</h2>
+ <div class="info">Alle Pins frei wählbar. Nach dem Speichern ist ein Neustart nötig. Nicht verfügbare Pins (Flash 6–11) werden nicht angeboten. GPIO 34–39 sind nur Eingänge.</div>
+ <table class="pins">
+  <tr><td colspan="2"><b>LED-Panels</b></td></tr>
+  <tr><td>WS2812B Daten (DIN)</td><td><select class="pin" data-kind="out" data-k="led.pin"></select></td></tr>
+  <tr><td colspan="2"><b>H-Brücke – Rührer</b></td></tr>
+  <tr><td>IN1</td><td><select class="pin" data-kind="out" data-k="stir.in1"></select></td></tr>
+  <tr><td>IN2</td><td><select class="pin" data-kind="out" data-k="stir.in2"></select></td></tr>
+  <tr><td>EN / PWM (optional)</td><td><select class="pin" data-kind="out" data-k="stir.en"></select></td></tr>
+  <tr><td colspan="2"><b>H-Brücke – Dosierpumpe</b></td></tr>
+  <tr><td>IN1</td><td><select class="pin" data-kind="out" data-k="pump.in1"></select></td></tr>
+  <tr><td>IN2</td><td><select class="pin" data-kind="out" data-k="pump.in2"></select></td></tr>
+  <tr><td>EN / PWM (optional)</td><td><select class="pin" data-kind="out" data-k="pump.en"></select></td></tr>
+  <tr><td colspan="2"><b>NTC-Fühler (ADC1)</b></td></tr>
+  <tr><td>NTC 1</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.0.pin"></select></td></tr>
+  <tr><td>NTC 2</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
+  <tr><td>NTC 3</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.2.pin"></select></td></tr>
+  <tr><td colspan="2"><b>Sonstiges</b></td></tr>
+  <tr><td>Thermostat-Ausgang</td><td><select class="pin" data-kind="out" data-k="thermo.pin"></select></td></tr>
+  <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
+ </table>
+ <div class="pinwarn" id="pinWarn"></div>
+ <div class="btns"><button class="b p" onclick="savePins()">Speichern &amp; neu starten</button></div>
+</div>
+<div class="card">
+ <h2>Verdrahtung H-Brücke</h2>
+ <div class="info"><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> (Standard) bei L293D (Pin 1 = EN1,2 / Pin 9 = EN3,4), TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
+</div>
+</section>
+
+<!-- ============================================================ SYSTEM -->
+<section id="t-sys">
+<div class="ptitle">System</div>
+<div class="grid">
+ <div class="card">
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>WLAN</h2>
+  <div class="row"><label>WLAN-Name (SSID)</label><input type="text" data-k="wifi.ssid" autocomplete="off"></div>
+  <div class="row"><label>WLAN-Passwort</label><input type="password" data-k="wifi.pass" id="wpass" autocomplete="new-password"></div>
+  <div class="row"><label>Gerätename (http://name.local)</label><input type="text" data-k="wifi.hostname"></div>
+  <div class="row"><label>Passwort Setup-WLAN (min. 8)</label><input type="password" data-k="wifi.apPass" placeholder="unverändert" autocomplete="new-password"></div>
+  <div class="row"><label>Zeitzone (POSIX)</label><input type="text" data-k="wifi.tz"></div>
+  <div class="row"><label>NTP-Server</label><input type="text" data-k="wifi.ntp"></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+  <div class="mut">Ohne WLAN-Verbindung öffnet das Gerät den Access-Point „Frostfutter-XXXX“ (Standardpasswort „frostfutter“), Oberfläche dann unter http://192.168.4.1</div>
+ </div>
+ <div class="card">
+  <h2>Info</h2>
+  <div class="kv" id="sysInfo"></div>
+  <div class="btns"><button class="b" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Neustart</button><button class="b r" onclick="if(confirm('Alle Einstellungen und Kalibrierungen löschen?'))cmd({cmd:'factory'})">Werkseinstellungen</button></div>
+ </div>
+ <div class="card">
+  <h2>Sicherung</h2>
+  <div class="mut">Einstellungen als Datei speichern bzw. wiederherstellen (ohne Passwörter).</div>
+  <div class="btns"><button class="b" onclick="exportCfg()">Export</button><label class="b" style="text-align:center">Import<input type="file" accept=".json" style="display:none" onchange="importCfg(this)"></label></div>
+ </div>
+ <div class="card">
+  <h2>Firmware-Update</h2>
+  <div class="mut">firmware.bin aus <code>.pio/build/esp32dev/</code> auswählen.</div>
+  <div class="row"><input type="file" id="fw" accept=".bin"></div>
+  <div class="bar"><i id="fwBar"></i></div>
+  <div class="btns"><button class="b p" onclick="ota()">Hochladen</button></div>
+ </div>
+</div>
+</section>
+</main>
+<nav id="tabs"><button data-tab="home" class="act"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Übersicht</button><button data-tab="dose"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Füttern</button><button data-tab="stir"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer</button><button data-tab="pump"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe</button><button data-tab="more"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mehr</button></nav>
+<div id="more"><button data-tab="ntc"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperatur</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
+<div id="toast"></div>
+
+<script>
+// Simulierter ESP32 für die Demo: ersetzt fetch('/api/...') und den Firmware-Upload.
+{
+const T0=Date.now(),now=()=>Date.now();
+const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apPass:'',tz:'CET-1CEST,M3.5.0,M10.5.0/3',ntp:'pool.ntp.org'},
+ stir:{in1:25,in2:26,en:27,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600},
+ pump:{in1:18,in2:19,en:13,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retractMl:0.5,maxDoseMl:50},
+ dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
+ sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
+ ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbehälter','Umgebung','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i==0,tMin:-30,tMax:8}))},
+ thermo:{enabled:false,pin:-1,sensor:0,cooling:true,set:4,hyst:1,invert:false},
+ led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,order:0,doseFx:true,alarmFx:true,sched:false,onMin:480,offMin:1320}};
+const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
+const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:0.5,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[-18.6,22.3,20]};
+const note=m=>{st.msg=m;st.msgId++};
+const enter=(p,ms)=>{st.ph=p;st.t0=now();st.dur=ms};
+const startPump=()=>{enter('pump',(st.ml+st.retracted)/cfg.pump.mlsFwd*1000)};
+function startDose(ml,src){if(!(ml>0))return;if(cfg.pump.mlsFwd<=0){note('Pumpe vorwärts ist nicht kalibriert – Dosierung abgebrochen');return}
+ if(ml>cfg.pump.maxDoseMl){ml=cfg.pump.maxDoseMl;note('Menge auf Maximum begrenzt')}
+ if(st.ph!='idle'){st.pending+=ml;note(`Dosierung eingereiht (${ml.toFixed(1)} ml)`);return}
+ st.ml=ml;if(cfg.dose.preStirSec>0)enter('prestir',cfg.dose.preStirSec*1000);else if(cfg.dose.settleSec>0)enter('settle',cfg.dose.settleSec*1000);else startPump();
+ note(`Dosierung gestartet: ${ml.toFixed(1)} ml (${src})`)}
+function finish(){st.ph='idle';if(st.pending>0){const m=st.pending;st.pending=0;startDose(m,'Warteschlange')}}
+const sgn=(dir,sp)=>dir==1?-sp:dir==2?((now()/1000/cfg.stir.altSec|0)%2?-sp:sp):sp;
+function tick(){const el=now()-st.t0;
+ if(st.ph!='idle'&&!(st.ph=='manual'&&st.dur==0)&&el>=st.dur){
+  if(st.ph=='prestir'){cfg.dose.settleSec>0?enter('settle',cfg.dose.settleSec*1000):startPump()}
+  else if(st.ph=='settle')startPump();
+  else if(st.ph=='pump'){st.retracted=0;st.remaining=Math.max(0,st.remaining-st.ml);st.today+=st.ml;st.total++;st.last=now();st.lastMl=st.ml;note(`Dosiert: ${st.ml.toFixed(1)} ml`);
+   if(cfg.pump.retractMl>0&&cfg.pump.mlsRev>0){enter('retract',cfg.pump.retractMl/cfg.pump.mlsRev*1000);st.retracted=cfg.pump.retractMl}else finish()}
+  else if(st.ph=='cal'){st.cal={done:true,dir:st.dir>0?0:1,sec:el/1000};note('Kalibrierlauf fertig – gepumpte Menge messen und eintragen');finish()}
+  else finish()}
+ if(st.ph=='manual'&&st.dur==0&&el>600000)finish();
+ // Rührer
+ let t=0;const d=cfg.dose;
+ if(st.ph=='prestir'||(d.stirDuring&&(st.ph=='pump'||st.ph=='retract')))t=sgn(d.preStirDir,d.preStirSpeed);
+ else if(st.ph=='settle')t=0;
+ else if(st.mstir&&!(st.mstir.until&&now()>st.mstir.until))t=sgn(st.mstir.dir,st.mstir.speed);
+ else{st.mstir=null;const s=cfg.stir;if(s.mode==1)t=sgn(s.dir,s.speed);else if(s.mode==2){const c=s.onSec+s.offSec,p=((now()-T0)/1000|0)%c;t=p<s.onSec?sgn(s.dir,s.speed):0}}
+ const step=cfg.stir.rampMs?100*0.2/(cfg.stir.rampMs/1000):200;st.stir+=Math.max(-step,Math.min(step,t-st.stir));
+ st.pump=st.ph=='pump'?cfg.pump.speed:st.ph=='retract'?-cfg.pump.speed:(st.ph=='manual'||st.ph=='cal')?st.dir*st.speed:0}
+setInterval(tick,200);
+function ntcRead(i){const c=cfg.ntc.sensors[i],T=st.trueT[i]+Math.sin(now()/9000+i)*0.15+(Math.random()-.5)*.05,v=cfg.ntc.vccMv;
+ if(!c.enabled)return{name:c.name,enabled:false,fault:true,alarm:false};
+ const R=10000*Math.exp(3950*(1/(T+273.15)-1/298.15)),mv=c.ntcToGnd?v*R/(R+c.rSeries):v*c.rSeries/(R+c.rSeries);
+ const r=c.ntcToGnd?c.rSeries*mv/(v-mv):c.rSeries*(v-mv)/mv,raw=1/(1/298.15+Math.log(r/c.r25)/c.beta)-273.15,tt=raw+c.offset;
+ return{name:c.name,enabled:true,t:Math.round(tt*10)/10,raw:Math.round(raw*100)/100,r:Math.round(r),mv:Math.round(mv),fault:false,alarm:c.alarm&&(tt<c.tMin||tt>c.tMax)}}
+const p2=n=>String(n).padStart(2,'0');
+function fmt(d,full){return full?`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`:`${p2(d.getDate())}.${p2(d.getMonth()+1)}. ${p2(d.getHours())}:${p2(d.getMinutes())}`}
+function nextDose(){const d=new Date(),nm=d.getHours()*60+d.getMinutes(),today=(d.getDay()+6)%7,WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
+ for(let k=0;k<8;k++){const wd=(today+k)%7;let best=null;cfg.sched.forEach(s=>{if(!s.enabled||!(s.days&(1<<wd))||(k==0&&s.min<=nm))return;if(!best||s.min<best.min)best=s});
+  if(best)return`${k==0?'Heute':k==1?'Morgen':WD[wd]} ${p2(best.min/60|0)}:${p2(best.min%60)} – ${best.ml.toFixed(1)} ml`}return'keine geplant'}
+let lastKey=-1;setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),k=m;if(k==lastKey)return;lastKey=k;const b=1<<((d.getDay()+6)%7);cfg.sched.forEach((s,i)=>{if(s.enabled&&s.min==m&&(s.days&b))startDose(s.ml,'Zeitplan '+(i+1))})},1000);
+function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idle',dosing=['prestir','settle','pump','retract'].includes(st.ph);
+ return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',
+ wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
+ phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
+ doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,
+ ntc,thermoOn:false,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
+ todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
+ alarm:ntc.some(n=>n.alarm),msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
+function merge(t,s){for(const k in s){const v=s[k];if(v===null)continue;if(typeof v=='object'){if(t[k]==null)t[k]=Array.isArray(v)?[]:{};merge(t[k],v)}else t[k]=v}}
+const PINKEYS=['in1','in2','en','pin','buttonPin','freq'];
+function setCfg(o){const before=JSON.stringify(cfg);if(o.wifi){if(!o.wifi.pass)delete o.wifi.pass;delete o.wifi.apPass}merge(cfg,o);
+ const pinChanged=JSON.stringify(o).match(/"(in1|in2|en|pin|buttonPin|freq|ssid|hostname)"/)&&before!=JSON.stringify(cfg);if(pinChanged)st.reboot=true;
+ note(st.reboot?'Gespeichert – Neustart nötig, damit Pins/WLAN übernommen werden':'Gespeichert')}
+function cmd(c){const d=cfg;switch(c.cmd){
+ case'dose':startDose(c.ml??d.dose.defaultMl,'manuell');break;
+ case'abort':if(st.ph!='idle')note('Abgebrochen');st.ph='idle';st.pending=0;st.mstir=null;break;
+ case'stir':st.mstir={speed:c.speed,dir:c.dir,until:c.sec>0?now()+c.sec*1000:0};break;
+ case'stirStop':st.mstir={speed:0,dir:0,until:0};break;
+ case'stirAuto':st.mstir=null;break;
+ case'pump':if(st.ph!='idle'){note('Pumpe ist beschäftigt');break}st.dir=c.dir==1?-1:1;st.speed=c.speed;enter('manual',c.sec*1000);break;
+ case'pumpStop':if(st.ph=='manual'||st.ph=='cal')finish();break;
+ case'calStart':if(st.ph!='idle'){note('Pumpe ist beschäftigt');break}d.pump.calSec=c.sec;st.dir=c.dir==1?-1:1;st.speed=d.pump.speed;st.cal.done=false;enter('cal',c.sec*1000);note(`Kalibrierlauf ${c.dir?'rückwärts':'vorwärts'} gestartet`);break;
+ case'calSave':{const m=c.ml/c.sec;if(c.dir==0)d.pump.mlsFwd=m;else d.pump.mlsRev=m;st.cal.done=false;note(`Kalibrierung ${c.dir?'rückwärts':'vorwärts'} gespeichert: ${m.toFixed(4)} ml/s`);break}
+ case'ntcCal':{const n=ntcRead(c.idx);if(!n.enabled){note('Fühler liefert keinen Wert');break}d.ntc.sensors[c.idx].offset=c.temp-n.raw;note(`Offset Fühler ${c.idx+1}: ${(c.temp-n.raw).toFixed(2)} °C`);break}
+ case'refill':st.remaining=c.ml??d.dose.reservoirMl;note(`Füllstand gesetzt: ${st.remaining.toFixed(0)} ml`);break;
+ case'resetLine':st.retracted=0;break;
+ case'resetStats':st.today=0;st.total=0;break;
+ case'ledTest':note('LED-Test läuft (in der Demo ohne Panels)');break;
+ case'reboot':st.reboot=false;note('Neustart (simuliert)');break;
+ case'factory':note('Werkseinstellungen (in der Demo ohne Wirkung)');break}}
+const json=o=>new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}});
+const realFetch=window.fetch.bind(window);
+window.fetch=async(url,opt={})=>{const u=String(url);await new Promise(r=>setTimeout(r,60));
+ if(u.startsWith('/api/status'))return json(status());
+ if(u=='/api/config'&&(!opt.method||opt.method=='GET'))return json(JSON.parse(JSON.stringify({...cfg,wifi:{...cfg.wifi,pass:''}})));
+ if(u=='/api/config'){setCfg(JSON.parse(opt.body));return json({ok:true})}
+ if(u=='/api/cmd'){cmd(JSON.parse(opt.body));return json({ok:true})}
+ return realFetch(url,opt)};
+// In der Demo gibt es keine Browser-Dialoge
+window.prompt=(q,def)=>String(def);window.confirm=()=>true;
+const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});x.onload&&x.onload()}},150)};
+}
+
+</script>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+let C=null,S=null,lastMsg=-1,ntcPts={};
+const DAYS=['Mo','Di','Mi','Do','Fr','Sa','So'];
+const GPIOS=[0,1,2,3,4,5,12,13,14,15,16,17,18,19,21,22,23,25,26,27,32,33,34,35,36,39];
+const STRAP={0:'Boot',2:'Boot',5:'Boot',12:'Boot! Flash-Spannung',15:'Boot',1:'TX0 Seriell',3:'RX0 Seriell'};
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)}
+async function cmd(o){try{await fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})}catch(e){toast('Keine Verbindung')}}
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+function setP(o,p,v){const k=p.split('.');let a=o;k.forEach((x,i)=>{if(i==k.length-1)a[x]=v;else{if(a[x]==null)a[x]=/^\d+$/.test(k[i+1])?[]:{};a=a[x]}})}
+const pad=n=>String(n).padStart(2,'0');
+const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
+
+// ---------------------------------------------------------------- Tabs
+const MAIN=['home','dose','stir','pump'];
+function show(t){if(!$('#t-'+t))t='home';$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$$('[data-tab]').forEach(x=>x.classList.toggle('act',x.dataset.tab==t||(x.dataset.tab=='more'&&!MAIN.includes(t))));$('#more').classList.remove('open');history.replaceState(null,'','#'+t);scrollTo(0,0)}
+$$('[data-tab]').forEach(b=>b.onclick=e=>{e.stopPropagation();b.dataset.tab=='more'?$('#more').classList.toggle('open'):show(b.dataset.tab)});
+document.addEventListener('click',e=>{if(!e.target.closest('#more'))$('#more').classList.remove('open')});
+if(location.hash)show(location.hash.slice(1));
+function feed(){if(S&&S.phase!='idle'){toast('Läuft bereits – „Stopp“ zum Abbrechen');return}cmd({cmd:'dose',ml:+$('#qMl').value})}
+function mlLbl(){$('#feedMl').textContent=f(+$('#qMl').value)+' ml'}
+function stepMl(d){const e=$('#qMl');e.value=Math.max(0.5,Math.round(((+e.value||0)+d)*10)/10);mlLbl()}
+function ring(id,fr){const c=$(id);if(!c)return;const L=2*Math.PI*+c.getAttribute('r');c.style.strokeDasharray=L;c.style.strokeDashoffset=L*(1-Math.max(0,Math.min(1,fr||0)))}
+function anim(id,v){const e=$(id);if(!e)return;e.style.animationPlayState=v?'running':'paused';if(v){e.style.animationDuration=(0.3+(100-Math.abs(v))/100*1.5)+'s';e.style.animationDirection=v<0?'reverse':'normal'}}
+
+// ---------------------------------------------------------------- Dynamische Elemente
+function buildSched(){let h='';for(let i=0;i<8;i++){h+=`<div class="sched"><input type="checkbox" data-k="sched.${i}.enabled" title="aktiv"><input type="time" data-k="sched.${i}.min" data-t="time"><div class="in"><input type="number" data-k="sched.${i}.ml" step="0.1" min="0.1"><span class="unit">ml</span></div><div class="days" data-k="sched.${i}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#schedList').innerHTML=h}
+function buildNtc(){let h='',o='';for(let i=0;i<3;i++){const p=`ntc.sensors.${i}.`;o+=`<option value="${i}">Fühler ${i+1}</option>`;
+h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="ntcB${i}"></span></h2>
+<div class="temp" style="margin-bottom:8px"><div class="v" id="ntcT${i}">–</div><div class="mut" id="ntcI${i}"></div></div>
+<div class="row"><label>Aktiv</label><input type="checkbox" data-k="${p}enabled"></div>
+<div class="row"><label>Name</label><input type="text" data-k="${p}name" maxlength="19"></div>
+<div class="row"><label>Nennwiderstand R25</label><div class="in"><input type="number" data-k="${p}r25" step="1"><span class="unit">Ω</span></div></div>
+<div class="row"><label>B-Wert (Beta)</label><div class="in"><input type="number" data-k="${p}beta" step="1"><span class="unit">K</span></div></div>
+<div class="row"><label>Festwiderstand</label><div class="in"><input type="number" data-k="${p}rSeries" step="1"><span class="unit">Ω</span></div></div>
+<div class="row"><label>Schaltung</label><select data-k="${p}ntcToGnd" data-t="bool"><option value="1">A: NTC gegen GND</option><option value="0">B: NTC gegen 3,3 V</option></select></div>
+<div class="row"><label>Offset</label><div class="in"><input type="number" data-k="${p}offset" step="0.01"><span class="unit">°C</span></div></div>
+<div class="row"><label>Alarm</label><input type="checkbox" data-k="${p}alarm"></div>
+<div class="row"><label>Alarm unter / über</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
+<div class="btns"><button class="b p" data-save>Speichern</button></div>
+<h3>Kalibrieren (1 Punkt → Offset)</h3>
+<div class="row"><label>Referenztemperatur</label><div class="in"><input type="number" id="ref${i}" step="0.1" placeholder="z.B. 0,0 (Eiswasser)"><span class="unit">°C</span></div></div>
+<div class="btns"><button class="b" onclick="ntcCal(${i})">Offset übernehmen</button></div>
+<h3>Kalibrieren (2 Punkte → B-Wert &amp; R25)</h3>
+<div class="mut">Fühler nacheinander in zwei bekannte Temperaturen bringen (z.B. Eiswasser 0 °C und warmes Wasser mit Referenzthermometer), jeweils warten bis der Wert stabil ist und Punkt erfassen.</div>
+<div class="row"><div class="in"><input type="number" id="p1t${i}" step="0.1" placeholder="T1 °C"><button class="b" onclick="ntcPt(${i},1)">Punkt 1</button></div></div>
+<div class="row"><div class="in"><input type="number" id="p2t${i}" step="0.1" placeholder="T2 °C"><button class="b" onclick="ntcPt(${i},2)">Punkt 2</button></div></div>
+<div class="mut" id="ptI${i}"></div>
+<div class="btns"><button class="b" onclick="ntcBeta(${i})">B-Wert &amp; R25 berechnen</button></div>
+</div>`}
+$('#ntcList').innerHTML=h;$('#thSens').innerHTML=o}
+function buildPins(){$$('select.pin').forEach(s=>{const k=s.dataset.kind;let h='<option value="-1">– nicht verwendet –</option>';GPIOS.forEach(g=>{if(k=='out'&&g>=34)return;if(k=='adc'&&g<32)return;let n=`GPIO ${g}`;if(g>=34)n+=' (nur Eingang)';if(STRAP[g])n+=` ⚠ ${STRAP[g]}`;h+=`<option value="${g}">${n}</option>`});s.innerHTML=h;s.dataset.n='';s.onchange=checkPins})}
+buildSched();buildNtc();buildPins();
+
+// ---------------------------------------------------------------- Formular <-> Konfiguration
+function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===undefined)return;const t=e.dataset.t;
+ if(t=='time')e.value=pad(Math.floor(v/60))+':'+pad(v%60);
+ else if(t=='color')e.value='#'+(+v).toString(16).padStart(6,'0');
+ else if(t=='days')$$('input',e).forEach(c=>c.checked=!!(v&(1<<c.dataset.b)));
+ else if(t=='bool')e.value=v?'1':'0';
+ else if(e.type=='checkbox')e.checked=!!v;
+ else if(e.type=='password')e.value='';
+ else e.value=v});
+ $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
+ $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
+ $$('.calSec').forEach(e=>e.value=C.pump.calSec);
+ briInfo();checkPins();calInfo()}
+function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
+ if(t=='time'){const[h,m]=(e.value||'0:0').split(':');v=(+h)*60+(+m)}
+ else if(t=='color')v=parseInt(e.value.slice(1),16);
+ else if(t=='days'){v=0;$$('input',e).forEach(c=>{if(c.checked)v|=1<<c.dataset.b})}
+ else if(t=='bool')v=e.value=='1';
+ else if(e.type=='checkbox')v=e.checked;
+ else if(e.type=='password'){if(!e.value)return;v=e.value}
+ else if(e.type=='number'||e.type=='range'||e.dataset.n!==undefined){if(e.value==='')return;v=+e.value}
+ else v=e.value;
+ setP(o,k,v)});return o}
+async function saveCfg(o){try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw 0;setTimeout(loadCfg,700)}catch(e){toast('Speichern fehlgeschlagen')}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const root=b.closest('.card');saveCfg(collect(root))});
+async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill()}catch(e){setTimeout(loadCfg,2000)}}
+
+// ---------------------------------------------------------------- Aktionen
+const radio=n=>+($(`input[name=${n}]:checked`).value);
+function stirStart(){cmd({cmd:'stir',speed:+$('#msSp').value,dir:radio('msDir'),sec:+$('#msSec').value})}
+function pumpStart(){cmd({cmd:'pump',speed:+$('#mpSp').value,dir:radio('mpDir'),sec:+$('#mpSec').value})}
+function calCard(d){return $(d?'#calR':'#calF')}
+function calStart(d){const s=+$('.calSec',calCard(d)).value||30;cmd({cmd:'calStart',dir:d,sec:s})}
+function calSave(d){const c=calCard(d),ml=+$('.calMl',c).value;if(!(ml>0)){toast('Gemessene Menge eintragen');return}
+ const sec=(S&&S.cal.done&&S.cal.dir==d)?S.cal.sec:+$('.calSec',c).value;cmd({cmd:'calSave',dir:d,ml,sec});$('.calMl',c).value='';setTimeout(loadCfg,800)}
+function calInfo(){if(!C)return;[[0,C.pump.mlsFwd,'#calFB'],[1,C.pump.mlsRev,'#calRB']].forEach(([d,v,b])=>{const c=calCard(d);
+ $('.calRes',c).textContent=v>0?`Aktuell: ${f(v,4)} ml/s = ${f(v*60,2)} ml/min (bei ${C.pump.speed} %)`:'Noch nicht kalibriert';
+ $(b).textContent=v>0?'kalibriert':'nicht kalibriert';$(b).className='badge '+(v>0?'ok':'warn')})}
+function refill(){const v=prompt('Aktueller Füllstand in ml:',C?C.dose.reservoirMl:250);if(v!==null)cmd({cmd:'refill',ml:+v.replace(',','.')})}
+function ntcCal(i){const v=$('#ref'+i).value;if(v===''){toast('Referenztemperatur eintragen');return}cmd({cmd:'ntcCal',idx:i,temp:+v});setTimeout(loadCfg,800)}
+function ntcPt(i,p){const t=$(`#p${p}t${i}`).value,r=S&&S.ntc[i].r;if(t===''||!r){toast('Temperatur eintragen / Fühler prüfen');return}
+ ntcPts[i]=ntcPts[i]||{};ntcPts[i][p]={t:+t,r};const q=ntcPts[i];$('#ptI'+i).textContent=[1,2].filter(k=>q[k]).map(k=>`P${k}: ${q[k].t} °C ↔ ${q[k].r} Ω`).join('   ')}
+function ntcBeta(i){const q=ntcPts[i];if(!q||!q[1]||!q[2]){toast('Erst beide Punkte erfassen');return}
+ const T1=q[1].t+273.15,T2=q[2].t+273.15;if(Math.abs(T1-T2)<5){toast('Temperaturen zu nah beieinander (min. 5 K)');return}
+ const B=Math.log(q[1].r/q[2].r)/(1/T1-1/T2),R25=q[1].r/Math.exp(B*(1/T1-1/298.15));
+ const c=$('#ntc'+i);$(`[data-k="ntc.sensors.${i}.beta"]`,c).value=Math.round(B);$(`[data-k="ntc.sensors.${i}.r25"]`,c).value=Math.round(R25);$(`[data-k="ntc.sensors.${i}.offset"]`,c).value=0;
+ toast(`B = ${Math.round(B)} K, R25 = ${Math.round(R25)} Ω – jetzt „Speichern“`)}
+function briInfo(){const e=$('[data-k="led.brightness"]');if(!e)return;const b=+e.value,n=C?C.led.count:128;$('#briV').textContent=Math.round(b/2.55)+' %';
+ const a=n*0.06*b/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,1)} A (${n} LEDs). Netzteil entsprechend dimensionieren!`}
+function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(s.closest('tr').firstChild.textContent)});
+ for(const p in used)if(used[p].length>1)w.push(`GPIO ${p} mehrfach belegt: ${used[p].join(', ')}`);
+ $$('select.pin').forEach(s=>{const v=+s.value;if(STRAP[v])w.push(`GPIO ${v}: ${STRAP[v]}-Pin – kann den Start stören`)});
+ $('#pinWarn').innerHTML=[...new Set(w)].join('<br>');return w}
+function savePins(){const w=checkPins();if(w.some(x=>x.includes('mehrfach'))&&!confirm('Pins sind mehrfach belegt. Trotzdem speichern?'))return;
+ const o={};$$('select.pin').forEach(s=>setP(o,s.dataset.k,+s.value));saveCfg(o);setTimeout(()=>{cmd({cmd:'reboot'});toast('Neustart...')},600)}
+function exportCfg(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C,null,1)],{type:'application/json'}));a.download='frostfutter-config.json';a.click()}
+function importCfg(inp){const fl=inp.files[0];if(!fl)return;fl.text().then(t=>{const o=JSON.parse(t);if(o.wifi){delete o.wifi.pass;delete o.wifi.apPass}saveCfg(o);toast('Importiert')}).catch(()=>toast('Datei ungültig'))}
+function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');return}const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);
+ x.upload.onprogress=e=>$('#fwBar').style.width=(e.loaded/e.total*100)+'%';x.onload=()=>toast(x.responseText);x.onerror=()=>toast('Upload fehlgeschlagen');x.open('POST','/update');x.send(fd)}
+
+// ---------------------------------------------------------------- Status
+function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+'%';e.style.width=Math.abs(v)/2+'%'}
+function render(){const s=S;$('#conn').classList.add('on');
+ $('#clock').textContent=s.timeValid?s.time.slice(11,16):'--:--';
+ $('#phT').textContent=s.phaseText+(s.doseMl?` · ${f(s.doseMl)} ml`:'');$('#phB').textContent=s.phaseText;$('#phB').className='badge'+(s.phase!='idle'?' ok':'');
+ $('#phBar').style.width=(s.progress*100)+'%';const busy=s.phase!='idle';ring('#feedRing',busy?s.progress:0);$('#feedBtn').classList.toggle('busy',busy);$('#feedLbl').textContent=busy?Math.round(s.progress*100)+' %':'Füttern';
+ $('#phInfo').innerHTML=s.phase=='idle'?(s.pendingMl?`Eingereiht: ${f(s.pendingMl)} ml`:'&nbsp;'):(s.remainSec?`noch ${f(s.remainSec,1)} s`:`${f(s.elapsedSec,1)} s`)+(s.pendingMl?` · danach ${f(s.pendingMl)} ml`:'');
+ const r=s.res;$('#resV').textContent=f(r.remaining,0);$('#resC').textContent=f(r.capacity,0);const rf=r.capacity?Math.min(1,r.remaining/r.capacity):0;ring('#resRing',rf);$('#resPct').textContent=Math.round(rf*100)+' %';$('#resBox').classList.toggle('low',r.low);$('#resB').textContent=r.low?'niedrig':'OK';$('#resB').className='badge '+(r.low?'warn':'ok');
+ $('#today').textContent=f(s.todayMl)+' ml';$('#last').textContent=s.lastDose=='–'?'–':`${s.lastDose} (${f(s.lastMl)} ml)`;$('#next').textContent=s.nextDose;$('#next2').textContent=s.nextDose;$('#total').textContent=s.total;
+ let th='',al=[];s.ntc.forEach((n,i)=>{if(!n.enabled)return;const bad=n.fault;th+=`<div class="temp${n.alarm?' al':''}"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg><div><div class="mut">${n.name}</div><div class="v">${bad?'Fehler':f(n.t)+' °C'}</div></div></div>`;
+  if(n.alarm)al.push(`${n.name}: ${bad?'Fühlerfehler':f(n.t)+' °C'}`);
+  $('#ntcT'+i).textContent=bad?'Fühlerfehler':f(n.t,2)+' °C';$('#ntcI'+i).textContent=`ADC ${n.mv??'–'} mV · R ${n.r??'–'} Ω · ohne Offset ${f(n.raw,2)} °C`;
+  $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':'OK');$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':'ok')});
+ s.ntc.forEach((n,i)=>{if(!n.enabled){$('#ntcT'+i).textContent='deaktiviert';$('#ntcB'+i).textContent='aus';$('#ntcB'+i).className='badge'}});
+ $('#temps').innerHTML=th||'<div class="mut">Keine Fühler aktiv</div>';
+ $('#thermoS').textContent=C&&C.thermo.enabled?`Thermostat: ${s.thermoOn?'EIN':'aus'}`:'';
+ $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
+ [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});
+ anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
+ $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':'Automatik aktiv';
+ $('#reboot').style.display=s.rebootNeeded?'block':'none';
+ const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>`;
+ if(s.cal.done){const c=calCard(s.cal.dir);$('.calRes',c).textContent=`Lauf beendet nach ${f(s.cal.sec,1)} s – gemessene Menge eintragen und speichern.`}
+ if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}
+let failCount=0;
+async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}
+loadCfg().then(poll);
+</script>
+</body></html>
