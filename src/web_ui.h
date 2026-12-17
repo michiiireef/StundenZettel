@@ -23,136 +23,200 @@ static const char INDEX_HTML[] = R"HTML(<!DOCTYPE html>
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>Frostfutter-Automat</title>
 <style>
-:root{--bg:#0f1720;--card:#17222e;--card2:#1e2c3a;--txt:#e6edf3;--mut:#8da2b5;--acc:#3fa9f5;--ok:#3ccf7a;--warn:#f0b43c;--bad:#f0565a;--r:14px}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{position:sticky;top:0;z-index:5;background:#0b121a;padding:10px 14px calc(10px) 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;border-bottom:1px solid #1f2d3b}
-header h1{font-size:17px;margin:0;flex:1;display:flex;align-items:center;gap:8px}
-header img{width:26px;height:26px}
-#clock{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block}
-.dot.on{background:var(--ok)}
-nav{display:flex;gap:4px;overflow-x:auto;padding:8px 10px;background:#0b121a;position:sticky;top:47px;z-index:4;scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
-nav button{flex:0 0 auto;background:transparent;color:var(--mut);border:0;padding:8px 12px;border-radius:20px;font-size:14px;cursor:pointer}
-nav button.act{background:var(--acc);color:#fff}
-main{max-width:980px;margin:0 auto;padding:12px 12px 90px}
-section{display:none}section.act{display:block}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
-.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.card h2{font-size:15px;margin:0 0 10px;color:#cfe3f5;display:flex;align-items:center;gap:8px}
-.card h3{font-size:14px;margin:12px 0 6px;color:var(--mut)}
-.row{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+:root{--bg1:#020d16;--bg2:#05263a;--glass:rgba(14,46,66,.55);--glass2:rgba(8,30,45,.7);--line:rgba(120,220,255,.14);--txt:#e8f6ff;--mut:#84a8bc;--acc:#35d6ff;--acc2:#0aa6c9;--coral:#ff7a5c;--ok:#3fe0a0;--warn:#ffc65c;--bad:#ff5c6c;--r:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg1)}
+body{margin:0;min-height:100vh;color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% -10%,#0b4a66 0%,rgba(11,74,102,0) 60%),linear-gradient(180deg,var(--bg2) 0%,var(--bg1) 70%);background-attachment:fixed}
+#sea{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+#sea:before{content:"";position:absolute;inset:-20% -50% auto;height:70%;background:repeating-linear-gradient(100deg,rgba(130,230,255,.05) 0 40px,transparent 40px 110px);filter:blur(18px);animation:rays 18s ease-in-out infinite alternate}
+@keyframes rays{to{transform:translateX(8%) skewX(-6deg)}}
+.bub{position:absolute;bottom:-20px;border-radius:50%;border:1px solid rgba(160,235,255,.35);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.35),rgba(120,220,255,.05) 60%);animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:.8}50%{transform:translate(12px,-55vh)}100%{transform:translate(-6px,-110vh);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bub,#sea:before,.spin{animation:none!important}}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(180deg,rgba(2,13,22,.9),rgba(2,13,22,.55));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1;display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.2px}
+header img{width:30px;height:30px;border-radius:9px;box-shadow:0 0 18px rgba(53,214,255,.35)}
+#clock{color:var(--acc);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block;box-shadow:0 0 8px var(--bad)}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+main{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:14px 14px calc(110px + env(safe-area-inset-bottom))}
+section{display:none;animation:fade .25s ease}section.act{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.ptitle{font-size:24px;font-weight:700;margin:4px 4px 12px;letter-spacing:.2px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.grid>.card{margin-bottom:0}
+.card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04)}
+.card h2{font-size:15px;margin:0 0 12px;color:#cdefff;display:flex;align-items:center;gap:8px;font-weight:620}
+.card h2 .ic{width:18px;height:18px;color:var(--acc)}
+.card h3{font-size:13px;margin:16px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}
 .row label,.lbl{flex:1 1 150px;color:var(--mut);font-size:14px}
 .row>input,.row>select,.row>.in{flex:1 1 140px;min-width:0}
-input,select{background:var(--card2);color:var(--txt);border:1px solid #2b3d4f;border-radius:10px;padding:9px 10px;font-size:15px;width:100%}
-input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;accent-color:var(--acc)}
-input[type=range]{padding:0;accent-color:var(--acc)}
-input[type=color]{padding:2px;height:40px}
+input,select{background:rgba(3,20,31,.65);color:var(--txt);border:1px solid rgba(120,220,255,.18);border-radius:12px;padding:10px 12px;font-size:15px;width:100%;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(53,214,255,.15)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:26px;flex:0 0 auto;border-radius:13px;padding:0;position:relative;background:rgba(3,20,31,.8);cursor:pointer}
+input[type=checkbox]:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#6c8a9c;transition:.2s}
+input[type=checkbox]:checked{background:linear-gradient(90deg,var(--acc2),var(--acc));border-color:transparent}
+input[type=checkbox]:checked:after{left:23px;background:#fff}
+.days input[type=checkbox]{width:30px;height:30px;border-radius:9px}
+.days input[type=checkbox]:after{display:none}
+input[type=range]{padding:0;height:6px;border:0;accent-color:var(--acc);background:transparent}
+input[type=color]{padding:3px;height:42px}
 .unit{color:var(--mut);font-size:13px;min-width:28px}
 .in{display:flex;align-items:center;gap:6px}
-button.b{background:var(--card2);color:var(--txt);border:1px solid #2f4357;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
-button.b:active{transform:scale(.97)}
-button.p{background:var(--acc);border-color:var(--acc);color:#fff}
-button.g{background:#1d6b42;border-color:#1d6b42}
-button.r{background:#8e2a2d;border-color:#8e2a2d}
-.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.b,label.b{background:rgba(120,220,255,.08);color:var(--txt);border:1px solid rgba(120,220,255,.2);border-radius:14px;padding:11px 16px;font-size:15px;font-weight:560;cursor:pointer;transition:transform .1s,filter .2s}
+button.b:active,label.b:active{transform:scale(.97)}
+button.p{background:linear-gradient(135deg,var(--acc2),var(--acc));border-color:transparent;color:#02202e;box-shadow:0 6px 18px rgba(53,214,255,.25)}
+button.g{background:linear-gradient(135deg,#0fae83,var(--ok));border-color:transparent;color:#032419}
+button.r{background:linear-gradient(135deg,#d9454f,var(--coral));border-color:transparent;color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btns .b{flex:1 1 auto}
-.big{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
 .mut{color:var(--mut);font-size:13px}
-.bar{height:10px;background:var(--card2);border-radius:6px;overflow:hidden;margin:8px 0}
-.bar>i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
-.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px}
+.bar{height:8px;background:rgba(3,20,31,.7);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));width:0;transition:width .5s;border-radius:6px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:14px}
+.kv span{color:var(--mut)}
 .kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
-.temps{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.temp{background:var(--card2);border-radius:12px;padding:10px}
-.temp .v{font-size:24px;font-weight:600}
-.temp.al{outline:2px solid var(--bad)}
-.days{display:flex;gap:3px;flex-wrap:wrap}
-.days label{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mut);flex:0 0 auto}
-.days input{width:18px;height:18px}
-.sched{background:var(--card2);border-radius:12px;padding:10px;margin:8px 0;display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.temps{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.temp{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center}
+.temp .ic{width:28px;height:28px;color:var(--acc);flex:0 0 auto}
+.temp .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.temp .ic{width:24px!important;height:24px!important}
+.temp.al{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad),0 0 20px rgba(255,92,108,.25)}
+.temp.al .ic{color:var(--bad)}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days label{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;font-size:11px;color:var(--mut);flex:0 0 auto}
+.sched{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;display:grid;grid-template-columns:auto 1fr 1fr;gap:10px;align-items:center}
 .sched .days{grid-column:1/-1}
-.badge{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--card2);color:var(--mut)}
-.badge.ok{background:#1d4d33;color:#9ff0c0}.badge.warn{background:#5a4416;color:#ffd98a}.badge.bad{background:#5a1d20;color:#ffb3b5}
-.alert{background:#5a1d20;color:#ffd0d1;padding:10px 14px;border-radius:12px;margin-bottom:12px;display:none}
-.info{background:#13324a;color:#bfe3ff;padding:10px 12px;border-radius:10px;font-size:13px;margin:8px 0}
-.warnbox{background:#4a3913;color:#ffe2a8;padding:10px 12px;border-radius:10px;font-size:13px;margin:8px 0}
-pre.sch{background:var(--card2);padding:10px;border-radius:10px;font-size:12px;overflow:auto;color:#bcd}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);visibility:hidden;background:#24364a;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px #0008;transition:transform .3s;z-index:9;max-width:92vw}
-#toast.show{transform:translateX(-50%) translateY(0);visibility:visible}
+.badge{font-size:12px;padding:3px 10px;border-radius:20px;background:rgba(120,220,255,.1);color:var(--mut);font-weight:600}
+.badge.ok{background:rgba(63,224,160,.15);color:var(--ok)}.badge.warn{background:rgba(255,198,92,.15);color:var(--warn)}.badge.bad{background:rgba(255,92,108,.18);color:var(--bad)}
+.alert{background:rgba(255,92,108,.18);border:1px solid var(--bad);color:#ffd5d9;padding:12px 16px;border-radius:16px;margin-bottom:14px;display:none}
+.info{background:rgba(53,214,255,.08);border:1px solid rgba(53,214,255,.2);color:#bfeaff;padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+.warnbox{background:rgba(255,198,92,.1);border:1px solid rgba(255,198,92,.3);color:#ffe2a8;padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+pre.sch{background:rgba(3,20,31,.7);padding:12px;border-radius:12px;font-size:12px;overflow:auto;color:#bfe0ee;line-height:1.35}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;visibility:hidden;background:rgba(10,40,58,.95);border:1px solid var(--line);color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 8px 30px #000a;transition:.3s;z-index:20;max-width:92vw;backdrop-filter:blur(10px)}
+#toast.show{transform:translateX(-50%);opacity:1;visibility:visible}
 #reboot{display:none}
 .motor{display:flex;align-items:center;gap:10px}
-.mbar{flex:1;height:14px;background:var(--card2);border-radius:7px;position:relative;overflow:hidden}
-.mbar i{position:absolute;top:0;bottom:0;left:50%;background:var(--acc)}
-.mbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#567}
-.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;gap:3px;flex:1 1 200px}
-.seg label{flex:1;text-align:center;padding:7px 4px;border-radius:8px;cursor:pointer;color:var(--mut);font-size:14px}
+.mbar{flex:1;height:10px;background:rgba(3,20,31,.7);border-radius:6px;position:relative;overflow:hidden}
+.mbar i{position:absolute;top:0;bottom:0;left:50%;background:linear-gradient(90deg,var(--acc2),var(--acc));border-radius:6px;transition:.3s}
+.mbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.25)}
+.seg{display:flex;background:rgba(3,20,31,.7);border-radius:14px;padding:4px;gap:4px;flex:1 1 220px}
+.seg label{flex:1;text-align:center;padding:8px 4px;border-radius:10px;cursor:pointer;color:var(--mut);font-size:14px;transition:.2s}
 .seg input{display:none}
-.seg input:checked+span{color:#fff}
-.seg label:has(input:checked){background:var(--acc);color:#fff}
-.pinwarn{color:var(--warn);font-size:12px}
+.seg label:has(input:checked){background:linear-gradient(135deg,var(--acc2),var(--acc));color:#02202e;font-weight:600}
+.pinwarn{color:var(--warn);font-size:12px;margin-top:8px}
 table.pins{width:100%;border-collapse:collapse}
-table.pins td{padding:6px 4px;border-bottom:1px solid #223242;vertical-align:middle}
+table.pins td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.pins td:first-child{color:var(--mut);font-size:14px}
+code{background:rgba(3,20,31,.7);padding:1px 6px;border-radius:6px}
+/* ---- Übersicht ---- */
+.hero{text-align:center;padding:22px 16px 18px;background:radial-gradient(80% 70% at 50% 30%,rgba(53,214,255,.12),transparent 70%),var(--glass)}
+.ringwrap{position:relative;width:230px;height:230px;margin:0 auto}
+.ring{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.rbg{stroke:rgba(120,220,255,.1)}
+.rfg{stroke:url(#gAcc);stroke-linecap:round;transition:stroke-dashoffset .6s;filter:drop-shadow(0 0 6px rgba(53,214,255,.6))}
+.feedbtn{position:absolute;inset:22px;border-radius:50%;border:0;cursor:pointer;color:#02202e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:radial-gradient(circle at 35% 30%,#8af0ff,var(--acc) 45%,var(--acc2));box-shadow:0 0 0 6px rgba(53,214,255,.08),0 12px 40px rgba(53,214,255,.35),inset 0 -8px 20px rgba(0,60,90,.35);transition:transform .15s}
+.feedbtn:active{transform:scale(.96)}
+.feedbtn .ic{width:46px;height:46px;stroke-width:1.6}
+.feedbtn b{font-size:22px;font-weight:750}
+.feedbtn small{font-size:14px;font-weight:600;opacity:.8}
+.feedbtn.busy{background:radial-gradient(circle at 35% 30%,#1f5f7a,#0d3a52 60%,#082a3d);color:var(--txt);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(53,214,255,.05),0 12px 50px rgba(53,214,255,.45),inset 0 -8px 20px rgba(0,0,0,.3)}}
+.phase{margin-top:14px}
+.phase .ph{font-size:18px;font-weight:650;margin-top:6px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px auto 4px;max-width:280px}
+.stepper button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(120,220,255,.25);background:rgba(120,220,255,.08);color:var(--txt);font-size:24px;cursor:pointer}
+.stepper .in{flex:1}
+.stepper input{text-align:center;font-size:20px;font-weight:650}
+.chip{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 12px;border-radius:20px;background:rgba(3,20,31,.55);border:1px solid var(--line);font-size:13px;color:var(--mut)}
+.chip b{color:var(--txt)}
+.res{display:flex;align-items:center;gap:16px}
+.res .ringwrap{width:120px;height:120px;flex:0 0 auto;margin:0}
+.res .ring circle{stroke-width:11}
+.res .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.res .rc b{font-size:24px;font-weight:750}
+.res.low .rfg{stroke:var(--warn);filter:drop-shadow(0 0 6px rgba(255,198,92,.6))}
+.drives{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.drive{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.drive .ic{display:block;width:44px;height:44px;color:var(--acc);margin:4px auto 6px}
+.drive .mbar{margin-top:8px}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stepper input{-moz-appearance:textfield}
+.drive b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.spin{animation:spin 1s linear infinite;animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flow{animation:flow 1s ease-in-out infinite;animation-play-state:paused}
+@keyframes flow{50%{transform:translateY(4px) scale(.92)}}
+/* ---- Navigation ---- */
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(2,13,22,.95),rgba(4,24,36,.85));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+nav#tabs button{flex:1;max-width:110px;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:4px 0;cursor:pointer;border-radius:14px;transition:color .2s}
+nav#tabs .ic{width:26px;height:26px;padding:2px;border-radius:10px;transition:.2s}
+nav#tabs button.act{color:var(--acc)}
+nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba(53,214,255,.3)}
+#more{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:7;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;border-radius:20px;background:rgba(6,30,45,.96);border:1px solid var(--line);box-shadow:0 -10px 40px rgba(0,0,0,.5);transform:translateY(20px);opacity:0;visibility:hidden;transition:.25s;max-width:560px;margin:0 auto}
+#more.open{transform:none;opacity:1;visibility:visible}
+#more button{background:rgba(120,220,255,.06);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+#more button.act{border-color:var(--acc);color:var(--acc)}
+#more .ic{width:26px;height:26px;color:var(--acc)}
+@media (min-width:900px){.hero-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start}}
 </style></head><body>
-<header><h1><img src="/icon.svg" alt="">Frostfutter-Automat</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
-<nav id="tabs">
- <button data-t="home" class="act">Übersicht</button>
- <button data-t="dose">Dosierung</button>
- <button data-t="stir">Rührer</button>
- <button data-t="pump">Pumpe</button>
- <button data-t="ntc">Temperatur</button>
- <button data-t="led">LEDs</button>
- <button data-t="gpio">GPIO</button>
- <button data-t="sys">System</button>
-</nav>
+<div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
+<header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
 <main>
 <div class="alert" id="alarm"></div>
 <div class="warnbox" id="reboot">Einige Änderungen (Pins/WLAN/PWM-Frequenz) werden erst nach einem Neustart aktiv. <button class="b p" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Jetzt neu starten</button></div>
 
 <!-- ============================================================ ÜBERSICHT -->
 <section id="t-home" class="act">
-<div class="grid">
- <div class="card">
-  <h2>Status <span class="badge" id="phB">Bereit</span></h2>
-  <div class="big" id="phT">Bereit</div>
-  <div class="bar"><i id="phBar"></i></div>
-  <div class="mut" id="phInfo">&nbsp;</div>
-  <div class="row"><label>Menge</label><div class="in"><input type="number" id="qMl" step="0.1" min="0.1"><span class="unit">ml</span></div></div>
-  <div class="btns"><button class="b g" onclick="cmd({cmd:'dose',ml:+$('#qMl').value})">Jetzt dosieren</button><button class="b r" onclick="cmd({cmd:'abort'})">Stopp / Abbrechen</button></div>
- </div>
- <div class="card">
-  <h2>Futtervorrat <span class="badge" id="resB"></span></h2>
-  <div class="big"><span id="resV">–</span> <span class="mut">/ <span id="resC">–</span> ml</span></div>
-  <div class="bar"><i id="resBar"></i></div>
-  <div class="kv">
-   <span>Heute dosiert</span><b id="today">–</b>
-   <span>Letzte Dosierung</span><b id="last">–</b>
-   <span>Nächste Dosierung</span><b id="next">–</b>
-   <span>Dosierungen gesamt</span><b id="total">–</b>
+<div class="hero-grid">
+ <div class="card hero">
+  <div class="ringwrap">
+   <svg class="ring" viewBox="0 0 230 230"><circle class="rbg" cx="115" cy="115" r="105"/><circle class="rfg" id="feedRing" cx="115" cy="115" r="105"/></svg>
+   <button class="feedbtn" id="feedBtn" onclick="feed()"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg><b id="feedLbl">Füttern</b><small id="feedMl">– ml</small></button>
   </div>
-  <div class="btns"><button class="b" onclick="refill()">Nachgefüllt</button></div>
+  <div class="phase"><span class="badge" id="phB">Bereit</span><div class="ph" id="phT">Bereit</div><div class="mut" id="phInfo">&nbsp;</div></div>
+  <div class="bar" style="max-width:280px;margin:10px auto"><i id="phBar"></i></div>
+  <div class="stepper"><button onclick="stepMl(-0.5)">−</button><div class="in"><input type="number" id="qMl" step="0.1" min="0.1" oninput="mlLbl()"><span class="unit">ml</span></div><button onclick="stepMl(0.5)">+</button></div>
+  <div class="chip">Nächste Fütterung: <b id="next2">–</b></div>
+  <div class="btns" style="max-width:320px;margin:14px auto 0"><button class="b r" onclick="cmd({cmd:'abort'})">Stopp</button></div>
  </div>
- <div class="card">
-  <h2>Temperaturen</h2>
-  <div class="temps" id="temps"></div>
-  <div class="mut" id="thermoS" style="margin-top:8px"></div>
+ <div>
+  <div class="card">
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat <span class="badge" id="resB"></span></h2>
+   <div class="res" id="resBox">
+    <div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="resRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="resPct">–</b><span class="mut">voll</span></div></div>
+    <div style="flex:1"><div class="big"><span id="resV">–</span><span class="mut" style="font-size:14px"> / <span id="resC">–</span> ml</span></div>
+     <div class="kv" style="margin-top:6px"><span>Heute</span><b id="today">–</b><span>Gesamt</span><b id="total">–</b></div></div>
+   </div>
+   <div class="kv" style="margin-top:12px"><span>Letzte Fütterung</span><b id="last">–</b><span>Nächste</span><b id="next">–</b></div>
+   <div class="btns"><button class="b" onclick="refill()">Nachgefüllt</button></div>
+  </div>
+  <div class="card">
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperaturen</h2>
+   <div class="temps" id="temps"></div>
+   <div class="mut" id="thermoS" style="margin-top:8px"></div>
+  </div>
  </div>
- <div class="card">
-  <h2>Antriebe</h2>
-  <div class="lbl">Rührer</div><div class="motor"><div class="mbar"><i id="stirBar"></i></div><b id="stirV" style="min-width:60px;text-align:right">0 %</b></div>
-  <div class="lbl" style="margin-top:10px">Dosierpumpe</div><div class="motor"><div class="mbar"><i id="pumpBar"></i></div><b id="pumpV" style="min-width:60px;text-align:right">0 %</b></div>
-  <div class="btns"><button class="b" onclick="cmd({cmd:'stir',speed:C.dose.preStirSpeed,dir:0,sec:10})">10 s rühren</button><button class="b" onclick="cmd({cmd:'stirAuto'})">Rührer Automatik</button></div>
+</div>
+<div class="card">
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Antriebe</h2>
+ <div class="drives">
+  <div class="drive"><svg class="ic spin" id="stirIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg><span class="mut">Rührer</span><b id="stirV">0 %</b><div class="mbar"><i id="stirBar"></i></div></div>
+  <div class="drive"><svg class="ic flow" id="pumpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg><span class="mut">Dosierpumpe</span><b id="pumpV">0 %</b><div class="mbar"><i id="pumpBar"></i></div></div>
  </div>
+ <div class="btns"><button class="b" onclick="cmd({cmd:'stir',speed:C.dose.preStirSpeed,dir:0,sec:10})">10 s rühren</button><button class="b" onclick="cmd({cmd:'stirAuto'})">Rührer Automatik</button></div>
 </div>
 </section>
 
 <!-- ============================================================ DOSIERUNG -->
 <section id="t-dose">
+<div class="ptitle">Füttern</div>
 <div class="grid">
  <div class="card">
-  <h2>Dosierablauf</h2>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Dosierablauf</h2>
   <div class="info">Vor jeder Dosierung wird der Rührer für die eingestellte Zeit eingeschaltet, damit das Futter kurz vorher durchgemischt ist. Danach (optional Pause) pumpt die Pumpe die Menge.</div>
   <div class="row"><label>Rühren vor Dosierung</label><div class="in"><input type="number" data-k="dose.preStirSec" min="0" step="1"><span class="unit">s</span></div></div>
   <div class="row"><label>Rührgeschwindigkeit</label><div class="in"><input type="number" data-k="dose.preStirSpeed" min="0" max="100"><span class="unit">%</span></div></div>
@@ -163,7 +227,7 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
  <div class="card">
-  <h2>Futtervorrat</h2>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat</h2>
   <div class="row"><label>Behältervolumen</label><div class="in"><input type="number" data-k="dose.reservoirMl" min="0" step="1"><span class="unit">ml</span></div></div>
   <div class="row"><label>Warnung unter</label><div class="in"><input type="number" data-k="dose.warnMl" min="0" step="1"><span class="unit">ml</span></div></div>
   <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="refill()">Nachgefüllt (voll)</button></div>
@@ -171,7 +235,7 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
  </div>
 </div>
 <div class="card">
- <h2>Zeitplan</h2>
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Zeitplan</h2>
  <div class="mut">Bis zu 8 Fütterungszeiten. Uhrzeit kommt per NTP aus dem Internet (Zeitzone unter „System“).</div>
  <div id="schedList"></div>
  <div class="btns"><button class="b p" data-save>Zeitplan speichern</button></div>
@@ -180,10 +244,11 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
 
 <!-- ============================================================ RÜHRER -->
 <section id="t-stir">
+<div class="ptitle">Rührer</div>
 <div class="grid">
  <div class="card">
-  <h2>Rührer manuell</h2>
-  <div class="motor"><div class="mbar"><i id="stirBar2"></i></div><b id="stirV2" style="min-width:60px;text-align:right">0 %</b></div>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer manuell</h2>
+  <div class="motor"><svg class="ic spin" id="stirIco2" style="width:34px;height:34px;color:var(--acc)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg><div class="mbar"><i id="stirBar2"></i></div><b id="stirV2" style="min-width:60px;text-align:right">0 %</b></div>
   <div class="row"><label>Geschwindigkeit <b id="msSpV">60</b> %</label><input type="range" id="msSp" min="0" max="100" value="60" oninput="$('#msSpV').textContent=this.value"></div>
   <div class="row"><span class="lbl">Richtung</span><div class="seg"><label><input type="radio" name="msDir" value="0" checked><span>Vorwärts</span></label><label><input type="radio" name="msDir" value="1"><span>Rückwärts</span></label><label><input type="radio" name="msDir" value="2"><span>Wechselnd</span></label></div></div>
   <div class="row"><label>Dauer (0 = bis Stopp)</label><div class="in"><input type="number" id="msSec" value="0" min="0"><span class="unit">s</span></div></div>
@@ -214,10 +279,11 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
 
 <!-- ============================================================ PUMPE -->
 <section id="t-pump">
+<div class="ptitle">Pumpe</div>
 <div class="grid">
  <div class="card">
-  <h2>Pumpe manuell</h2>
-  <div class="motor"><div class="mbar"><i id="pumpBar2"></i></div><b id="pumpV2" style="min-width:60px;text-align:right">0 %</b></div>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe manuell</h2>
+  <div class="motor"><svg class="ic flow" id="pumpIco2" style="width:34px;height:34px;color:var(--acc)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg><div class="mbar"><i id="pumpBar2"></i></div><b id="pumpV2" style="min-width:60px;text-align:right">0 %</b></div>
   <div class="row"><label>Geschwindigkeit <b id="mpSpV">100</b> %</label><input type="range" id="mpSp" min="1" max="100" value="100" oninput="$('#mpSpV').textContent=this.value"></div>
   <div class="row"><span class="lbl">Richtung</span><div class="seg"><label><input type="radio" name="mpDir" value="0" checked><span>Vorwärts</span></label><label><input type="radio" name="mpDir" value="1"><span>Rückwärts</span></label></div></div>
   <div class="row"><label>Dauer (0 = bis Stopp, max. 10 min)</label><div class="in"><input type="number" id="mpSec" value="5" min="0"><span class="unit">s</span></div></div>
@@ -264,6 +330,7 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
 
 <!-- ============================================================ TEMPERATUR -->
 <section id="t-ntc">
+<div class="ptitle">Temperatur</div>
 <div class="card">
  <h2>NTC – allgemein</h2>
  <pre class="sch">A „NTC gegen GND“ (Standard):
@@ -294,9 +361,10 @@ B „NTC gegen 3,3 V“:
 
 <!-- ============================================================ LEDs -->
 <section id="t-led">
+<div class="ptitle">LEDs</div>
 <div class="grid">
  <div class="card">
-  <h2>LED-Panels (WS2812B)</h2>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LED-Panels (WS2812B)</h2>
   <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option></select></div>
   <div class="row"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
   <div class="row"><label>Helligkeit <b id="briV"></b></label><input type="range" data-k="led.brightness" min="0" max="255" oninput="briInfo()"></div>
@@ -321,8 +389,9 @@ B „NTC gegen 3,3 V“:
 
 <!-- ============================================================ GPIO -->
 <section id="t-gpio">
+<div class="ptitle">GPIO</div>
 <div class="card">
- <h2>GPIO-Zuordnung</h2>
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO-Zuordnung</h2>
  <div class="info">Alle Pins frei wählbar. Nach dem Speichern ist ein Neustart nötig. Nicht verfügbare Pins (Flash 6–11) werden nicht angeboten. GPIO 34–39 sind nur Eingänge.</div>
  <table class="pins">
   <tr><td colspan="2"><b>LED-Panels</b></td></tr>
@@ -354,9 +423,10 @@ B „NTC gegen 3,3 V“:
 
 <!-- ============================================================ SYSTEM -->
 <section id="t-sys">
+<div class="ptitle">System</div>
 <div class="grid">
  <div class="card">
-  <h2>WLAN</h2>
+  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>WLAN</h2>
   <div class="row"><label>WLAN-Name (SSID)</label><input type="text" data-k="wifi.ssid" autocomplete="off"></div>
   <div class="row"><label>WLAN-Passwort</label><input type="password" data-k="wifi.pass" id="wpass" autocomplete="new-password"></div>
   <div class="row"><label>Gerätename (http://name.local)</label><input type="text" data-k="wifi.hostname"></div>
@@ -386,6 +456,8 @@ B „NTC gegen 3,3 V“:
 </div>
 </section>
 </main>
+<nav id="tabs"><button data-tab="home" class="act"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Übersicht</button><button data-tab="dose"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Füttern</button><button data-tab="stir"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer</button><button data-tab="pump"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe</button><button data-tab="more"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mehr</button></nav>
+<div id="more"><button data-tab="ntc"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperatur</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
 <div id="toast"></div>
 
 <script>
@@ -403,8 +475,16 @@ const pad=n=>String(n).padStart(2,'0');
 const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
 
 // ---------------------------------------------------------------- Tabs
-$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('act',x==b));$$('section').forEach(s=>s.classList.toggle('act',s.id=='t-'+b.dataset.t));location.hash=b.dataset.t});
-if(location.hash){const b=$(`#tabs button[data-t="${location.hash.slice(1)}"]`);if(b)b.click()}
+const MAIN=['home','dose','stir','pump'];
+function show(t){if(!$('#t-'+t))t='home';$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$$('[data-tab]').forEach(x=>x.classList.toggle('act',x.dataset.tab==t||(x.dataset.tab=='more'&&!MAIN.includes(t))));$('#more').classList.remove('open');history.replaceState(null,'','#'+t);scrollTo(0,0)}
+$$('[data-tab]').forEach(b=>b.onclick=e=>{e.stopPropagation();b.dataset.tab=='more'?$('#more').classList.toggle('open'):show(b.dataset.tab)});
+document.addEventListener('click',e=>{if(!e.target.closest('#more'))$('#more').classList.remove('open')});
+if(location.hash)show(location.hash.slice(1));
+function feed(){if(S&&S.phase!='idle'){toast('Läuft bereits – „Stopp“ zum Abbrechen');return}cmd({cmd:'dose',ml:+$('#qMl').value})}
+function mlLbl(){$('#feedMl').textContent=f(+$('#qMl').value)+' ml'}
+function stepMl(d){const e=$('#qMl');e.value=Math.max(0.5,Math.round(((+e.value||0)+d)*10)/10);mlLbl()}
+function ring(id,fr){const c=$(id);if(!c)return;const L=2*Math.PI*+c.getAttribute('r');c.style.strokeDasharray=L;c.style.strokeDashoffset=L*(1-Math.max(0,Math.min(1,fr||0)))}
+function anim(id,v){const e=$(id);if(!e)return;e.style.animationPlayState=v?'running':'paused';if(v){e.style.animationDuration=(0.3+(100-Math.abs(v))/100*1.5)+'s';e.style.animationDirection=v<0?'reverse':'normal'}}
 
 // ---------------------------------------------------------------- Dynamische Elemente
 function buildSched(){let h='';for(let i=0;i<8;i++){h+=`<div class="sched"><input type="checkbox" data-k="sched.${i}.enabled" title="aktiv"><input type="time" data-k="sched.${i}.min" data-t="time"><div class="in"><input type="number" data-k="sched.${i}.ml" step="0.1" min="0.1"><span class="unit">ml</span></div><div class="days" data-k="sched.${i}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#schedList').innerHTML=h}
@@ -445,7 +525,7 @@ function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===un
  else if(e.type=='password')e.value='';
  else e.value=v});
  $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
- $('#qMl').value=$('#qMl').value||C.dose.defaultMl;
+ $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
  $$('.calSec').forEach(e=>e.value=C.pump.calSec);
  briInfo();checkPins();calInfo()}
 function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
@@ -500,12 +580,11 @@ function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+
 function render(){const s=S;$('#conn').classList.add('on');
  $('#clock').textContent=s.timeValid?s.time.slice(11,16):'--:--';
  $('#phT').textContent=s.phaseText+(s.doseMl?` · ${f(s.doseMl)} ml`:'');$('#phB').textContent=s.phaseText;$('#phB').className='badge'+(s.phase!='idle'?' ok':'');
- $('#phBar').style.width=(s.progress*100)+'%';
+ $('#phBar').style.width=(s.progress*100)+'%';const busy=s.phase!='idle';ring('#feedRing',busy?s.progress:0);$('#feedBtn').classList.toggle('busy',busy);$('#feedLbl').textContent=busy?Math.round(s.progress*100)+' %':'Füttern';
  $('#phInfo').innerHTML=s.phase=='idle'?(s.pendingMl?`Eingereiht: ${f(s.pendingMl)} ml`:'&nbsp;'):(s.remainSec?`noch ${f(s.remainSec,1)} s`:`${f(s.elapsedSec,1)} s`)+(s.pendingMl?` · danach ${f(s.pendingMl)} ml`:'');
- const r=s.res;$('#resV').textContent=f(r.remaining,0);$('#resC').textContent=f(r.capacity,0);$('#resBar').style.width=(r.capacity?Math.min(100,r.remaining/r.capacity*100):0)+'%';
- $('#resBar').style.background=r.low?'var(--warn)':'var(--ok)';$('#resB').textContent=r.low?'niedrig':'OK';$('#resB').className='badge '+(r.low?'warn':'ok');
- $('#today').textContent=f(s.todayMl)+' ml';$('#last').textContent=s.lastDose=='–'?'–':`${s.lastDose} (${f(s.lastMl)} ml)`;$('#next').textContent=s.nextDose;$('#total').textContent=s.total;
- let th='',al=[];s.ntc.forEach((n,i)=>{if(!n.enabled)return;const bad=n.fault;th+=`<div class="temp${n.alarm?' al':''}"><div class="mut">${n.name}</div><div class="v">${bad?'Fehler':f(n.t)+' °C'}</div></div>`;
+ const r=s.res;$('#resV').textContent=f(r.remaining,0);$('#resC').textContent=f(r.capacity,0);const rf=r.capacity?Math.min(1,r.remaining/r.capacity):0;ring('#resRing',rf);$('#resPct').textContent=Math.round(rf*100)+' %';$('#resBox').classList.toggle('low',r.low);$('#resB').textContent=r.low?'niedrig':'OK';$('#resB').className='badge '+(r.low?'warn':'ok');
+ $('#today').textContent=f(s.todayMl)+' ml';$('#last').textContent=s.lastDose=='–'?'–':`${s.lastDose} (${f(s.lastMl)} ml)`;$('#next').textContent=s.nextDose;$('#next2').textContent=s.nextDose;$('#total').textContent=s.total;
+ let th='',al=[];s.ntc.forEach((n,i)=>{if(!n.enabled)return;const bad=n.fault;th+=`<div class="temp${n.alarm?' al':''}"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg><div><div class="mut">${n.name}</div><div class="v">${bad?'Fehler':f(n.t)+' °C'}</div></div></div>`;
   if(n.alarm)al.push(`${n.name}: ${bad?'Fühlerfehler':f(n.t)+' °C'}`);
   $('#ntcT'+i).textContent=bad?'Fühlerfehler':f(n.t,2)+' °C';$('#ntcI'+i).textContent=`ADC ${n.mv??'–'} mV · R ${n.r??'–'} Ω · ohne Offset ${f(n.raw,2)} °C`;
   $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':'OK');$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':'ok')});
@@ -514,6 +593,7 @@ function render(){const s=S;$('#conn').classList.add('on');
  $('#thermoS').textContent=C&&C.thermo.enabled?`Thermostat: ${s.thermoOn?'EIN':'aus'}`:'';
  $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
  [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});
+ anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
  $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':'Automatik aktiv';
  $('#reboot').style.display=s.rebootNeeded?'block':'none';
  const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>`;
