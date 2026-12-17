@@ -22,4 +22,21 @@ class Prefs(ctx: Context) {
     var failCount: Int
         get() = p.getInt("fails", 0)
         set(v) = p.edit().putInt("fails", v).apply()
+
+    // Letzter Status für das Widget
+    var widgetJson: String?
+        get() = p.getString("wjson", null)
+        set(v) = p.edit().putString("wjson", v).apply()
+
+    var widgetTime: Long
+        get() = p.getLong("wtime", 0)
+        set(v) = p.edit().putLong("wtime", v).apply()
+
+    var widgetOk: Boolean
+        get() = p.getBoolean("wok", true)
+        set(v) = p.edit().putBoolean("wok", v).apply()
+
+    var widgetBusy: Boolean
+        get() = p.getBoolean("wbusy", false)
+        set(v) = p.edit().putBoolean("wbusy", v).apply()
 }

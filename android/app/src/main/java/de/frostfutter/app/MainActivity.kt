@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             AlarmJob.schedule(this, on)
         }
-        if (prefs.notify) AlarmJob.schedule(this, true)
+        AlarmJob.reschedule(this)
 
         if (savedInstanceState != null && web.restoreState(savedInstanceState) != null) {
             currentBase = savedInstanceState.getString("base")
@@ -342,6 +342,15 @@ class MainActivity : Activity() {
         if (web.visibility == View.VISIBLE) {
             web.saveState(outState)
             outState.putString("base", currentBase)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Widget mit dem aktuellen Stand füttern, wenn die App verlassen wird
+        if (StatusWidget.hasWidgets(this)) {
+            val ctx = applicationContext
+            Thread { runCatching { StatusWidget.refresh(ctx, null) } }.start()
         }
     }
 

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="14dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@mipmap/ic_launcher" android:contentDescription="@null" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="7dp" android:text="Frostfutter" android:textColor="#CFE6F5"
+            android:textSize="13sp" android:textStyle="bold" />
+        <ImageView android:id="@+id/dot" android:layout_width="8dp" android:layout_height="8dp"
+            android:layout_marginEnd="6dp" android:src="@drawable/widget_dot" android:contentDescription="@null" />
+        <TextView android:id="@+id/stamp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#7FA3BA" android:textSize="11sp" />
+        <ImageView android:id="@+id/refresh" android:layout_width="28dp" android:layout_height="28dp"
+            android:layout_marginStart="4dp" android:padding="4dp" android:src="@drawable/ic_refresh" android:contentDescription="Aktualisieren" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/phase" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:maxLines="1" android:ellipsize="end"
+        android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" />
+    <ProgressBar android:id="@+id/runBar" style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="3dp"
+        android:max="100" android:progressDrawable="@drawable/widget_bar_run" android:visibility="gone" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Vorrat" android:textColor="#9FC3D9" android:textSize="12sp" />
+        <TextView android:id="@+id/res" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="5dp">
+            <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:max="100" android:progressDrawable="@drawable/widget_bar_res" />
+            <ProgressBar android:id="@+id/barLow" style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"
+                android:max="100" android:progressDrawable="@drawable/widget_bar_res_low" />
+        </FrameLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="9dp" android:orientation="horizontal">
+        <TextView android:id="@+id/temp" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:maxLines="1" android:textColor="#BFEFFF" android:textSize="12sp" />
+        <TextView android:id="@+id/next" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:maxLines="1" android:textColor="#BFEFFF" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

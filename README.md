@@ -133,6 +133,7 @@ Danach wird Bluetooth komplett abgeschaltet und sein Speicher freigegeben, damit
 - **Gerät finden:** Die App sucht den Automaten automatisch im WLAN (mDNS). Alternativ IP-Adresse von Hand eingeben. Das zuletzt benutzte Gerät wird beim nächsten Start direkt geöffnet.
 - **Ersteinrichtung:** Handy mit dem WLAN „Frostfutter-XXXX“ verbinden, in der App „Ersteinrichtung über Setup-WLAN“ tippen.
 - **Benachrichtigungen:** Schalter in der App. Etwa alle 15 Minuten (nur im WLAN) wird geprüft auf Temperaturalarm, Fühlerfehler, Kühlungsstörung, wenig Futter und „Gerät nicht erreichbar“.
+- **Widget:** Startbildschirm lange drücken → Widgets → Frostfutter. Zeigt Phase (mit Fortschritt beim Dosieren), Futtervorrat, Temperatur der Kältekammer, Kühlleistung und nächste Fütterung. Antippen öffnet die App, ↻ aktualisiert sofort. Aktualisiert sich etwa alle 15 min, während einer Dosierung alle 15–60 s, und beim Verlassen der App. Statuspunkt: grün = ok, blau = läuft, orange = Vorrat niedrig, rot = Alarm, grau = nicht erreichbar.
 - **Demo:** funktioniert ohne Gerät.
 - **Zurück-Taste:** schließt das Mehr-Menü, springt zur Übersicht und von dort zur Geräteauswahl.
 

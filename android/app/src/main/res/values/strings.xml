@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Frostfutter</string>
+    <string name="widget_desc">Status, Futtervorrat und Temperatur des Automaten</string>
 </resources>
