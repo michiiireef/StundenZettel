@@ -1,0 +1,948 @@
+/*
+ * Frostfutter-Automat – ESP32 Firmware
+ *
+ *  - Dosierpumpe (H-Brücke, vor/rück, getrennt kalibrierbar)
+ *  - Rührer (H-Brücke, PWM-Geschwindigkeit, beide Richtungen, unabhängig steuerbar)
+ *  - Vor jeder Dosierung einstellbare Rührzeit
+ *  - Zeitplan (NTP), Füllstandsberechnung, Rücksaugen
+ *  - NTC-Temperaturfühler (R25, B-Wert, Festwiderstand, Offset-/2-Punkt-Kalibrierung)
+ *  - 2x WS2812B 8x8 Panels (Standard GPIO 23)
+ *  - Alle GPIOs frei einstellbar
+ *  - Weboberfläche (als App auf dem Handy-Startbildschirm nutzbar), OTA-Update
+ */
+#include <Arduino.h>
+#include <WiFi.h>
+#include <ESPmDNS.h>
+#include <DNSServer.h>
+#include <LittleFS.h>
+#include <Preferences.h>
+#include <Update.h>
+#include <ESPAsyncWebServer.h>
+#include <Adafruit_NeoPixel.h>
+#include <deque>
+#include <time.h>
+
+#include "config.h"
+#include "motor.h"
+#include "web_ui.h"
+
+#define FW_VERSION "1.0.0"
+
+// ======================================================================= Globale Objekte
+static AsyncWebServer server(80);
+static DNSServer dns;
+static Preferences prefs;
+static Adafruit_NeoPixel strip;
+static HBridge stirM, pumpM;
+static SemaphoreHandle_t mtx;
+
+static std::deque<String> cmdQueue;   // Befehle aus dem Webserver
+static String pendingConfig;          // neue Konfiguration aus dem Webserver
+static String statusCache = "{}";
+static String configCache = "{}";
+static bool configDirty = true;
+
+// ======================================================================= Laufzeitzustand
+enum Phase { P_IDLE, P_PRESTIR, P_SETTLE, P_PUMP, P_RETRACT, P_MANUAL, P_CAL };
+static const char* PHASE_ID[] = {"idle", "prestir", "settle", "pump", "retract", "manual", "cal"};
+static const char* PHASE_TXT[] = {"Bereit", "Rühren vor Dosierung", "Beruhigen", "Dosieren",
+                                  "Rücksaugen", "Pumpe manuell", "Kalibrierlauf"};
+
+struct Run {
+  Phase    ph = P_IDLE;
+  uint32_t t0 = 0;
+  uint32_t dur = 0;     // ms
+  float    ml = 0;      // Dosiermenge (netto)
+  int      dir = 1;     // Pumpenrichtung manuell/Kalibrierung
+  int      speed = 100;
+  String   src;
+} run;
+static float pendingMl = 0;
+
+struct ManualStir {
+  bool     active = false;
+  int      speed = 0;
+  uint8_t  dir = DIR_FWD;
+  uint32_t until = 0;  // 0 = endlos
+} mstir;
+
+struct NtcState {
+  float mv = NAN, r = NAN, raw = NAN, t = NAN;
+  bool  fault = true, alarm = false;
+} ntcs[MAX_NTC];
+
+struct Stats {
+  float    remaining = 0;
+  float    retracted = 0;   // aktuell zurückgesaugte Menge (wird bei nächster Dosierung vorgepumpt)
+  float    todayMl = 0;
+  int      todayYday = -1;
+  uint32_t total = 0;
+  uint32_t lastDose = 0;
+  float    lastMl = 0;
+} stats;
+
+struct Cal {
+  bool  done = false;
+  int   dir = 0;      // 0 = vor, 1 = rück
+  float sec = 0;
+} cal;
+
+static bool     thermoOn = false;
+static bool     alarmActive = false;
+static bool     resLow = false;
+static bool     rebootNeeded = false;
+static bool     apMode = false;
+static uint32_t apStaOkSince = 0;
+static uint32_t staLostSince = 0;
+static uint32_t ledTestStart = 0;
+static uint32_t rebootAt = 0;
+static uint32_t stirIntervalStart = 0;
+static String   msg;
+static uint32_t msgId = 0;
+static int      lastSchedKey = -1;
+
+static void notify(const String& m) {
+  msg = m;
+  msgId++;
+  Serial.println("[info] " + m);
+}
+
+// ======================================================================= Hilfsfunktionen
+static bool timeValid() { return time(nullptr) > 1700000000; }
+
+static bool localNow(struct tm& t) {
+  if (!timeValid()) return false;
+  time_t n = time(nullptr);
+  localtime_r(&n, &t);
+  return true;
+}
+
+static String fmtTime(uint32_t epoch, const char* f) {
+  if (!epoch) return "–";
+  time_t e = epoch;
+  struct tm t;
+  localtime_r(&e, &t);
+  char b[32];
+  strftime(b, sizeof b, f, &t);
+  return b;
+}
+
+static int signedSpeed(uint8_t dir, int speed) {
+  if (dir == DIR_REV) return -speed;
+  if (dir == DIR_ALT) {
+    uint32_t per = max<uint16_t>(1, cfg.stirAltSec);
+    return ((millis() / 1000 / per) & 1) ? -speed : speed;
+  }
+  return speed;
+}
+
+static void saveStats() {
+  prefs.putFloat("rem", stats.remaining);
+  prefs.putFloat("retr", stats.retracted);
+  prefs.putFloat("today", stats.todayMl);
+  prefs.putInt("yday", stats.todayYday);
+  prefs.putUInt("total", stats.total);
+  prefs.putUInt("last", stats.lastDose);
+  prefs.putFloat("lastMl", stats.lastMl);
+}
+
+static void loadStats() {
+  stats.remaining = prefs.getFloat("rem", cfg.reservoirMl);
+  stats.retracted = prefs.getFloat("retr", 0);
+  stats.todayMl = prefs.getFloat("today", 0);
+  stats.todayYday = prefs.getInt("yday", -1);
+  stats.total = prefs.getUInt("total", 0);
+  stats.lastDose = prefs.getUInt("last", 0);
+  stats.lastMl = prefs.getFloat("lastMl", 0);
+}
+
+// ======================================================================= Dosierablauf
+static void enterPhase(Phase p, uint32_t durMs) {
+  run.ph = p;
+  run.t0 = millis();
+  run.dur = durMs;
+}
+
+static void startPumpPhase() {
+  float pumpMl = run.ml + stats.retracted;  // zurückgesaugten Schlauchinhalt wieder vorpumpen
+  enterPhase(P_PUMP, (uint32_t)(pumpMl / cfg.mlsFwd * 1000.0f));
+  pumpM.setTarget(cfg.pumpSpeed);
+}
+
+static bool startDose(float ml, const String& src) {
+  if (ml <= 0) return false;
+  if (cfg.mlsFwd <= 0) {
+    notify("Pumpe vorwärts ist nicht kalibriert – Dosierung abgebrochen");
+    return false;
+  }
+  if (!pumpM.ready()) {
+    notify("Pumpen-Pins nicht konfiguriert");
+    return false;
+  }
+  if (ml > cfg.maxDoseMl) {
+    notify("Menge auf Maximum " + String(cfg.maxDoseMl, 1) + " ml begrenzt");
+    ml = cfg.maxDoseMl;
+  }
+  if (run.ph != P_IDLE) {
+    pendingMl += ml;
+    notify("Dosierung eingereiht (" + String(ml, 1) + " ml)");
+    return true;
+  }
+  run.ml = ml;
+  run.src = src;
+  if (cfg.preStirSec > 0 && stirM.ready())
+    enterPhase(P_PRESTIR, (uint32_t)(cfg.preStirSec * 1000));
+  else if (cfg.settleSec > 0)
+    enterPhase(P_SETTLE, (uint32_t)(cfg.settleSec * 1000));
+  else
+    startPumpPhase();
+  notify("Dosierung gestartet: " + String(ml, 1) + " ml (" + src + ")");
+  return true;
+}
+
+static void finishRun() {
+  pumpM.stopNow();
+  run.ph = P_IDLE;
+  if (pendingMl > 0) {
+    float m = pendingMl;
+    pendingMl = 0;
+    startDose(m, "Warteschlange");
+  }
+}
+
+static void abortAll() {
+  pumpM.stopNow();
+  pendingMl = 0;
+  mstir.active = false;
+  if (run.ph != P_IDLE) notify("Abgebrochen");
+  run.ph = P_IDLE;
+}
+
+static void doseUpdate() {
+  if (run.ph == P_IDLE) return;
+  uint32_t el = millis() - run.t0;
+  if (el < run.dur && !(run.ph == P_MANUAL && run.dur == 0)) return;
+
+  switch (run.ph) {
+    case P_PRESTIR:
+      if (cfg.settleSec > 0) enterPhase(P_SETTLE, (uint32_t)(cfg.settleSec * 1000));
+      else startPumpPhase();
+      break;
+    case P_SETTLE:
+      startPumpPhase();
+      break;
+    case P_PUMP: {
+      pumpM.stopNow();
+      stats.retracted = 0;
+      stats.remaining = max(0.0f, stats.remaining - run.ml);
+      stats.todayMl += run.ml;
+      stats.total++;
+      stats.lastMl = run.ml;
+      if (timeValid()) stats.lastDose = time(nullptr);
+      if (cfg.retractMl > 0 && cfg.mlsRev > 0) {
+        enterPhase(P_RETRACT, (uint32_t)(cfg.retractMl / cfg.mlsRev * 1000.0f));
+        pumpM.setTarget(-cfg.pumpSpeed);
+        stats.retracted = cfg.retractMl;
+      } else {
+        finishRun();
+      }
+      saveStats();
+      notify("Dosiert: " + String(stats.lastMl, 1) + " ml");
+      break;
+    }
+    case P_RETRACT:
+      finishRun();
+      break;
+    case P_MANUAL:
+      if (run.dur == 0 && el < 600000) return;  // "endlos" max. 10 min Sicherheit
+      finishRun();
+      break;
+    case P_CAL:
+      cal.done = true;
+      cal.dir = run.dir > 0 ? 0 : 1;
+      cal.sec = el / 1000.0f;
+      finishRun();
+      notify("Kalibrierlauf fertig – gepumpte Menge messen und eintragen");
+      break;
+    default:
+      finishRun();
+  }
+}
+
+static float runProgress() {
+  if (run.ph == P_IDLE || run.dur == 0) return 0;
+  return min(1.0f, (millis() - run.t0) / (float)run.dur);
+}
+
+// ======================================================================= Rührer
+static int stirTarget() {
+  bool doseStir = run.ph == P_PRESTIR ||
+                  (cfg.stirDuringDose && (run.ph == P_PUMP || run.ph == P_RETRACT));
+  if (doseStir) return signedSpeed(cfg.preStirDir, cfg.preStirSpeed);
+  if (run.ph == P_SETTLE) return 0;
+
+  if (mstir.active) {
+    if (mstir.until && (int32_t)(millis() - mstir.until) >= 0) mstir.active = false;
+    else return signedSpeed(mstir.dir, mstir.speed);
+  }
+  switch (cfg.stirMode) {
+    case 1:
+      return signedSpeed(cfg.stirDir, cfg.stirSpeed);
+    case 2: {
+      uint32_t cyc = (uint32_t)cfg.stirOnSec + cfg.stirOffSec;
+      uint32_t pos = ((millis() - stirIntervalStart) / 1000) % max<uint32_t>(1, cyc);
+      return pos < cfg.stirOnSec ? signedSpeed(cfg.stirDir, cfg.stirSpeed) : 0;
+    }
+    default:
+      return 0;
+  }
+}
+
+// ======================================================================= NTC
+static void ntcUpdate() {
+  for (int i = 0; i < MAX_NTC; i++) {
+    NtcCfg& c = cfg.ntc[i];
+    NtcState& s = ntcs[i];
+    if (!c.enabled || c.pin < 0) {
+      s = NtcState();
+      continue;
+    }
+    uint32_t sum = 0;
+    for (int k = 0; k < cfg.adcSamples; k++) sum += analogReadMilliVolts(c.pin);
+    float mv = sum / (float)cfg.adcSamples;
+    s.mv = isnan(s.mv) ? mv : s.mv * 0.7f + mv * 0.3f;  // Glättung
+    float v = s.mv, vcc = cfg.vccMv;
+    if (v < 15 || v > vcc - 15) {  // offen oder Kurzschluss
+      s.fault = true;
+      s.r = s.raw = s.t = NAN;
+    } else {
+      s.fault = false;
+      s.r = c.ntcToGnd ? c.rSeries * v / (vcc - v) : c.rSeries * (vcc - v) / v;
+      float invT = 1.0f / 298.15f + logf(s.r / c.r25) / c.beta;
+      s.raw = 1.0f / invT - 273.15f;
+      s.t = s.raw + c.offset;
+    }
+    s.alarm = c.alarm && (s.fault || s.t < c.tMin || s.t > c.tMax);
+  }
+}
+
+static void thermoUpdate() {
+  if (cfg.thermoPin < 0) return;
+  bool on = thermoOn;
+  if (!cfg.thermoEnabled) on = false;
+  else {
+    NtcState& s = ntcs[cfg.thermoSensor];
+    if (s.fault || isnan(s.t)) on = false;  // Fühlerfehler -> sicher aus
+    else {
+      float h = cfg.thermoHyst / 2;
+      if (cfg.thermoCooling) {
+        if (s.t > cfg.thermoSet + h) on = true;
+        else if (s.t < cfg.thermoSet - h) on = false;
+      } else {
+        if (s.t < cfg.thermoSet - h) on = true;
+        else if (s.t > cfg.thermoSet + h) on = false;
+      }
+    }
+  }
+  thermoOn = on;
+  digitalWrite(cfg.thermoPin, (on ^ cfg.thermoInvert) ? HIGH : LOW);
+}
+
+// ======================================================================= LEDs
+static const neoPixelType ORDERS[] = {NEO_GRB, NEO_RGB, NEO_BRG, NEO_RBG, NEO_GBR, NEO_BGR};
+
+static void ledsApplyCfg() {
+  if (cfg.ledPin < 0) return;
+  strip.updateType(ORDERS[cfg.ledOrder] + NEO_KHZ800);
+  strip.updateLength(cfg.ledCount);
+  strip.setPin(cfg.ledPin);
+  strip.begin();
+}
+
+static uint32_t dimColor(uint32_t c, float f) {
+  uint8_t r = ((c >> 16) & 0xFF) * f, g = ((c >> 8) & 0xFF) * f, b = (c & 0xFF) * f;
+  return Adafruit_NeoPixel::Color(r, g, b);
+}
+
+static bool ledScheduleOn() {
+  if (!cfg.ledSched) return true;
+  struct tm t;
+  if (!localNow(t)) return true;
+  int m = t.tm_hour * 60 + t.tm_min;
+  if (cfg.ledOnMin <= cfg.ledOffMin) return m >= cfg.ledOnMin && m < cfg.ledOffMin;
+  return m >= cfg.ledOnMin || m < cfg.ledOffMin;  // über Mitternacht
+}
+
+static void ledsUpdate() {
+  if (cfg.ledPin < 0 || cfg.ledCount == 0) return;
+  static uint8_t lastBri = 0;
+  if (lastBri != cfg.ledBrightness) {
+    strip.setBrightness(cfg.ledBrightness);
+    lastBri = cfg.ledBrightness;
+  }
+  uint32_t now = millis();
+  int n = cfg.ledCount;
+  strip.clear();
+
+  // LED-Test: ein Lauflicht zeigt die Reihenfolge, danach Panel 1 rot / Panel 2 grün
+  if (ledTestStart) {
+    uint32_t el = now - ledTestStart;
+    uint32_t walk = (uint32_t)n * 40;
+    if (el < walk) {
+      int i = el / 40;
+      strip.setPixelColor(i, 0xFFFFFF);
+    } else if (el < walk + 3000) {
+      for (int i = 0; i < n; i++) strip.setPixelColor(i, i < 64 ? 0xFF0000 : (i < 128 ? 0x00FF00 : 0x0000FF));
+    } else {
+      ledTestStart = 0;
+    }
+    strip.show();
+    return;
+  }
+
+  if (alarmActive && cfg.ledAlarmFx) {
+    if ((now / 500) & 1) strip.fill(0xFF0000);
+    strip.show();
+    return;
+  }
+  if (!ledScheduleOn()) {
+    strip.show();
+    return;
+  }
+
+  bool dosing = run.ph == P_PRESTIR || run.ph == P_SETTLE || run.ph == P_PUMP || run.ph == P_RETRACT;
+  if (dosing && cfg.ledDoseFx) {
+    if (run.ph == P_PUMP) {
+      int lit = (int)(runProgress() * n + 0.5f);
+      for (int i = 0; i < n; i++) strip.setPixelColor(i, i < lit ? 0x0080FF : 0x000814);
+    } else if (run.ph == P_RETRACT) {
+      strip.fill(0x400040);
+    } else {
+      // Rühren: drehender Farbverlauf
+      strip.rainbow((now * 40) & 0xFFFF, 2);
+    }
+    strip.show();
+    return;
+  }
+
+  switch (cfg.ledMode) {
+    case 1:
+      strip.fill(cfg.ledColor);
+      break;
+    case 2:
+      strip.rainbow((now * 10) & 0xFFFF, 1);
+      break;
+    case 3: {
+      float f = 0.15f + 0.85f * (0.5f + 0.5f * sinf(now / 1000.0f * 1.6f));
+      strip.fill(dimColor(cfg.ledColor, f));
+      break;
+    }
+    case 4: {  // Status
+      uint32_t c = 0x00A000;                   // OK: grün
+      if (resLow) c = 0xC08000;                 // Vorrat niedrig: gelb
+      if (run.ph == P_MANUAL || run.ph == P_CAL) c = 0x0040FF;
+      if (apMode) c = ((now / 1000) & 1) ? 0x00A0A0 : 0x003030;  // Setup-Modus: cyan
+      strip.fill(c);
+      break;
+    }
+    case 5: {  // Temperatur von Fühler 1: blau (kalt, tMin) -> rot (warm, tMax)
+      NtcState& s = ntcs[0];
+      if (s.fault || isnan(s.t)) strip.fill((now / 500) & 1 ? 0x808080 : 0);
+      else {
+        float lo = cfg.ntc[0].tMin, hi = cfg.ntc[0].tMax;
+        float f = hi > lo ? constrain((s.t - lo) / (hi - lo), 0.0f, 1.0f) : 0.5f;
+        strip.fill(Adafruit_NeoPixel::ColorHSV((uint16_t)(43690 * (1.0f - f))));
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  strip.show();
+}
+
+// ======================================================================= Zeitplan
+static void scheduleUpdate() {
+  struct tm t;
+  if (!localNow(t)) return;
+  if (t.tm_yday != stats.todayYday) {
+    stats.todayYday = t.tm_yday;
+    stats.todayMl = 0;
+    saveStats();
+  }
+  int key = t.tm_yday * 1440 + t.tm_hour * 60 + t.tm_min;
+  if (key == lastSchedKey) return;
+  lastSchedKey = key;
+  int m = t.tm_hour * 60 + t.tm_min;
+  int dayBit = 1 << ((t.tm_wday + 6) % 7);  // Mo = Bit0
+  for (int i = 0; i < MAX_SCHED; i++) {
+    SchedCfg& s = cfg.sched[i];
+    if (s.enabled && s.min == m && (s.days & dayBit)) startDose(s.ml, "Zeitplan " + String(i + 1));
+  }
+}
+
+static String nextDoseText() {
+  struct tm t;
+  if (!localNow(t)) return "Uhrzeit nicht synchronisiert";
+  static const char* WD[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+  int nowM = t.tm_hour * 60 + t.tm_min;
+  int today = (t.tm_wday + 6) % 7;
+  for (int d = 0; d < 8; d++) {
+    int wd = (today + d) % 7;
+    int best = -1;
+    for (int i = 0; i < MAX_SCHED; i++) {
+      SchedCfg& s = cfg.sched[i];
+      if (!s.enabled || !(s.days & (1 << wd))) continue;
+      if (d == 0 && s.min <= nowM) continue;
+      if (best < 0 || s.min < cfg.sched[best].min) best = i;
+    }
+    if (best >= 0) {
+      char b[48];
+      snprintf(b, sizeof b, "%s %02d:%02d – %.1f ml", d == 0 ? "Heute" : (d == 1 ? "Morgen" : WD[wd]),
+               cfg.sched[best].min / 60, cfg.sched[best].min % 60, cfg.sched[best].ml);
+      return b;
+    }
+  }
+  return "keine geplant";
+}
+
+// ======================================================================= Taster
+static void buttonUpdate() {
+  if (cfg.buttonPin < 0) return;
+  static bool last = false;
+  static uint32_t changed = 0;
+  bool pressed = digitalRead(cfg.buttonPin) == LOW;
+  if (pressed != last && millis() - changed > 50) {
+    changed = millis();
+    last = pressed;
+    if (pressed) {
+      if (run.ph != P_IDLE) abortAll();
+      else startDose(cfg.defaultMl, "Taster");
+    }
+  }
+}
+
+// ======================================================================= Befehle
+static void handleCommand(const String& body) {
+  JsonDocument d;
+  if (deserializeJson(d, body)) return;
+  String c = d["cmd"] | "";
+
+  if (c == "dose") {
+    startDose(d["ml"] | cfg.defaultMl, "manuell");
+  } else if (c == "abort") {
+    abortAll();
+  } else if (c == "stir") {
+    mstir.active = true;
+    mstir.speed = constrain(d["speed"] | (int)cfg.stirSpeed, 0, 100);
+    mstir.dir = constrain(d["dir"] | 0, 0, 2);
+    float sec = d["sec"] | 0.0f;
+    mstir.until = sec > 0 ? millis() + (uint32_t)(sec * 1000) : 0;
+  } else if (c == "stirStop") {
+    mstir.active = true;  // manuell "aus" (übersteuert Automatik bis "Automatik" gewählt wird)
+    mstir.speed = 0;
+    mstir.until = 0;
+  } else if (c == "stirAuto") {
+    mstir.active = false;
+    stirIntervalStart = millis();
+  } else if (c == "pump") {
+    if (run.ph != P_IDLE) { notify("Pumpe ist beschäftigt"); return; }
+    run.dir = (d["dir"] | 0) == 1 ? -1 : 1;
+    run.speed = constrain(d["speed"] | (int)cfg.pumpSpeed, 1, 100);
+    float sec = d["sec"] | 0.0f;
+    enterPhase(P_MANUAL, (uint32_t)(sec * 1000));
+    pumpM.setTarget(run.dir * run.speed);
+  } else if (c == "pumpStop") {
+    if (run.ph == P_MANUAL || run.ph == P_CAL) finishRun();
+  } else if (c == "calStart") {
+    if (run.ph != P_IDLE) { notify("Pumpe ist beschäftigt"); return; }
+    float sec = d["sec"] | cfg.calSec;
+    if (sec < 1) sec = 1;
+    cfg.calSec = sec;
+    configDirty = true;
+    run.dir = (d["dir"] | 0) == 1 ? -1 : 1;
+    cal.done = false;
+    enterPhase(P_CAL, (uint32_t)(sec * 1000));
+    pumpM.setTarget(run.dir * cfg.pumpSpeed);
+    notify(String("Kalibrierlauf ") + (run.dir > 0 ? "vorwärts" : "rückwärts") + " gestartet");
+  } else if (c == "calSave") {
+    int dir = d["dir"] | 0;
+    float ml = d["ml"] | 0.0f;
+    float sec = d["sec"] | ((cal.done && cal.dir == dir) ? cal.sec : cfg.calSec);
+    if (ml <= 0 || sec <= 0) { notify("Ungültige Werte"); return; }
+    float mls = ml / sec;
+    if (dir == 0) cfg.mlsFwd = mls; else cfg.mlsRev = mls;
+    configSave();
+    configDirty = true;
+    cal.done = false;
+    notify(String("Kalibrierung ") + (dir == 0 ? "vorwärts" : "rückwärts") + " gespeichert: " + String(mls, 4) + " ml/s");
+  } else if (c == "ntcCal") {
+    int i = d["idx"] | -1;
+    if (i < 0 || i >= MAX_NTC || isnan(ntcs[i].raw)) { notify("Fühler liefert keinen Wert"); return; }
+    float ist = d["temp"] | 0.0f;
+    cfg.ntc[i].offset = ist - ntcs[i].raw;
+    configSave();
+    configDirty = true;
+    notify("Offset Fühler " + String(i + 1) + ": " + String(cfg.ntc[i].offset, 2) + " °C");
+  } else if (c == "refill") {
+    stats.remaining = d["ml"] | cfg.reservoirMl;
+    saveStats();
+    notify("Füllstand gesetzt: " + String(stats.remaining, 0) + " ml");
+  } else if (c == "resetLine") {
+    stats.retracted = 0;
+    saveStats();
+  } else if (c == "resetStats") {
+    stats.todayMl = 0;
+    stats.total = 0;
+    saveStats();
+  } else if (c == "ledTest") {
+    ledTestStart = millis();
+  } else if (c == "reboot") {
+    rebootAt = millis() + 800;
+  } else if (c == "factory") {
+    LittleFS.remove("/config.json");
+    prefs.clear();
+    rebootAt = millis() + 800;
+  }
+}
+
+static void applyPendingConfig(const String& body) {
+  JsonDocument d;
+  if (deserializeJson(d, body)) { notify("Konfiguration ungültig"); return; }
+  uint16_t oldCount = cfg.ledCount;
+  uint8_t oldOrder = cfg.ledOrder;
+  uint8_t oldStirMode = cfg.stirMode;
+  if (configFromJson(cfg, d.as<JsonObjectConst>())) rebootNeeded = true;
+  if (oldCount != cfg.ledCount || oldOrder != cfg.ledOrder) ledsApplyCfg();
+  if (oldStirMode != cfg.stirMode) stirIntervalStart = millis();
+  if (cfg.thermoPin >= 0 && !cfg.thermoEnabled) thermoUpdate();
+  configSave();
+  configDirty = true;
+  notify(rebootNeeded ? "Gespeichert – Neustart nötig, damit Pins/WLAN übernommen werden" : "Gespeichert");
+}
+
+// ======================================================================= Status
+static void buildStatus() {
+  JsonDocument d;
+  struct tm t;
+  if (localNow(t)) {
+    char b[24];
+    strftime(b, sizeof b, "%d.%m.%Y %H:%M:%S", &t);
+    d["time"] = b;
+  } else d["time"] = "";
+  d["timeValid"] = timeValid();
+  d["uptime"] = millis() / 1000;
+  d["heap"] = ESP.getFreeHeap();
+  d["fw"] = FW_VERSION;
+
+  JsonObject w = d["wifi"].to<JsonObject>();
+  w["ap"] = apMode;
+  w["sta"] = WiFi.status() == WL_CONNECTED;
+  w["ip"] = WiFi.localIP().toString();
+  w["apIp"] = WiFi.softAPIP().toString();
+  w["rssi"] = WiFi.RSSI();
+  w["ssid"] = WiFi.SSID();
+
+  d["phase"] = PHASE_ID[run.ph];
+  d["phaseText"] = PHASE_TXT[run.ph];
+  d["progress"] = runProgress();
+  d["remainSec"] = run.ph == P_IDLE || run.dur == 0 ? 0 : max<int32_t>(0, (int32_t)(run.dur - (millis() - run.t0))) / 1000.0f;
+  d["elapsedSec"] = run.ph == P_IDLE ? 0 : (millis() - run.t0) / 1000.0f;
+  d["doseMl"] = run.ph >= P_PRESTIR && run.ph <= P_RETRACT ? run.ml : 0;
+  d["pendingMl"] = pendingMl;
+
+  d["stir"] = stirM.current();
+  d["stirReady"] = stirM.ready();
+  d["stirManual"] = mstir.active;
+  d["pump"] = pumpM.current();
+  d["pumpReady"] = pumpM.ready();
+
+  JsonArray na = d["ntc"].to<JsonArray>();
+  for (int i = 0; i < MAX_NTC; i++) {
+    JsonObject e = na.add<JsonObject>();
+    e["name"] = cfg.ntc[i].name;
+    e["enabled"] = cfg.ntc[i].enabled;
+    if (!isnan(ntcs[i].t)) e["t"] = roundf(ntcs[i].t * 10) / 10;
+    if (!isnan(ntcs[i].raw)) e["raw"] = roundf(ntcs[i].raw * 100) / 100;
+    if (!isnan(ntcs[i].r)) e["r"] = (int)ntcs[i].r;
+    if (!isnan(ntcs[i].mv)) e["mv"] = (int)ntcs[i].mv;
+    e["fault"] = ntcs[i].fault;
+    e["alarm"] = ntcs[i].alarm;
+  }
+  d["thermoOn"] = thermoOn;
+
+  JsonObject r = d["res"].to<JsonObject>();
+  r["remaining"] = roundf(stats.remaining * 10) / 10;
+  r["capacity"] = cfg.reservoirMl;
+  r["low"] = resLow;
+  r["retracted"] = stats.retracted;
+  d["todayMl"] = roundf(stats.todayMl * 10) / 10;
+  d["total"] = stats.total;
+  d["lastDose"] = fmtTime(stats.lastDose, "%d.%m. %H:%M");
+  d["lastMl"] = stats.lastMl;
+  d["nextDose"] = nextDoseText();
+
+  JsonObject c = d["cal"].to<JsonObject>();
+  c["done"] = cal.done;
+  c["dir"] = cal.dir;
+  c["sec"] = cal.sec;
+
+  d["alarm"] = alarmActive;
+  d["msg"] = msg;
+  d["msgId"] = msgId;
+  d["rebootNeeded"] = rebootNeeded;
+
+  String s;
+  serializeJson(d, s);
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  statusCache = s;
+  xSemaphoreGive(mtx);
+}
+
+static void buildConfigCache() {
+  JsonDocument d;
+  configToJson(cfg, d.to<JsonObject>(), false);
+  String s;
+  serializeJson(d, s);
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  configCache = s;
+  xSemaphoreGive(mtx);
+}
+
+// ======================================================================= WLAN
+static void startAP() {
+  if (apMode) return;
+  char name[32];
+  snprintf(name, sizeof name, "Frostfutter-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
+  WiFi.mode(cfg.ssid.length() ? WIFI_AP_STA : WIFI_AP);
+  WiFi.softAP(name, cfg.apPass.c_str());
+  dns.start(53, "*", WiFi.softAPIP());
+  apMode = true;
+  Serial.printf("[wifi] Access-Point '%s' gestartet, IP %s\n", name, WiFi.softAPIP().toString().c_str());
+}
+
+static void stopAP() {
+  if (!apMode) return;
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  apMode = false;
+  Serial.println("[wifi] Access-Point beendet");
+}
+
+static void wifiBegin() {
+  WiFi.persistent(false);
+  WiFi.setHostname(cfg.hostname.c_str());
+  if (cfg.ssid.length()) {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    Serial.printf("[wifi] Verbinde mit '%s'", cfg.ssid.c_str());
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) {
+      delay(250);
+      Serial.print('.');
+    }
+    Serial.println();
+  }
+  if (WiFi.status() == WL_CONNECTED) Serial.printf("[wifi] Verbunden, IP %s\n", WiFi.localIP().toString().c_str());
+  else startAP();
+  WiFi.setSleep(false);
+  if (MDNS.begin(cfg.hostname.c_str())) MDNS.addService("http", "tcp", 80);
+}
+
+static void wifiUpdate() {
+  if (apMode) dns.processNextRequest();
+  bool sta = WiFi.status() == WL_CONNECTED;
+  uint32_t now = millis();
+  if (apMode && sta) {
+    if (!apStaOkSince) apStaOkSince = now;
+    if (now - apStaOkSince > 120000) stopAP();  // nach 2 min stabiler Verbindung AP aus
+  } else apStaOkSince = 0;
+  if (!apMode && !sta) {
+    if (!staLostSince) staLostSince = now;
+    if (now - staLostSince > 60000) startAP();  // nach 1 min ohne WLAN Setup-AP an
+  } else staLostSince = 0;
+}
+
+// ======================================================================= Webserver
+static void collectBody(AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t index, size_t total) {
+  if (total > 16384) return;
+  if (index == 0) {
+    req->_tempObject = malloc(total + 1);
+    if (!req->_tempObject) return;
+  }
+  char* buf = (char*)req->_tempObject;
+  if (!buf) return;
+  memcpy(buf + index, data, len);
+  if (index + len == total) buf[total] = 0;
+}
+
+static void setupServer() {
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
+    AsyncWebServerResponse* res = r->beginResponse(200, "text/html; charset=utf-8", (const uint8_t*)INDEX_HTML, strlen(INDEX_HTML));
+    res->addHeader("Cache-Control", "no-cache");
+    r->send(res);
+  });
+  server.on("/manifest.json", HTTP_GET, [](AsyncWebServerRequest* r) {
+    r->send(200, "application/manifest+json", MANIFEST_JSON);
+  });
+  server.on("/icon.svg", HTTP_GET, [](AsyncWebServerRequest* r) {
+    r->send(200, "image/svg+xml", ICON_SVG);
+  });
+  server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest* r) {
+    xSemaphoreTake(mtx, portMAX_DELAY);
+    String s = statusCache;
+    xSemaphoreGive(mtx);
+    r->send(200, "application/json", s);
+  });
+  server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest* r) {
+    xSemaphoreTake(mtx, portMAX_DELAY);
+    String s = configCache;
+    xSemaphoreGive(mtx);
+    r->send(200, "application/json", s);
+  });
+  server.on("/api/config", HTTP_POST, [](AsyncWebServerRequest* r) {
+    char* b = (char*)r->_tempObject;
+    if (!b) { r->send(400, "application/json", "{\"ok\":false}"); return; }
+    xSemaphoreTake(mtx, portMAX_DELAY);
+    pendingConfig = b;
+    xSemaphoreGive(mtx);
+    r->send(200, "application/json", "{\"ok\":true}");
+  }, nullptr, collectBody);
+  server.on("/api/cmd", HTTP_POST, [](AsyncWebServerRequest* r) {
+    char* b = (char*)r->_tempObject;
+    if (!b) { r->send(400, "application/json", "{\"ok\":false}"); return; }
+    xSemaphoreTake(mtx, portMAX_DELAY);
+    if (cmdQueue.size() < 20) cmdQueue.push_back(String(b));
+    xSemaphoreGive(mtx);
+    r->send(200, "application/json", "{\"ok\":true}");
+  }, nullptr, collectBody);
+
+  // Firmware-Update (OTA) über die Weboberfläche
+  server.on("/update", HTTP_POST, [](AsyncWebServerRequest* r) {
+    bool ok = !Update.hasError();
+    r->send(ok ? 200 : 500, "text/plain", ok ? "OK – Neustart..." : "Update fehlgeschlagen");
+    if (ok) rebootAt = millis() + 1000;
+  }, [](AsyncWebServerRequest* r, const String& fn, size_t index, uint8_t* data, size_t len, bool final) {
+    if (index == 0) {
+      pumpM.stopNow();
+      stirM.stopNow();
+      Serial.printf("[ota] Start: %s\n", fn.c_str());
+      if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
+    }
+    if (len && Update.write(data, len) != len) Update.printError(Serial);
+    if (final) {
+      if (Update.end(true)) Serial.printf("[ota] Fertig: %u Bytes\n", (unsigned)(index + len));
+      else Update.printError(Serial);
+    }
+  });
+
+  server.onNotFound([](AsyncWebServerRequest* r) {
+    if (r->method() == HTTP_OPTIONS) { r->send(204); return; }
+    r->redirect("/");  // Captive Portal im Setup-Modus
+  });
+  server.begin();
+}
+
+// ======================================================================= Setup / Loop
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+  Serial.println("\n=== Frostfutter-Automat " FW_VERSION " ===");
+  mtx = xSemaphoreCreateMutex();
+
+  if (!LittleFS.begin(true)) Serial.println("[fs] LittleFS-Fehler");
+  if (!configLoad()) {
+    Serial.println("[cfg] Standardkonfiguration wird verwendet");
+    configSave();
+  }
+  prefs.begin("stats", false);
+  loadStats();
+
+  // Motoren zuerst, damit die H-Brücke sofort einen definierten Zustand hat
+  stirM.begin(&cfg.stir, 0);  // LEDC-Kanäle 0/1
+  pumpM.begin(&cfg.pump, 2);  // LEDC-Kanäle 2/3
+
+  if (cfg.thermoPin >= 0) {
+    pinMode(cfg.thermoPin, OUTPUT);
+    digitalWrite(cfg.thermoPin, cfg.thermoInvert ? HIGH : LOW);
+  }
+  if (cfg.buttonPin >= 0) pinMode(cfg.buttonPin, cfg.buttonPin >= 34 ? INPUT : INPUT_PULLUP);
+  for (int i = 0; i < MAX_NTC; i++)
+    if (cfg.ntc[i].enabled && cfg.ntc[i].pin >= 0) pinMode(cfg.ntc[i].pin, INPUT);
+
+  ledsApplyCfg();
+  strip.clear();
+  strip.show();
+
+  wifiBegin();
+  configTzTime(cfg.tz.c_str(), cfg.ntp.c_str());
+  setupServer();
+  stirIntervalStart = millis();
+  ntcUpdate();
+  buildConfigCache();
+  buildStatus();
+  Serial.println("[sys] bereit");
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  // Befehle / Konfiguration aus dem Webserver übernehmen
+  String c, pc;
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  if (!cmdQueue.empty()) {
+    c = cmdQueue.front();
+    cmdQueue.pop_front();
+  }
+  if (pendingConfig.length()) {
+    pc = pendingConfig;
+    pendingConfig = "";
+  }
+  xSemaphoreGive(mtx);
+  if (pc.length()) applyPendingConfig(pc);
+  if (c.length()) handleCommand(c);
+
+  scheduleUpdate();
+  doseUpdate();
+  buttonUpdate();
+
+  // Pumpe läuft nur in einer aktiven Phase
+  if (run.ph == P_IDLE || run.ph == P_PRESTIR || run.ph == P_SETTLE) pumpM.setTarget(0);
+  stirM.setTarget(stirTarget());
+  stirM.update();
+  pumpM.update();
+
+  static uint32_t tNtc = 0, tLed = 0, tStat = 0;
+  if (now - tNtc >= 500) {
+    tNtc = now;
+    ntcUpdate();
+    thermoUpdate();
+    alarmActive = false;
+    for (int i = 0; i < MAX_NTC; i++) alarmActive |= ntcs[i].alarm;
+    resLow = cfg.reservoirMl > 0 && stats.remaining < cfg.warnMl;
+  }
+  if (now - tLed >= 33) {
+    tLed = now;
+    ledsUpdate();
+  }
+  if (now - tStat >= 400) {
+    tStat = now;
+    if (configDirty) {
+      configDirty = false;
+      buildConfigCache();
+    }
+    buildStatus();
+  }
+
+  wifiUpdate();
+  if (rebootAt && (int32_t)(now - rebootAt) >= 0) {
+    stirM.stopNow();
+    pumpM.stopNow();
+    strip.clear();
+    strip.show();
+    delay(100);
+    ESP.restart();
+  }
+  delay(2);
+}
