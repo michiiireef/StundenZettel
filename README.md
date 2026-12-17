@@ -35,13 +35,29 @@ Alle Pins kannst du unter **GPIO** in der Oberfläche ändern.
 | Funktion | GPIO |
 |---|---|
 | WS2812B DIN (2 Panels in Reihe) | **23** |
-| Rührer IN1 / IN2 / EN | 25 / 26 / – |
-| Pumpe IN1 / IN2 / EN | 18 / 19 / – |
+| Rührer IN1 / IN2 / EN | 25 / 26 / 27 |
+| Pumpe IN1 / IN2 / EN | 18 / 19 / 13 |
 | NTC 1 / NTC 2 / NTC 3 | 34 / 35 / 32 (nur ADC1-Pins 32–39!) |
 | Thermostat-Ausgang | – |
 | Taster | – |
 
-### H-Brücke
+### H-Brücke L293D
+
+| L293D-Pin | Anschluss |
+|---|---|
+| 1 (EN1,2) | GPIO 27 (Rührer PWM) |
+| 2 (1A) / 7 (2A) | GPIO 25 / 26 (Rührer IN1/IN2) |
+| 3 / 6 (1Y/2Y) | Rührmotor |
+| 9 (EN3,4) | GPIO 13 (Pumpe PWM) |
+| 10 (3A) / 15 (4A) | GPIO 18 / 19 (Pumpe IN1/IN2) |
+| 11 / 14 (3Y/4Y) | Pumpenmotor |
+| 16 (VCC1) | 5 V (Logik) |
+| 8 (VCC2) | Motorspannung (4,5–36 V) |
+| 4, 5, 12, 13 | GND (zusammen mit ESP32-GND) |
+
+PWM-Frequenz 1–5 kHz (Standard 2 kHz). Max. 600 mA pro Motor. Der L293D verliert ca. 1,5–3 V, Motorspannung ggf. etwas höher wählen.
+
+### Andere H-Brücken
 
 - **EN leer lassen**: Die PWM liegt dann direkt auf IN1/IN2. Das gilt für DRV8833, MX1508, BTS7960 (R_EN und L_EN fest auf 3,3 V) und für L298N mit gestecktem ENA/ENB-Jumper.
 - **EN belegen**: IN1/IN2 bestimmen die Richtung, EN die Geschwindigkeit. Das gilt für TB6612FNG (PWMA/PWMB) und für L298N ohne Jumper.

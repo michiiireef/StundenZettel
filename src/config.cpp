@@ -13,8 +13,8 @@ void configDefaults(Config& c) {
   c.tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   c.ntp = "pool.ntp.org";
 
-  c.stir = {25, 26, -1, false, 20000, 25, 800};
-  c.pump = {18, 19, -1, false, 20000, 20, 0};
+  c.stir = {25, 26, 27, false, 2000, 30, 800};   // L293D: EN = PWM, max. ca. 5 kHz
+  c.pump = {18, 19, 13, false, 2000, 25, 0};
 
   c.stirMode = 0;
   c.stirSpeed = 60;

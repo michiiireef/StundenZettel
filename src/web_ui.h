@@ -206,7 +206,7 @@ table.pins td:first-child{color:var(--mut);font-size:14px}
   <div class="row"><label>Anlaufschwelle (min. PWM)</label><div class="in"><input type="number" data-k="stir.minDuty" min="0" max="99"><span class="unit">%</span></div></div>
   <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="stir.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="stir.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
-  <div class="mut">Tipp: 20 kHz = unhörbar (DRV8833/TB6612/BTS7960). L298N lieber 1–5 kHz. Frequenzänderung erfordert Neustart.</div>
+  <div class="mut">Tipp: L293D/L298N 1–5 kHz (Standard 2 kHz). 20 kHz = unhörbar, nur für DRV8833/TB6612/BTS7960. Frequenzänderung erfordert Neustart.</div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
 </div>
@@ -348,7 +348,7 @@ B „NTC gegen 3,3 V“:
 </div>
 <div class="card">
  <h2>Verdrahtung H-Brücke</h2>
- <div class="info"><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> bei TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
+ <div class="info"><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> (Standard) bei L293D (Pin 1 = EN1,2 / Pin 9 = EN3,4), TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
 </div>
 </section>
 
