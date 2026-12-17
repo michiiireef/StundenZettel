@@ -113,3 +113,15 @@ Die Kalibrierung gilt für die eingestellte Pumpengeschwindigkeit. Wenn du die G
 ## Ohne ESP32 testen (Demo)
 
 `demo.html` mit einem Doppelklick im Browser öffnen. Die Oberfläche läuft dann mit einem simulierten ESP32. Nach Änderungen an `src/web_ui.h` erzeugst du die Demo neu mit `python3 tools/make_demo.py`.
+
+## Android-App
+
+`Frostfutter-App.apk` aufs Handy kopieren und öffnen (einmalig „Installation aus unbekannten Quellen“ erlauben). Ab Android 8.
+
+- **Gerät finden:** Die App sucht den Automaten automatisch im WLAN (mDNS). Alternativ IP-Adresse von Hand eingeben. Das zuletzt benutzte Gerät wird beim nächsten Start direkt geöffnet.
+- **Ersteinrichtung:** Handy mit dem WLAN „Frostfutter-XXXX“ verbinden, in der App „Ersteinrichtung über Setup-WLAN“ tippen.
+- **Benachrichtigungen:** Schalter in der App. Etwa alle 15 Minuten (nur im WLAN) wird geprüft auf Temperaturalarm, Fühlerfehler, Kühlungsstörung, wenig Futter und „Gerät nicht erreichbar“.
+- **Demo:** funktioniert ohne Gerät.
+- **Zurück-Taste:** schließt das Mehr-Menü, springt zur Übersicht und von dort zur Geräteauswahl.
+
+Selbst bauen: Ordner `android/` in Android Studio öffnen, oder `cd android && ./gradlew assembleRelease` (Android-SDK nötig). Die Oberfläche kommt immer vom ESP32, die App muss bei Firmware-Änderungen also nicht neu gebaut werden.

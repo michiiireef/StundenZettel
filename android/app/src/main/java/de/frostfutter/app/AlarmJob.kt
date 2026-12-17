@@ -21,7 +21,7 @@ class AlarmJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            runCatching { check(this, params.network) }
+            runCatching { check(this, if (android.os.Build.VERSION.SDK_INT >= 28) params.network else null) }
             jobFinished(params, false)
         }.start()
         return true
