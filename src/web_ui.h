@@ -308,14 +308,24 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
   <div class="btns"><button class="b p" onclick="calSave(1)">Kalibrierung speichern</button></div>
   <div class="mut calRes"></div>
  </div>
+<div class="card" id="hose">
+  <h2>Schlauch leer ziehen <span class="badge" id="hoseB"></span></h2>
+  <div class="info">Nach jeder Dosierung läuft die Pumpe rückwärts und zieht das Futter aus dem Schlauch zurück in den Behälter. Es tropft nichts nach und im Schlauch verdirbt kein Futter. Bei der nächsten Dosierung wird der Schlauch automatisch erst wieder gefüllt, die Futtermenge stimmt also trotzdem.</div>
+  <div class="row"><label>Nach jeder Dosierung leer ziehen</label><input type="checkbox" data-k="pump.retract"></div>
+  <div class="row"><label>Schlauchvolumen (Menge zum Leerziehen)</label><div class="in"><input type="number" data-k="pump.retractMl" id="hoseMl" min="0" step="0.1"><span class="unit">ml</span></div></div>
+  <div class="mut">Lieber 10–20 % mehr eintragen: Zieht die Pumpe etwas Luft mit, ist das unschädlich.</div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'retractNow'})">Jetzt leer ziehen</button></div>
+  <h3>Schlauchvolumen ausmessen</h3>
+  <div class="mut">Voraussetzung: Pumpe vorwärts kalibriert.<br>1. „Jetzt leer ziehen“ drücken, bis der Schlauch leer ist.<br>2. „Messung starten“ – die Pumpe füllt den Schlauch.<br>3. Sobald vorne Futter herauskommt: „Futter kommt raus“ drücken.</div>
+  <div class="btns"><button class="b g" id="hoseGo" onclick="hoseStart()">Messung starten</button><button class="b r" onclick="hoseStop()">Futter kommt raus</button></div>
+  <div class="mut" id="hoseRes"></div>
+ </div>
  <div class="card">
   <h2>Pumpen-Einstellungen</h2>
   <div class="row"><label>Geschwindigkeit beim Dosieren</label><div class="in"><input type="number" data-k="pump.speed" min="1" max="100"><span class="unit">%</span></div></div>
   <div class="warnbox">Die Kalibrierung gilt für genau diese Geschwindigkeit. Nach Änderung bitte neu kalibrieren.</div>
   <div class="row"><label>Förderrate vorwärts</label><div class="in"><input type="number" data-k="pump.mlsFwd" min="0" step="0.0001"><span class="unit">ml/s</span></div></div>
   <div class="row"><label>Förderrate rückwärts</label><div class="in"><input type="number" data-k="pump.mlsRev" min="0" step="0.0001"><span class="unit">ml/s</span></div></div>
-  <div class="row"><label>Rücksaugen nach Dosierung</label><div class="in"><input type="number" data-k="pump.retractMl" min="0" step="0.1"><span class="unit">ml</span></div></div>
-  <div class="mut">Saugt den Schlauch nach dem Dosieren leer (kein Nachtropfen / kein Futter im Schlauch). Die Menge wird bei der nächsten Dosierung automatisch wieder vorgepumpt.</div>
   <div class="row"><label>Max. Menge pro Dosierung</label><div class="in"><input type="number" data-k="pump.maxDoseMl" min="0.1" step="0.1"><span class="unit">ml</span></div></div>
   <h3>Motor</h3>
   <div class="row"><label>Drehrichtung umkehren</label><input type="checkbox" data-k="pump.invert"></div>
@@ -323,7 +333,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
   <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="pump.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="pump.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
   <div class="mut">Für genaue Dosierung Sanftanlauf bei 0 lassen.</div>
-  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'resetLine'})">Schlauch gilt als gefüllt</button></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'resetLine'})">Schlauch ist gefüllt</button></div>
  </div>
 </div>
 </section>
@@ -546,11 +556,16 @@ async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json()
 const radio=n=>+($(`input[name=${n}]:checked`).value);
 function stirStart(){cmd({cmd:'stir',speed:+$('#msSp').value,dir:radio('msDir'),sec:+$('#msSec').value})}
 function pumpStart(){cmd({cmd:'pump',speed:+$('#mpSp').value,dir:radio('mpDir'),sec:+$('#mpSec').value})}
+let hoseT0=0;
+function hoseStart(){if(!(C.pump.mlsFwd>0)){toast('Erst die Pumpe vorwärts kalibrieren');return}hoseT0=Date.now();cmd({cmd:'pump',dir:0,speed:C.pump.speed,sec:0});$('#hoseRes').textContent='Pumpe füllt den Schlauch …'}
+function hoseStop(){if(!hoseT0){cmd({cmd:'pumpStop'});return}cmd({cmd:'pumpStop'});cmd({cmd:'resetLine'});const sec=(Date.now()-hoseT0)/1000;hoseT0=0;
+ const ml=sec*C.pump.mlsFwd,sug=Math.ceil(ml*1.15*10)/10;$('#hoseMl').value=sug;
+ $('#hoseRes').textContent=`Gemessen: ${f(sec,1)} s ≈ ${f(ml,2)} ml Schlauchvolumen. Vorschlag mit Reserve: ${f(sug,1)} ml – jetzt „Speichern“.`}
 function calCard(d){return $(d?'#calR':'#calF')}
 function calStart(d){const s=+$('.calSec',calCard(d)).value||30;cmd({cmd:'calStart',dir:d,sec:s})}
 function calSave(d){const c=calCard(d),ml=+$('.calMl',c).value;if(!(ml>0)){toast('Gemessene Menge eintragen');return}
  const sec=(S&&S.cal.done&&S.cal.dir==d)?S.cal.sec:+$('.calSec',c).value;cmd({cmd:'calSave',dir:d,ml,sec});$('.calMl',c).value='';setTimeout(loadCfg,800)}
-function calInfo(){if(!C)return;[[0,C.pump.mlsFwd,'#calFB'],[1,C.pump.mlsRev,'#calRB']].forEach(([d,v,b])=>{const c=calCard(d);
+function calInfo(){if(!C)return;const hb=$('#hoseB');if(hb){const on=C.pump.retract&&C.pump.retractMl>0;hb.textContent=on?'aktiv':'aus';hb.className='badge '+(on?'ok':'');}[[0,C.pump.mlsFwd,'#calFB'],[1,C.pump.mlsRev,'#calRB']].forEach(([d,v,b])=>{const c=calCard(d);
  $('.calRes',c).textContent=v>0?`Aktuell: ${f(v,4)} ml/s = ${f(v*60,2)} ml/min (bei ${C.pump.speed} %)`:'Noch nicht kalibriert';
  $(b).textContent=v>0?'kalibriert':'nicht kalibriert';$(b).className='badge '+(v>0?'ok':'warn')})}
 function refill(){const v=prompt('Aktueller Füllstand in ml:',C?C.dose.reservoirMl:250);if(v!==null)cmd({cmd:'refill',ml:+v.replace(',','.')})}

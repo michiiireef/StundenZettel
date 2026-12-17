@@ -163,6 +163,18 @@ static void enterPhase(Phase p, uint32_t durMs) {
   run.dur = durMs;
 }
 
+// Schlauch leer ziehen (Pumpe rückwärts). Ohne Rückwärts-Kalibrierung wird die Vorwärts-Förderrate genommen.
+static bool startRetract() {
+  if (!cfg.retract || cfg.retractMl <= 0) return false;
+  float rate = cfg.mlsRev > 0 ? cfg.mlsRev : cfg.mlsFwd;
+  if (rate <= 0) return false;
+  if (cfg.mlsRev <= 0) notify("Hinweis: Pumpe rückwärts nicht kalibriert – Vorwärtswert wird verwendet");
+  enterPhase(P_RETRACT, (uint32_t)(cfg.retractMl / rate * 1000.0f));
+  pumpM.setTarget(-cfg.pumpSpeed);
+  stats.retracted = cfg.retractMl;
+  return true;
+}
+
 static void startPumpPhase() {
   float pumpMl = run.ml + stats.retracted;  // zurückgesaugten Schlauchinhalt wieder vorpumpen
   enterPhase(P_PUMP, (uint32_t)(pumpMl / cfg.mlsFwd * 1000.0f));
@@ -239,15 +251,9 @@ static void doseUpdate() {
       stats.total++;
       stats.lastMl = run.ml;
       if (timeValid()) stats.lastDose = time(nullptr);
-      if (cfg.retractMl > 0 && cfg.mlsRev > 0) {
-        enterPhase(P_RETRACT, (uint32_t)(cfg.retractMl / cfg.mlsRev * 1000.0f));
-        pumpM.setTarget(-cfg.pumpSpeed);
-        stats.retracted = cfg.retractMl;
-      } else {
-        finishRun();
-      }
-      saveStats();
       notify("Dosiert: " + String(stats.lastMl, 1) + " ml");
+      if (!startRetract()) finishRun();
+      saveStats();
       break;
     }
     case P_RETRACT:
@@ -588,6 +594,15 @@ static void handleCommand(const String& body) {
     stats.remaining = d["ml"] | cfg.reservoirMl;
     saveStats();
     notify("Füllstand gesetzt: " + String(stats.remaining, 0) + " ml");
+  } else if (c == "retractNow") {
+    if (run.ph != P_IDLE) { notify("Pumpe ist beschäftigt"); return; }
+    if (cfg.retractMl <= 0 || (cfg.mlsRev <= 0 && cfg.mlsFwd <= 0)) { notify("Schlauchvolumen bzw. Kalibrierung fehlt"); return; }
+    bool en = cfg.retract;
+    cfg.retract = true;
+    startRetract();
+    cfg.retract = en;
+    run.ml = 0;
+    saveStats();
   } else if (c == "resetLine") {
     stats.retracted = 0;
     saveStats();

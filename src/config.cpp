@@ -27,7 +27,8 @@ void configDefaults(Config& c) {
   c.mlsFwd = 0;
   c.mlsRev = 0;
   c.calSec = 30;
-  c.retractMl = 0;
+  c.retract = true;
+  c.retractMl = 3;
   c.maxDoseMl = 50;
 
   c.preStirSec = 10;
@@ -118,6 +119,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   p["mlsFwd"] = c.mlsFwd;
   p["mlsRev"] = c.mlsRev;
   p["calSec"] = c.calSec;
+  p["retract"] = c.retract;
   p["retractMl"] = c.retractMl;
   p["maxDoseMl"] = c.maxDoseMl;
 
@@ -252,6 +254,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(p["mlsFwd"], c.mlsFwd, 0, 1000);
     rdClamp(p["mlsRev"], c.mlsRev, 0, 1000);
     rdClamp(p["calSec"], c.calSec, 1, 600);
+    rd(p["retract"], c.retract);
     rdClamp(p["retractMl"], c.retractMl, 0, 100);
     rdClamp(p["maxDoseMl"], c.maxDoseMl, 0.1, 5000);
   }

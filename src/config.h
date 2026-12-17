@@ -61,7 +61,8 @@ struct Config {
   float    mlsFwd;        // ml/s vorwärts (kalibriert)
   float    mlsRev;        // ml/s rückwärts (kalibriert)
   float    calSec;        // Dauer Kalibrierlauf
-  float    retractMl;     // Rücksaugen nach Dosierung
+  bool     retract;       // Schlauch nach jeder Dosierung leer ziehen
+  float    retractMl;     // Schlauchvolumen bzw. Menge zum Leerziehen
   float    maxDoseMl;     // Sicherheitsgrenze pro Dosierung
 
   // --- Dosierablauf
