@@ -2,14 +2,15 @@
 {
 const T0=Date.now(),now=()=>Date.now();
 const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apPass:'',tz:'CET-1CEST,M3.5.0,M10.5.0/3',ntp:'pool.ntp.org'},
- stir:{in1:25,in2:26,en:27,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600},
- pump:{in1:18,in2:19,en:13,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
+ stir:{in1:25,in2:26,en:-1,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600},
+ pump:{in1:18,in2:19,en:-1,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
  sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
- ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Futterbecher','Kühlkörper heiß','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:true,offset:0,alarm:i<2,tMin:i==1?-10:-30,tMax:i==1?70:8}))},
- cool:{enabled:true,pin:16,mode:1,sensor:0,set:-1,hyst:1,band:3,minPwr:30,maxPwr:100,freq:1000,invert:false,hotSensor:1,hotMax:75},
- fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:30,curve:[{t:30,p:0},{t:40,p:30},{t:55,p:60},{t:70,p:100}]},
- led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,order:0,doseFx:true,alarmFx:true,sched:false,onMin:480,offMin:1320}};
+ ntc:{vccMv:3300,samples:16,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Kältekammer','Kühlkörper warm','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:false,offset:0,alarm:i<2,tMin:i==1?-10:-15,tMax:i==1?60:8}))},
+ cool:{enabled:true,pin:16,mode:2,sensor:0,set:0,hyst:2,band:3,minPwr:30,maxPwr:100,freq:20000,invert:false,hotSensor:1,hotMax:60,kp:30,ki:0.05,kd:0,minCycle:60},
+ fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:60,base:60,tachoPin:-1,pulses:2,minRpm:200,curve:[{t:30,p:60},{t:40,p:70},{t:50,p:85},{t:60,p:100}]},
+ aux:{pin:4,mode:2,pct:80,freq:1000,onMin:480,offMin:1320},
+ led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320}};
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
 const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};
@@ -47,9 +48,11 @@ setInterval(()=>{const c=cfg.cool,T=st.trueT,amb=22;
  const hs=c.hotSensor>=0?T[c.hotSensor]:null;if(hs!=null){if(hs>=c.hotMax)st.hotTrip=true;else if(hs<c.hotMax-10)st.hotTrip=false}
  let pwr=0,state='aus';const bt=T[c.sensor];
  if(c.enabled){if(st.hotTrip)state='Übertemperatur heiße Seite';else{const h=c.hyst/2;if(bt>c.set+h)st.coolOn=true;else if(bt<c.set-h)st.coolOn=false;
-  if(st.coolOn)pwr=c.mode==0?100:c.minPwr+(c.maxPwr-c.minPwr)*Math.min(1,Math.max(0,(bt-(c.set-h))/c.band));state=st.coolOn?'kühlt':'Soll erreicht'}}
+  if(c.mode==2){const e=bt-c.set,dT=st.lastBt==null?0:(bt-st.lastBt)/0.5;st.lastBt=bt;st.pidI=Math.min(c.maxPwr,Math.max(0,(st.pidI||0)+c.ki*e*0.5*4));pwr=Math.min(c.maxPwr,Math.max(0,c.kp*e+st.pidI+c.kd*dT));if(pwr<1)pwr=0}
+  else if(st.coolOn)pwr=c.mode==0?100:c.minPwr+(c.maxPwr-c.minPwr)*Math.min(1,Math.max(0,(bt-(c.set-h))/c.band));
+  if(c.mode==2)st.coolOn=pwr>0;state=pwr>0?'kühlt':'Soll erreicht'}}
  st.coolPwr=Math.round(pwr);st.coolState=state;
- let fp=0;if(st.fanTest>now())fp=100;else if(cfg.fan.enabled){if(hs!=null)fp=fanCurve(hs);if(st.coolPwr>0&&fp<cfg.fan.minCool)fp=cfg.fan.minCool;if(st.hotTrip)fp=100}st.fan=fp;
+ let fp=0;if(st.fanTest>now())fp=100;else if(cfg.fan.enabled){fp=cfg.fan.base;if(hs!=null)fp=Math.max(fp,fanCurve(hs));if(st.coolPwr>0&&fp<cfg.fan.minCool)fp=cfg.fan.minCool;if(st.hotTrip)fp=100}st.fan=fp;
  // Physik (vereinfacht)
  const P=st.coolPwr/100,F=st.fan/100,hotTarget=amb+P*55*(1-0.55*F)+3;
  T[1]+=(hotTarget-T[1])*0.06;
@@ -71,7 +74,7 @@ function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idl
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
  doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,
- ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip},fan:st.fan,res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
+ ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip,pidI:Math.round((st.pidI||0)*10)/10},fan:st.fan,fanRpm:-1,aux:(()=>{const a=cfg.aux,d=new Date(),m=d.getHours()*60+d.getMinutes(),w=a.onMin<=a.offMin?m>=a.onMin&&m<a.offMin:m>=a.onMin||m<a.offMin;return a.mode==1||(a.mode==2&&w)?a.pct:0})(),res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
  todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
  alarm:ntc.some(n=>n.alarm)||st.hotTrip,msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
 function merge(t,s){for(const k in s){const v=s[k];if(v===null)continue;if(typeof v=='object'){if(t[k]==null)t[k]=Array.isArray(v)?[]:{};merge(t[k],v)}else t[k]=v}}

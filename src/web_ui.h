@@ -346,49 +346,63 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 <div class="ptitle">Temperatur</div>
 <div class="grid">
  <div class="card" id="coolCard">
-  <h2>Kühlung Futterbecher (Peltier) <span class="badge" id="coolB">aus</span></h2>
+  <h2>Kühlung Kältekammer (Peltier) <span class="badge" id="coolB">aus</span></h2>
   <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="coolRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="coolPwr">0 %</b><span class="mut">Leistung</span></div></div>
-   <div style="flex:1"><div class="mut">Becher</div><div class="big" id="coolT">–</div><div class="mut">Soll <b id="coolSetV">–</b></div></div></div>
+   <div style="flex:1"><div class="mut">Kältekammer</div><div class="big" id="coolT">–</div><div class="mut">Soll <b id="coolSetV">–</b></div></div></div>
   <div class="row"><label>Kühlung aktiv</label><input type="checkbox" data-k="cool.enabled"></div>
-  <div class="row"><label>Solltemperatur Becher</label><div class="in"><input type="number" data-k="cool.set" step="0.5"><span class="unit">°C</span></div></div>
-  <div class="row"><label>Hysterese</label><div class="in"><input type="number" data-k="cool.hyst" step="0.1" min="0.1"><span class="unit">K</span></div></div>
-  <div class="row"><label>Fühler am Becher</label><select data-k="cool.sensor" data-n class="sensSel"></select></div>
-  <div class="row"><label>Ansteuerung</label><select data-k="cool.mode" data-n><option value="1">PWM (MOSFET) – Leistung geregelt</option><option value="0">Ein/Aus (Relais)</option></select></div>
+  <div class="row"><label>Solltemperatur Kammer</label><div class="in"><input type="number" data-k="cool.set" step="0.5"><span class="unit">°C</span></div></div>
+  <h3>PID</h3>
+  <div class="row"><label>Kp (P-Anteil)</label><div class="in"><input type="number" data-k="cool.kp" step="1" min="0"><span class="unit">%/K</span></div></div>
+  <div class="row"><label>Ki (I-Anteil)</label><div class="in"><input type="number" data-k="cool.ki" step="0.01" min="0"><span class="unit">%/K·s</span></div></div>
+  <div class="row"><label>Kd (D-Anteil)</label><div class="in"><input type="number" data-k="cool.kd" step="1" min="0"><span class="unit">%·s/K</span></div></div>
+  <div class="mut">Kp: 1 K über Soll → Kp % Leistung. Ki sorgt dafür, dass die Temperatur genau auf dem Sollwert landet. Langsam: Ki erhöhen. Schwingt: Kp und Ki verkleinern. Aktueller I-Anteil: <b id="pidI">–</b></div>
+  <h3>Ein/Aus und PWM proportional</h3>
+  <div class="row"><label>Hysterese gesamt</label><div class="in"><input type="number" data-k="cool.hyst" step="0.1" min="0.1"><span class="unit">K</span></div></div>
+  <div class="mut">Beispiel: Soll 0 °C, Hysterese 2 K → an über +1 °C, aus unter −1 °C.</div>
+  <div class="row"><label>Mindestzeit je Schaltzustand (Ein/Aus)</label><div class="in"><input type="number" data-k="cool.minCycle" step="10" min="0"><span class="unit">s</span></div></div>
+  <div class="row"><label>Fühler Kältekammer</label><select data-k="cool.sensor" data-n class="sensSel"></select></div>
+  <div class="row"><label>Regelung</label><select data-k="cool.mode" data-n><option value="2">PID mit Teillast-PWM (empfohlen)</option><option value="1">PWM proportional</option><option value="0">Ein/Aus mit Hysterese</option></select></div>
   <div class="row"><label>Volle Leistung ab Soll +</label><div class="in"><input type="number" data-k="cool.band" step="0.5" min="0.5"><span class="unit">K</span></div></div>
   <div class="row"><label>Leistung min / max</label><div class="in"><input type="number" data-k="cool.minPwr" min="0" max="100"><input type="number" data-k="cool.maxPwr" min="1" max="100"><span class="unit">%</span></div></div>
-  <div class="mut">PWM: Knapp über dem Soll läuft das Peltier mit Mindestleistung, bei „Soll + Band“ mit voller Leistung. Ein Peltier auf Teillast kühlt effizienter und die heiße Seite wird weniger heiß.</div>
-  <h3>Schutz heiße Seite</h3>
-  <div class="row"><label>Fühler heiße Seite</label><select data-k="cool.hotSensor" data-n id="hotSens"></select></div>
+  <div class="mut">PWM proportional: Knapp über dem Soll läuft das Peltier mit Mindestleistung, bei „Soll + Band“ mit voller Leistung. Ein Peltier auf Teillast kühlt effizienter und die Warmseite wird weniger heiß.</div>
+  <h3>Schutz</h3>
+  <div class="row"><label>Fühler Kühlkörper Warmseite</label><select data-k="cool.hotSensor" data-n id="hotSens"></select></div>
   <div class="row"><label>Peltier aus ab</label><div class="in"><input type="number" data-k="cool.hotMax" step="1"><span class="unit">°C</span></div></div>
-  <div class="mut">Wird die heiße Seite zu heiß (oder fällt ihr Fühler aus), schaltet das Peltier ab und der Lüfter läuft auf 100 %. Wieder an, wenn sie 10 K abgekühlt ist.</div>
+  <div class="mut">Das Peltier läuft nur, wenn der Lüfter läuft. Mit Tacho wird die echte Drehzahl geprüft. Wird die Warmseite zu heiß oder fällt ein Fühler aus, schaltet das Peltier ab und der Lüfter läuft auf 100 %. Das Peltier geht wieder an, wenn die Warmseite 10 K abgekühlt ist.</div>
   <h3>Ausgang</h3>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="cool.freq" min="1" max="40000"><span class="unit">Hz</span></div></div>
+  <div class="mut">Platine CTRL v2.2 (TC4420 + IRLZ44N): 20000–25000 Hz.</div>
   <div class="row"><label>Ausgang invertieren (Low-aktiv)</label><input type="checkbox" data-k="cool.invert"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
  <div class="card" id="fanCard">
-  <h2>Lüfter heiße Seite <span class="badge" id="fanB">–</span></h2>
+  <h2>Lüfter Warmseite <span class="badge" id="fanB">–</span></h2>
   <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="fanRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="fanPct">0 %</b><span class="mut">Drehzahl</span></div></div>
-   <div style="flex:1"><div class="mut">Kühlkörper heiße Seite</div><div class="big" id="hotT">–</div></div></div>
+   <div style="flex:1"><div class="mut">Kühlkörper Warmseite</div><div class="big" id="hotT">–</div><div class="mut" id="fanRpm"></div></div></div>
   <svg id="fanChart" viewBox="0 0 320 170" style="width:100%;margin-top:10px"></svg>
   <div class="row"><label>Lüfter automatisch</label><input type="checkbox" data-k="fan.enabled"></div>
-  <div class="mut">Lüfterkurve: Temperatur der heißen Seite → Drehzahl. Dazwischen wird gleitend gerechnet, unter dem ersten Punkt ist der Lüfter aus, über dem letzten Punkt gilt dessen Wert.</div>
+  <div class="row"><label>Grunddrehzahl (Dauerbetrieb)</label><div class="in"><input type="number" data-k="fan.base" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div></div>
+  <div class="mut">Lüfterkurve: Temperatur der Warmseite → Drehzahl, mindestens die Grunddrehzahl. Zwischen den Punkten wird gleitend gerechnet. Ein 4-Pin-Lüfter dreht auch bei 0 % noch langsam weiter.</div>
   <div id="fanPts"></div>
   <div class="row"><label>Mindestens, solange Peltier kühlt</label><div class="in"><input type="number" data-k="fan.minCool" min="0" max="100"><span class="unit">%</span></div></div>
   <h3>Ausgang</h3>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="fan.freq" min="1" max="40000"><span class="unit">Hz</span></div></div>
-  <div class="mut">4-Pin-PC-Lüfter: 25000 Hz an den PWM-Pin (blau). 2-/3-Pin-Lüfter über Logic-Level-MOSFET: 25000 Hz oder 100–1000 Hz probieren.</div>
+  <div class="mut">4-Pin-PC-Lüfter: 25000 Hz, PWM (blau) an J10 Pin 2.</div>
+  <h3>Tacho (optional)</h3>
+  <div class="mut">Grünes Kabel an einen freien GPIO (unter „GPIO“ einstellen), 10 kΩ Pull-up auf 3,3 V. Dann prüft die Firmware, ob der Lüfter wirklich dreht.</div>
+  <div class="row"><label>Impulse pro Umdrehung</label><input type="number" data-k="fan.pulses" min="1" max="8"></div>
+  <div class="row"><label>Peltier nur ab</label><div class="in"><input type="number" data-k="fan.minRpm" min="0" step="50"><span class="unit">U/min</span></div></div>
   <div class="row"><label>Ausgang invertieren</label><input type="checkbox" data-k="fan.invert"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'fanTest'})">Lüfter-Test 5 s</button></div>
  </div>
 </div>
 <div class="card">
  <h2>NTC – allgemein</h2>
- <pre class="sch">A „NTC gegen GND“ (Standard):
+ <pre class="sch">A „NTC gegen GND“:
 3,3V ─ Festwiderstand ─┬─ GPIO
                        └─ NTC ─ GND
 
-B „NTC gegen 3,3 V“:
+B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 3,3V ─ NTC ─┬─ GPIO
             └─ Festwiderstand ─ GND</pre>
  <div class="info">Nur ADC1-Pins verwenden (GPIO 32–39), ADC2 funktioniert bei aktivem WLAN nicht. Festwiderstand ≈ NTC-Widerstand im Arbeitsbereich wählen (bei 10k-NTC im Gefrierbereich z.B. 22k–33k für mehr Auflösung). Optional 100 nF vom GPIO nach GND gegen Rauschen.</div>
@@ -421,9 +435,21 @@ B „NTC gegen 3,3 V“:
   <div class="row"><label>Aus</label><input type="time" data-k="led.offMin" data-t="time"></div>
   <div class="row"><label>Anzahl LEDs</label><input type="number" data-k="led.count" min="0" max="1024"></div>
   <div class="mut">2 Panels 8×8 = 128 LEDs. Panel 2 an DOUT von Panel 1 anschließen.</div>
+  <div class="row"><label>Strombegrenzung Panels</label><div class="in"><input type="number" data-k="led.maxMa" min="100" step="100" oninput="briInfo()"><span class="unit">mA</span></div></div>
+  <div class="mut">Der 5-V-Wandler (TSR 2-2450N) liefert 2 A für alles zusammen. Die Firmware begrenzt die Helligkeit automatisch.</div>
   <div class="row"><label>Farbreihenfolge</label><select data-k="led.order" data-n><option value="0">GRB (WS2812B)</option><option value="1">RGB</option><option value="2">BRG</option><option value="3">RBG</option><option value="4">GBR</option><option value="5">BGR</option></select></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
+</div>
+<div class="card">
+ <h2>Ausgang L+/L− (S_LED)</h2>
+ <div class="mut">Geschalteter 12-V-Ausgang über Q3, z.B. für eine LED-Leiste. Er ist dimmbar.</div>
+ <div class="row"><label>Betrieb</label><select data-k="aux.mode" data-n><option value="0">Aus</option><option value="1">Dauernd an</option><option value="2">Nach Zeitplan</option></select></div>
+ <div class="row"><label>Helligkeit</label><div class="in"><input type="number" data-k="aux.pct" min="0" max="100"><span class="unit">%</span></div></div>
+ <div class="row"><label>Ein / Aus</label><div class="in"><input type="time" data-k="aux.onMin" data-t="time"><input type="time" data-k="aux.offMin" data-t="time"></div></div>
+ <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="aux.freq" min="1" max="40000"><span class="unit">Hz</span></div></div>
+ <div class="mut">Aktuell: <b id="auxV">–</b></div>
+ <div class="btns"><button class="b p" data-save>Speichern</button></div>
 </div>
 </section>
 
@@ -435,22 +461,24 @@ B „NTC gegen 3,3 V“:
  <div class="info">Alle Pins frei wählbar. Nach dem Speichern ist ein Neustart nötig. Nicht verfügbare Pins (Flash 6–11) werden nicht angeboten. GPIO 34–39 sind nur Eingänge.</div>
  <table class="pins">
   <tr><td colspan="2"><b>LED-Panels</b></td></tr>
-  <tr><td>WS2812B Daten (DIN)</td><td><select class="pin" data-kind="out" data-k="led.pin"></select></td></tr>
+  <tr><td>WS2812B Daten (J3, R12)</td><td><select class="pin" data-kind="out" data-k="led.pin"></select></td></tr>
   <tr><td colspan="2"><b>H-Brücke – Rührer</b></td></tr>
-  <tr><td>IN1</td><td><select class="pin" data-kind="out" data-k="stir.in1"></select></td></tr>
-  <tr><td>IN2</td><td><select class="pin" data-kind="out" data-k="stir.in2"></select></td></tr>
-  <tr><td>EN / PWM (optional)</td><td><select class="pin" data-kind="out" data-k="stir.en"></select></td></tr>
+  <tr><td>IN1 (J10-6 S_R1)</td><td><select class="pin" data-kind="out" data-k="stir.in1"></select></td></tr>
+  <tr><td>IN2 (J10-7 S_R2)</td><td><select class="pin" data-kind="out" data-k="stir.in2"></select></td></tr>
+  <tr><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="stir.en"></select></td></tr>
   <tr><td colspan="2"><b>H-Brücke – Dosierpumpe</b></td></tr>
-  <tr><td>IN1</td><td><select class="pin" data-kind="out" data-k="pump.in1"></select></td></tr>
-  <tr><td>IN2</td><td><select class="pin" data-kind="out" data-k="pump.in2"></select></td></tr>
-  <tr><td>EN / PWM (optional)</td><td><select class="pin" data-kind="out" data-k="pump.en"></select></td></tr>
+  <tr><td>IN1 (J10-4 S_P1)</td><td><select class="pin" data-kind="out" data-k="pump.in1"></select></td></tr>
+  <tr><td>IN2 (J10-5 S_P2)</td><td><select class="pin" data-kind="out" data-k="pump.in2"></select></td></tr>
+  <tr><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="pump.en"></select></td></tr>
   <tr><td colspan="2"><b>NTC-Fühler (ADC1)</b></td></tr>
-  <tr><td>NTC 1</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.0.pin"></select></td></tr>
-  <tr><td>NTC 2</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
+  <tr><td>NTC 1 (J10-8)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.0.pin"></select></td></tr>
+  <tr><td>NTC 2 (J10-9)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
   <tr><td>NTC 3</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.2.pin"></select></td></tr>
   <tr><td colspan="2"><b>Sonstiges</b></td></tr>
-  <tr><td>Peltier (MOSFET/Relais)</td><td><select class="pin" data-kind="out" data-k="cool.pin"></select></td></tr>
-  <tr><td>Lüfter PWM</td><td><select class="pin" data-kind="out" data-k="fan.pin"></select></td></tr>
+  <tr><td>Peltier (J10-1 S_PELT)</td><td><select class="pin" data-kind="out" data-k="cool.pin"></select></td></tr>
+  <tr><td>Lüfter PWM (J10-2 S_FAN)</td><td><select class="pin" data-kind="out" data-k="fan.pin"></select></td></tr>
+  <tr><td>Lüfter Tacho (optional)</td><td><select class="pin" data-kind="in" data-k="fan.tachoPin"></select></td></tr>
+  <tr><td>Ausgang L+/L− (J10-3 S_LED)</td><td><select class="pin" data-kind="out" data-k="aux.pin"></select></td></tr>
   <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
  </table>
  <div class="pinwarn" id="pinWarn"></div>
@@ -458,7 +486,7 @@ B „NTC gegen 3,3 V“:
 </div>
 <div class="card">
  <h2>Verdrahtung H-Brücke</h2>
- <div class="info"><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> (Standard) bei L293D (Pin 1 = EN1,2 / Pin 9 = EN3,4), TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
+ <div class="info"><b>Platine Frostfutter CTRL v2.2:</b> Beim L293D (U2) liegen die EN-Pins fest auf 5 V, deshalb EN überall „nicht verwendet“. Die PWM läuft direkt auf S_P1/S_P2 bzw. S_R1/S_R2, empfohlen sind 1–5 kHz.<br><br><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> bei einem L293D mit herausgeführten EN-Pins (Pin 1 = EN1,2 / Pin 9 = EN3,4), TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
 </div>
 </section>
 
@@ -537,7 +565,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="row"><label>Nennwiderstand R25</label><div class="in"><input type="number" data-k="${p}r25" step="1"><span class="unit">Ω</span></div></div>
 <div class="row"><label>B-Wert (Beta)</label><div class="in"><input type="number" data-k="${p}beta" step="1"><span class="unit">K</span></div></div>
 <div class="row"><label>Festwiderstand</label><div class="in"><input type="number" data-k="${p}rSeries" step="1"><span class="unit">Ω</span></div></div>
-<div class="row"><label>Schaltung</label><select data-k="${p}ntcToGnd" data-t="bool"><option value="1">A: NTC gegen GND</option><option value="0">B: NTC gegen 3,3 V</option></select></div>
+<div class="row"><label>Schaltung</label><select data-k="${p}ntcToGnd" data-t="bool"><option value="1">A: NTC gegen GND</option><option value="0">B: NTC gegen 3,3 V (Platine CTRL v2.2)</option></select></div>
 <div class="row"><label>Offset</label><div class="in"><input type="number" data-k="${p}offset" step="0.01"><span class="unit">°C</span></div></div>
 <div class="row"><label>Alarm</label><input type="checkbox" data-k="${p}alarm"></div>
 <div class="row"><label>Alarm unter / über</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
@@ -598,7 +626,7 @@ function fanChart(){const sv=$('#fanChart');if(!sv)return;const P=fanPts(),t0=Ma
  X=t=>L+(t-t0)/(t1-t0)*(W-L-8),Y=p=>H-B-p/100*(H-B-10);
  let g='';for(const p of [0,50,100])g+=`<line x1="${L}" x2="${W-8}" y1="${Y(p)}" y2="${Y(p)}" stroke="rgba(120,220,255,.12)"/><text x="${L-6}" y="${Y(p)+4}" fill="#84a8bc" font-size="11" text-anchor="end">${p}%</text>`;
  for(let t=Math.ceil(t0/10)*10;t<=t1;t+=10)g+=`<text x="${X(t)}" y="${H-6}" fill="#84a8bc" font-size="11" text-anchor="middle">${t}°</text>`;
- const pts=[[t0,0],[P[0].t,0],...P.map(q=>[q.t,q.p]),[t1,P[3].p]];
+ const base=+(($('[data-k="fan.base"]')||{}).value||0),pts=[[t0,base],[P[0].t,Math.max(base,0)],...P.map(q=>[q.t,Math.max(base,q.p)]),[t1,Math.max(base,P[3].p)]];
  g+=`<polyline points="${pts.map(([t,p])=>X(t)+','+Y(p)).join(' ')}" fill="none" stroke="url(#gAcc)" stroke-width="3" stroke-linejoin="round"/>`;
  g+=P.map(q=>`<circle cx="${X(q.t)}" cy="${Y(q.p)}" r="4" fill="#35d6ff"/>`).join('');
  if(S&&C&&C.cool.hotSensor>=0){const n=S.ntc[C.cool.hotSensor];if(n&&n.t!=null)g+=`<line x1="${X(n.t)}" x2="${X(n.t)}" y1="10" y2="${H-B}" stroke="#ffc65c" stroke-dasharray="4 4"/><circle cx="${X(n.t)}" cy="${Y(S.fan)}" r="6" fill="#ffc65c" stroke="#02202e" stroke-width="2"/>`}
@@ -620,7 +648,7 @@ function ntcBeta(i){const q=ntcPts[i];if(!q||!q[1]||!q[2]){toast('Erst beide Pun
  const c=$('#ntc'+i);$(`[data-k="ntc.sensors.${i}.beta"]`,c).value=Math.round(B);$(`[data-k="ntc.sensors.${i}.r25"]`,c).value=Math.round(R25);$(`[data-k="ntc.sensors.${i}.offset"]`,c).value=0;
  toast(`B = ${Math.round(B)} K, R25 = ${Math.round(R25)} Ω – jetzt „Speichern“`)}
 function briInfo(){const e=$('[data-k="led.brightness"]');if(!e)return;const b=+e.value,n=C?C.led.count:128;$('#briV').textContent=Math.round(b/2.55)+' %';
- const a=n*0.06*b/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,1)} A (${n} LEDs). Netzteil entsprechend dimensionieren!`}
+ const lim=+(($('[data-k="led.maxMa"]')||{}).value||0),cap=lim?Math.min(255,Math.floor(lim*255/(n*60))):255,eb=Math.min(b,cap),a=n*0.06*eb/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,2)} A (${n} LEDs)`+(b>cap?` – Helligkeit durch Strombegrenzung auf ${Math.round(cap/2.55)} % gedeckelt.`:'.')}
 function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(s.closest('tr').firstChild.textContent)});
  for(const p in used)if(used[p].length>1)w.push(`GPIO ${p} mehrfach belegt: ${used[p].join(', ')}`);
  $$('select.pin').forEach(s=>{const v=+s.value;if(STRAP[v])w.push(`GPIO ${v}: ${STRAP[v]}-Pin – kann den Start stören`)});
@@ -647,12 +675,12 @@ function render(){const s=S;$('#conn').classList.add('on');
   $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':'OK');$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':'ok')});
  s.ntc.forEach((n,i)=>{if(!n.enabled){$('#ntcT'+i).textContent='deaktiviert';$('#ntcB'+i).textContent='aus';$('#ntcB'+i).className='badge'}});
  $('#temps').innerHTML=th||'<div class="mut">Keine Fühler aktiv</div>';
- const co=s.cool;$('#thermoS').textContent=C?`Kühlung: ${co.enabled?co.state+(co.pwr?` ${co.pwr} %`:''):'aus'} · Lüfter ${s.fan} %`:'';
+ const co=s.cool;$('#thermoS').textContent=C?`Kühlung: ${co.enabled?co.state+(co.pwr?` ${co.pwr} %`:''):'aus'} · Lüfter ${s.fan} %${s.fanRpm>=0?` (${s.fanRpm} U/min)`:''}`:'';
  if(C){const cn=s.ntc[C.cool.sensor];$('#coolT').textContent=cn&&cn.t!=null?f(cn.t)+' °C':'–';$('#coolSetV').textContent=f(C.cool.set)+' °C';
   ring('#coolRing',co.pwr/100);$('#coolPwr').textContent=co.pwr+' %';$('#coolB').textContent=co.enabled?co.state:'aus';
   $('#coolB').className='badge '+(!co.enabled?'':co.hotTrip||co.state.includes('Fehler')?'bad':co.pwr?'ok':'');
   const hn=C.cool.hotSensor>=0?s.ntc[C.cool.hotSensor]:null;$('#hotT').textContent=hn&&hn.t!=null?f(hn.t)+' °C':'–';
-  ring('#fanRing',s.fan/100);$('#fanPct').textContent=s.fan+' %';$('#fanB').textContent=s.fan?'läuft':'aus';$('#fanB').className='badge '+(s.fan?'ok':'');
+  ring('#fanRing',s.fan/100);$('#fanRpm').textContent=s.fanRpm>=0?s.fanRpm+' U/min':'';$('#pidI').textContent=f(co.pidI,1)+' %';$('#auxV').textContent=s.aux+' %';$('#fanPct').textContent=s.fan+' %';$('#fanB').textContent=s.fan?'läuft':'aus';$('#fanB').className='badge '+(s.fan?'ok':'');
   if($('#t-ntc').classList.contains('act'))fanChart()}
  $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
  [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});

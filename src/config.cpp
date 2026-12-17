@@ -13,8 +13,9 @@ void configDefaults(Config& c) {
   c.tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   c.ntp = "pool.ntp.org";
 
-  c.stir = {25, 26, 27, false, 2000, 30, 800};   // L293D: EN = PWM, max. ca. 5 kHz
-  c.pump = {18, 19, 13, false, 2000, 25, 0};
+  // Frostfutter CTRL v2.2: L293D, EN fest auf 5 V -> PWM direkt auf IN1/IN2 (max. ca. 5 kHz)
+  c.stir = {25, 26, -1, false, 2000, 30, 800};   // S_R1 / S_R2
+  c.pump = {18, 19, -1, false, 2000, 25, 0};     // S_P1 / S_P2
 
   c.stirMode = 0;
   c.stirSpeed = 60;
@@ -46,7 +47,7 @@ void configDefaults(Config& c) {
   c.vccMv = 3300;
   c.adcSamples = 16;
   const int8_t ntcPins[MAX_NTC] = {34, 35, 32};
-  const char* ntcNames[MAX_NTC] = {"Futterbecher", "Kuehlkoerper heiss", "NTC 3"};
+  const char* ntcNames[MAX_NTC] = {"Kaeltekammer", "Kuehlkoerper warm", "NTC 3"};
   for (int i = 0; i < MAX_NTC; i++) {
     NtcCfg& n = c.ntc[i];
     n.enabled = i < 2;
@@ -55,38 +56,53 @@ void configDefaults(Config& c) {
     n.r25 = 10000;
     n.beta = 3950;
     n.rSeries = 10000;
-    n.ntcToGnd = true;
+    n.ntcToGnd = false;  // Platine: NTC an 3,3 V, Festwiderstand 10k nach GND
     n.offset = 0;
-    n.alarm = false;
-    n.tMin = i == 1 ? -10 : -30;
-    n.tMax = i == 1 ? 70 : 8;
+    n.alarm = i < 2;
+    n.tMin = i == 1 ? -10 : -15;
+    n.tMax = i == 1 ? 60 : 8;
   }
 
   c.coolEnabled = false;
   c.coolPin = 16;
-  c.coolMode = 1;
+  c.coolMode = 2;
   c.coolSensor = 0;
-  c.coolSet = -1;
-  c.coolHyst = 1;
+  c.coolSet = 0;
+  c.coolHyst = 2;   // an > +1 °C, aus < -1 °C
   c.coolBand = 3;
   c.coolMinPwr = 30;
   c.coolMaxPwr = 100;
-  c.coolFreq = 1000;
+  c.coolFreq = 20000;  // TC4420 + IRLZ44N
   c.coolInvert = false;
   c.hotSensor = 1;
-  c.hotMax = 75;
+  c.hotMax = 60;
+  c.coolKp = 30;
+  c.coolKi = 0.05f;
+  c.coolKd = 0;
+  c.coolMinCycle = 60;
 
   c.fanEnabled = true;
   c.fanPin = 17;
   c.fanFreq = 25000;
   c.fanInvert = false;
-  c.fanMinCool = 30;
-  const float ft[FAN_PTS] = {30, 40, 55, 70};
-  const uint8_t fp[FAN_PTS] = {0, 30, 60, 100};
+  c.fanMinCool = 60;
+  c.fanBase = 60;      // 4-Pin-Lüfter im Dauerbetrieb
+  c.fanTachoPin = -1;
+  c.fanPulses = 2;
+  c.fanMinRpm = 200;
+  const float ft[FAN_PTS] = {30, 40, 50, 60};
+  const uint8_t fp[FAN_PTS] = {60, 70, 85, 100};
   for (int i = 0; i < FAN_PTS; i++) {
     c.fanT[i] = ft[i];
     c.fanP[i] = fp[i];
   }
+
+  c.auxPin = 4;
+  c.auxMode = 0;
+  c.auxPct = 100;
+  c.auxFreq = 1000;
+  c.auxOnMin = 8 * 60;
+  c.auxOffMin = 22 * 60;
 
   c.ledPin = 23;
   c.ledCount = 128;  // 2 x 8x8
@@ -96,6 +112,7 @@ void configDefaults(Config& c) {
   c.ledOrder = 0;
   c.ledDoseFx = true;
   c.ledAlarmFx = true;
+  c.ledMaxMa = 1200;  // 5-V-Wandler TSR 2-2450N liefert 2 A
   c.ledSched = false;
   c.ledOnMin = 8 * 60;
   c.ledOffMin = 22 * 60;
@@ -195,6 +212,10 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   t["invert"] = c.coolInvert;
   t["hotSensor"] = c.hotSensor;
   t["hotMax"] = c.hotMax;
+  t["kp"] = c.coolKp;
+  t["ki"] = c.coolKi;
+  t["kd"] = c.coolKd;
+  t["minCycle"] = c.coolMinCycle;
 
   JsonObject f = o["fan"].to<JsonObject>();
   f["enabled"] = c.fanEnabled;
@@ -202,6 +223,18 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   f["freq"] = c.fanFreq;
   f["invert"] = c.fanInvert;
   f["minCool"] = c.fanMinCool;
+  f["base"] = c.fanBase;
+  f["tachoPin"] = c.fanTachoPin;
+  f["pulses"] = c.fanPulses;
+  f["minRpm"] = c.fanMinRpm;
+
+  JsonObject a = o["aux"].to<JsonObject>();
+  a["pin"] = c.auxPin;
+  a["mode"] = c.auxMode;
+  a["pct"] = c.auxPct;
+  a["freq"] = c.auxFreq;
+  a["onMin"] = c.auxOnMin;
+  a["offMin"] = c.auxOffMin;
   JsonArray fc = f["curve"].to<JsonArray>();
   for (int i = 0; i < FAN_PTS; i++) {
     JsonObject e = fc.add<JsonObject>();
@@ -218,6 +251,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   l["order"] = c.ledOrder;
   l["doseFx"] = c.ledDoseFx;
   l["alarmFx"] = c.ledAlarmFx;
+  l["maxMa"] = c.ledMaxMa;
   l["sched"] = c.ledSched;
   l["onMin"] = c.ledOnMin;
   l["offMin"] = c.ledOffMin;
@@ -350,7 +384,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdPin(t["pin"], c.coolPin, reboot);
     uint8_t oldMode = c.coolMode;
     uint32_t oldFreq = c.coolFreq;
-    rdClamp(t["mode"], c.coolMode, 0, 1);
+    rdClamp(t["mode"], c.coolMode, 0, 2);
     rdClamp(t["freq"], c.coolFreq, 1, 40000);
     if (oldMode != c.coolMode || oldFreq != c.coolFreq) reboot = true;
     rdClamp(t["sensor"], c.coolSensor, 0, MAX_NTC - 1);
@@ -362,6 +396,10 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rd(t["invert"], c.coolInvert);
     rdClamp(t["hotSensor"], c.hotSensor, -1, MAX_NTC - 1);
     rdClamp(t["hotMax"], c.hotMax, 20, 120);
+    rdClamp(t["kp"], c.coolKp, 0, 1000);
+    rdClamp(t["ki"], c.coolKi, 0, 100);
+    rdClamp(t["kd"], c.coolKd, 0, 10000);
+    rdClamp(t["minCycle"], c.coolMinCycle, 0, 3600);
   }
 
   JsonObjectConst f = o["fan"].as<JsonObjectConst>();
@@ -373,6 +411,10 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     if (oldFreq != c.fanFreq) reboot = true;
     rd(f["invert"], c.fanInvert);
     rdClamp(f["minCool"], c.fanMinCool, 0, 100);
+    rdClamp(f["base"], c.fanBase, 0, 100);
+    rdPin(f["tachoPin"], c.fanTachoPin, reboot);
+    rdClamp(f["pulses"], c.fanPulses, 1, 8);
+    rdClamp(f["minRpm"], c.fanMinRpm, 0, 10000);
     JsonArrayConst fc = f["curve"].as<JsonArrayConst>();
     for (int i = 0; i < FAN_PTS && i < (int)fc.size(); i++) {
       JsonObjectConst e = fc[i].as<JsonObjectConst>();
@@ -380,6 +422,18 @@ bool configFromJson(Config& c, JsonObjectConst o) {
       rdClamp(e["t"], c.fanT[i], -20, 120);
       rdClamp(e["p"], c.fanP[i], 0, 100);
     }
+  }
+
+  JsonObjectConst a = o["aux"].as<JsonObjectConst>();
+  if (!a.isNull()) {
+    rdPin(a["pin"], c.auxPin, reboot);
+    uint32_t oldFreq = c.auxFreq;
+    rdClamp(a["freq"], c.auxFreq, 1, 40000);
+    if (oldFreq != c.auxFreq) reboot = true;
+    rdClamp(a["mode"], c.auxMode, 0, 2);
+    rdClamp(a["pct"], c.auxPct, 0, 100);
+    rdClamp(a["onMin"], c.auxOnMin, 0, 1439);
+    rdClamp(a["offMin"], c.auxOffMin, 0, 1439);
   }
 
   JsonObjectConst l = o["led"].as<JsonObjectConst>();
@@ -392,6 +446,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(l["order"], c.ledOrder, 0, 5);
     rd(l["doseFx"], c.ledDoseFx);
     rd(l["alarmFx"], c.ledAlarmFx);
+    rdClamp(l["maxMa"], c.ledMaxMa, 100, 20000);
     rd(l["sched"], c.ledSched);
     rdClamp(l["onMin"], c.ledOnMin, 0, 1439);
     rdClamp(l["offMin"], c.ledOffMin, 0, 1439);

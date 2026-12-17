@@ -325,7 +325,7 @@ static void ntcUpdate() {
     float mv = sum / (float)cfg.adcSamples;
     s.mv = isnan(s.mv) ? mv : s.mv * 0.7f + mv * 0.3f;  // Glättung
     float v = s.mv, vcc = cfg.vccMv;
-    if (v < 15 || v > vcc - 15) {  // offen oder Kurzschluss
+    if (v < 15 || v > min(vcc - 15, 3150.0f)) {  // offen, Kurzschluss oder ADC am Anschlag
       s.fault = true;
       s.r = s.raw = s.t = NAN;
     } else {
@@ -339,11 +339,48 @@ static void ntcUpdate() {
   }
 }
 
+// ---------------------------------------------------------------- Lüfter-Tacho (optional)
+static volatile uint32_t tachoCount = 0;
+static void IRAM_ATTR tachoIsr() { tachoCount++; }
+static int fanRpm = -1;  // -1 = kein Tacho
+
+static void tachoUpdate() {
+  if (cfg.fanTachoPin < 0) return;
+  static uint32_t last = 0;
+  uint32_t now = millis();
+  if (now - last < 1000) return;
+  noInterrupts();
+  uint32_t n = tachoCount;
+  tachoCount = 0;
+  interrupts();
+  fanRpm = (int)(n * 60000UL / max<uint32_t>(1, now - last) / max<uint8_t>(1, cfg.fanPulses));
+  last = now;
+}
+
+static bool fanRunning() {
+  if (cfg.fanPin < 0) return false;
+  if (cfg.fanTachoPin >= 0) return fanRpm >= (int)cfg.fanMinRpm;  // echte Drehzahl prüfen
+  return fanPct > 0;                                               // ohne Tacho: Lüfter angesteuert
+}
+
 // ---------------------------------------------------------------- Kühlung (Peltier)
-// Ein/Aus mit Hysterese. Im PWM-Modus steigt die Leistung zwischen Mindest- und
-// Höchstleistung, je weiter die Bechertemperatur über dem Sollwert liegt.
-static void coolUpdate() {
+// Modus 0: Ein/Aus mit Hysterese und Mindestzykluszeit
+// Modus 1: PWM proportional zwischen Mindest- und Höchstleistung
+// Modus 2: PID mit Teillast-PWM
+// Sicherheit: Peltier nur bei laufendem Lüfter, aus bei Fühlerfehler oder Übertemperatur der Warmseite.
+static float    pidI = 0, pidLastT = NAN;
+static uint32_t pidLast = 0, coolSwitchAt = 0;
+static bool     coolDemand = false;  // Kühlung wird angefordert (Lüfter hochfahren)
+
+static void coolOutput(int pwr) {
+  coolPwr = pwr;
   if (cfg.coolPin < 0) return;
+  uint32_t d = (uint32_t)lroundf(pwr * 255 / 100.0f);
+  pwmWrite(cfg.coolPin, CH_PELTIER, cfg.coolInvert ? 255 - d : d);
+}
+
+static void coolUpdate() {
+  uint32_t now = millis();
   NtcState& s = ntcs[cfg.coolSensor];
   bool hotOk = true;
   if (cfg.hotSensor >= 0 && cfg.ntc[cfg.hotSensor].enabled) {
@@ -352,17 +389,48 @@ static void coolUpdate() {
     else if (h.t >= cfg.hotMax) hotTrip = true;
     else if (h.t < cfg.hotMax - 10) hotTrip = false;
   }
-  if (!cfg.coolEnabled) coolState = "aus";
-  else if (s.fault || isnan(s.t)) coolState = "Fühlerfehler Becher";
-  else if (!hotOk) coolState = "Fühlerfehler heiße Seite";
-  else if (hotTrip) coolState = "Übertemperatur heiße Seite";
-  else coolState = "";
+  String block = "";
+  if (cfg.coolPin < 0) block = "kein Pin";
+  else if (!cfg.coolEnabled) block = "aus";
+  else if (s.fault || isnan(s.t)) block = "Fühlerfehler Kammer";
+  else if (!hotOk) block = "Fühlerfehler Warmseite";
+  else if (hotTrip) block = "Übertemperatur Warmseite";
 
+  if (block.length()) {
+    coolDemand = coolOn = false;
+    pidI = 0;
+    pidLastT = NAN;
+    coolSwitchAt = 0;
+    coolState = block;
+    coolOutput(0);
+    return;
+  }
+
+  float h = cfg.coolHyst / 2;
   float pwr = 0;
-  if (coolState.length() == 0) {
-    float h = cfg.coolHyst / 2;
-    if (s.t > cfg.coolSet + h) coolOn = true;
-    else if (s.t < cfg.coolSet - h) coolOn = false;
+  if (cfg.coolMode == 2) {  // PID
+    float dt = pidLast ? (now - pidLast) / 1000.0f : 0.5f;
+    if (dt <= 0 || dt > 5) dt = 0.5f;
+    pidLast = now;
+    float e = s.t - cfg.coolSet;  // positiv = zu warm
+    float dT = isnan(pidLastT) ? 0 : (s.t - pidLastT) / dt;
+    pidLastT = s.t;
+    pidI = constrain(pidI + cfg.coolKi * e * dt, 0.0f, (float)cfg.coolMaxPwr);
+    float u = cfg.coolKp * e + pidI + cfg.coolKd * dT;
+    pwr = constrain(u, 0.0f, (float)cfg.coolMaxPwr);
+    if (pwr < 1) pwr = 0;
+    coolOn = pwr > 0;
+  } else {
+    bool want = coolOn;
+    if (s.t > cfg.coolSet + h) want = true;
+    else if (s.t < cfg.coolSet - h) want = false;
+    if (want != coolOn) {
+      bool cycleOk = cfg.coolMode != 0 || coolSwitchAt == 0 || now - coolSwitchAt >= cfg.coolMinCycle * 1000UL;
+      if (cycleOk) {
+        coolOn = want;
+        coolSwitchAt = now;
+      }
+    }
     if (coolOn) {
       if (cfg.coolMode == 0) pwr = 100;
       else {
@@ -370,22 +438,21 @@ static void coolUpdate() {
         pwr = cfg.coolMinPwr + (cfg.coolMaxPwr - cfg.coolMinPwr) * f;
       }
     }
-    coolState = coolOn ? "kühlt" : "Soll erreicht";
-  } else {
-    coolOn = false;
   }
-  coolPwr = (int)lroundf(pwr);
-  if (cfg.coolMode == 0) {
-    digitalWrite(cfg.coolPin, ((coolPwr > 0) ^ cfg.coolInvert) ? HIGH : LOW);
-  } else {
-    uint32_t d = (uint32_t)lroundf(coolPwr * 255 / 100.0f);
-    pwmWrite(cfg.coolPin, CH_PELTIER, cfg.coolInvert ? 255 - d : d);
+  coolDemand = pwr > 0;
+
+  if (coolDemand && !fanRunning()) {
+    coolState = cfg.fanTachoPin >= 0 ? "Lüfter dreht nicht – Peltier gesperrt" : "Lüfter aus – Peltier gesperrt";
+    coolOutput(0);
+    return;
   }
+  coolState = coolDemand ? "kühlt" : "Soll erreicht";
+  coolOutput((int)lroundf(pwr));
 }
 
-// ---------------------------------------------------------------- Lüfter heiße Seite
-// Lineare Kennlinie zwischen den Stützpunkten; unter dem ersten Punkt aus,
-// über dem letzten Punkt der Wert des letzten Punkts.
+// ---------------------------------------------------------------- Lüfter Warmseite
+// Lineare Kennlinie zwischen den Stützpunkten; unter dem ersten Punkt gilt die
+// Grunddrehzahl, über dem letzten Punkt der Wert des letzten Punkts.
 static int fanCurve(float t) {
   int n = FAN_PTS;
   if (t < cfg.fanT[0]) return 0;
@@ -406,11 +473,14 @@ static void fanUpdate() {
   else {
     fanTestUntil = 0;
     if (cfg.fanEnabled) {
-      bool hotValid = cfg.hotSensor >= 0 && cfg.ntc[cfg.hotSensor].enabled && !ntcs[cfg.hotSensor].fault &&
-                      !isnan(ntcs[cfg.hotSensor].t);
-      if (hotValid) p = fanCurve(ntcs[cfg.hotSensor].t);
-      else if (cfg.hotSensor >= 0 && cfg.ntc[cfg.hotSensor].enabled) p = 100;  // Fühlerfehler -> sicher volle Drehzahl
-      if (coolPwr > 0 && p < cfg.fanMinCool) p = cfg.fanMinCool;
+      p = cfg.fanBase;
+      bool hotCfg = cfg.hotSensor >= 0 && cfg.ntc[cfg.hotSensor].enabled;
+      if (hotCfg) {
+        NtcState& hs = ntcs[cfg.hotSensor];
+        if (hs.fault || isnan(hs.t)) p = 100;  // Fühlerfehler -> sicher volle Drehzahl
+        else p = max(p, fanCurve(hs.t));
+      }
+      if (coolDemand && p < cfg.fanMinCool) p = cfg.fanMinCool;
       if (hotTrip) p = 100;
     }
   }
@@ -421,6 +491,24 @@ static void fanUpdate() {
   int out = (p > 0 && (int32_t)(now - fanKickUntil) < 0) ? 100 : p;
   uint32_t d = (uint32_t)lroundf(out * 255 / 100.0f);
   pwmWrite(cfg.fanPin, CH_FAN, cfg.fanInvert ? 255 - d : d);
+}
+
+// ---------------------------------------------------------------- Zusatzausgang S_LED (L+/L-)
+static int auxPctNow = 0;
+static bool inWindow(uint16_t on, uint16_t off) {
+  struct tm t;
+  if (!localNow(t)) return true;
+  int m = t.tm_hour * 60 + t.tm_min;
+  if (on <= off) return m >= on && m < off;
+  return m >= on || m < off;  // über Mitternacht
+}
+static void auxUpdate() {
+  if (cfg.auxPin < 0) return;
+  int p = 0;
+  if (cfg.auxMode == 1) p = cfg.auxPct;
+  else if (cfg.auxMode == 2 && inWindow(cfg.auxOnMin, cfg.auxOffMin)) p = cfg.auxPct;
+  auxPctNow = p;
+  pwmWrite(cfg.auxPin, CH_AUX, (uint32_t)lroundf(p * 255 / 100.0f));
 }
 
 // ======================================================================= LEDs
@@ -450,10 +538,13 @@ static bool ledScheduleOn() {
 
 static void ledsUpdate() {
   if (cfg.ledPin < 0 || cfg.ledCount == 0) return;
+  // Strombegrenzung: bei Vollweiß ca. 60 mA je LED -> Helligkeit so deckeln, dass ledMaxMa nicht überschritten wird
   static uint8_t lastBri = 0;
-  if (lastBri != cfg.ledBrightness) {
-    strip.setBrightness(cfg.ledBrightness);
-    lastBri = cfg.ledBrightness;
+  uint32_t cap = (uint32_t)cfg.ledMaxMa * 255UL / max<uint32_t>(1, (uint32_t)cfg.ledCount * 60UL);
+  uint8_t bri = (uint8_t)min<uint32_t>(cfg.ledBrightness, max<uint32_t>(1, min<uint32_t>(255, cap)));
+  if (lastBri != bri) {
+    strip.setBrightness(bri);
+    lastBri = bri;
   }
   uint32_t now = millis();
   int n = cfg.ledCount;
@@ -759,7 +850,10 @@ static void buildStatus() {
   co["pwr"] = coolPwr;
   co["state"] = coolState;
   co["hotTrip"] = hotTrip;
+  co["pidI"] = roundf(pidI * 10) / 10;
   d["fan"] = fanPct;
+  d["fanRpm"] = fanRpm;
+  d["aux"] = auxPctNow;
 
   JsonObject r = d["res"].to<JsonObject>();
   r["remaining"] = roundf(stats.remaining * 10) / 10;
@@ -946,6 +1040,10 @@ void setup() {
     Serial.println("[cfg] Standardkonfiguration wird verwendet");
     configSave();
   }
+  if (cfg.coolPin >= 0) {  // Peltier sofort sicher aus, noch vor allem anderen
+    pinMode(cfg.coolPin, OUTPUT);
+    digitalWrite(cfg.coolPin, cfg.coolInvert ? HIGH : LOW);
+  }
   prefs.begin("stats", false);
   loadStats();
 
@@ -955,13 +1053,16 @@ void setup() {
 
   // Peltier und Lüfter
   if (cfg.coolPin >= 0) {
-    if (cfg.coolMode == 0) {
-      pinMode(cfg.coolPin, OUTPUT);
-      digitalWrite(cfg.coolPin, cfg.coolInvert ? HIGH : LOW);
-    } else {
-      pwmSetup(cfg.coolPin, CH_PELTIER, cfg.coolFreq);
-      pwmWrite(cfg.coolPin, CH_PELTIER, cfg.coolInvert ? 255 : 0);
-    }
+    pwmSetup(cfg.coolPin, CH_PELTIER, cfg.coolFreq);
+    pwmWrite(cfg.coolPin, CH_PELTIER, cfg.coolInvert ? 255 : 0);
+  }
+  if (cfg.fanTachoPin >= 0) {
+    pinMode(cfg.fanTachoPin, cfg.fanTachoPin >= 34 ? INPUT : INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(cfg.fanTachoPin), tachoIsr, FALLING);
+  }
+  if (cfg.auxPin >= 0) {
+    pwmSetup(cfg.auxPin, CH_AUX, cfg.auxFreq);
+    pwmWrite(cfg.auxPin, CH_AUX, 0);
   }
   if (cfg.fanPin >= 0) {
     pwmSetup(cfg.fanPin, CH_FAN, cfg.fanFreq);
@@ -969,7 +1070,10 @@ void setup() {
   }
   if (cfg.buttonPin >= 0) pinMode(cfg.buttonPin, cfg.buttonPin >= 34 ? INPUT : INPUT_PULLUP);
   for (int i = 0; i < MAX_NTC; i++)
-    if (cfg.ntc[i].enabled && cfg.ntc[i].pin >= 0) pinMode(cfg.ntc[i].pin, INPUT);
+    if (cfg.ntc[i].enabled && cfg.ntc[i].pin >= 0) {
+      pinMode(cfg.ntc[i].pin, INPUT);
+      analogSetPinAttenuation(cfg.ntc[i].pin, ADC_11db);  // Messbereich bis ca. 3,1 V
+    }
 
   ledsApplyCfg();
   strip.clear();
@@ -1017,8 +1121,10 @@ void loop() {
   if (now - tNtc >= 500) {
     tNtc = now;
     ntcUpdate();
+    tachoUpdate();
     coolUpdate();
     fanUpdate();
+    auxUpdate();
     alarmActive = false;
     for (int i = 0; i < MAX_NTC; i++) alarmActive |= ntcs[i].alarm;
     alarmActive |= hotTrip;

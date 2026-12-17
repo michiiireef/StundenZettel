@@ -87,7 +87,7 @@ struct Config {
   // --- Kühlung (Peltier-Element am Futterbecher)
   bool     coolEnabled;
   int8_t   coolPin;       // MOSFET (PWM) oder Relais
-  uint8_t  coolMode;      // 0 = Ein/Aus (Relais), 1 = PWM (MOSFET)
+  uint8_t  coolMode;      // 0 = Ein/Aus (Hysterese), 1 = PWM proportional, 2 = PID
   uint8_t  coolSensor;    // Fühler am Becher
   float    coolSet;       // Solltemperatur Becher
   float    coolHyst;      // Hysterese (K)
@@ -98,6 +98,10 @@ struct Config {
   bool     coolInvert;    // Ausgang Low-aktiv
   int8_t   hotSensor;     // Fühler heiße Seite (-1 = keiner)
   float    hotMax;        // Übertemperatur heiße Seite -> Peltier aus
+  float    coolKp;        // PID: % pro K
+  float    coolKi;        // PID: % pro K·s
+  float    coolKd;        // PID: % pro K/s
+  uint16_t coolMinCycle;  // Ein/Aus: Mindestzeit an bzw. aus (s)
 
   // --- Lüfter heiße Seite
   bool     fanEnabled;
@@ -105,8 +109,19 @@ struct Config {
   uint32_t fanFreq;
   bool     fanInvert;
   uint8_t  fanMinCool;    // Mindestdrehzahl %, solange die Kühlung läuft
+  uint8_t  fanBase;       // Grunddrehzahl % (Dauerbetrieb)
+  int8_t   fanTachoPin;   // Tacho-Eingang (-1 = keiner)
+  uint8_t  fanPulses;     // Tacho-Impulse pro Umdrehung
+  uint16_t fanMinRpm;     // Peltier nur, wenn Lüfter mindestens so schnell dreht
   float    fanT[FAN_PTS]; // Lüfterkurve: Temperatur ...
   uint8_t  fanP[FAN_PTS]; // ... -> Drehzahl %
+
+  // --- Zusatzausgang S_LED (L+/L-, z.B. LED-Leiste)
+  int8_t   auxPin;
+  uint8_t  auxMode;       // 0 aus, 1 an, 2 Zeitplan
+  uint8_t  auxPct;        // Helligkeit %
+  uint32_t auxFreq;
+  uint16_t auxOnMin, auxOffMin;
 
   // --- LEDs (WS2812B)
   int8_t   ledPin;
@@ -117,6 +132,7 @@ struct Config {
   uint8_t  ledOrder;      // 0 GRB, 1 RGB, 2 BRG, 3 RBG, 4 GBR, 5 BGR
   bool     ledDoseFx;     // Fortschrittsanzeige beim Dosieren
   bool     ledAlarmFx;    // Rot blinken bei Alarm
+  uint16_t ledMaxMa;      // Strombegrenzung Panels (mA)
   bool     ledSched;      // Zeitsteuerung
   uint16_t ledOnMin;
   uint16_t ledOffMin;

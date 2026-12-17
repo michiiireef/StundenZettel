@@ -29,21 +29,27 @@ Firmware für einen Frostfutter-Dosierautomaten mit Weboberfläche. Die Oberflä
 
 **Als App auf dem Handy:** Seite öffnen, dann im Browsermenü „Zum Startbildschirm hinzufügen“ wählen.
 
-## Standard-Pinbelegung (ESP32 DevKit)
+## Platine Frostfutter CTRL v2.2 – Pinbelegung (Standard)
 
-Alle Pins kannst du unter **GPIO** in der Oberfläche ändern.
+Die Signale gehen mit 3,3-V-Pegel vom ESP32 auf die Stiftleiste J10. Alle Pins kannst du unter **GPIO** in der Oberfläche ändern.
 
-| Funktion | GPIO |
-|---|---|
-| WS2812B DIN (2 Panels in Reihe) | **23** |
-| Rührer IN1 / IN2 / EN | 25 / 26 / 27 |
-| Pumpe IN1 / IN2 / EN | 18 / 19 / 13 |
-| NTC 1 / NTC 2 / NTC 3 | 34 / 35 / 32 (nur ADC1-Pins 32–39!) |
-| Peltier (MOSFET-Gate oder Relais) | 16 |
-| Lüfter PWM | 17 |
-| Taster | – |
+| J10 | Signal | Funktion | ESP32 GPIO |
+|---|---|---|---|
+| 1 | S_PELT | Peltier über TC4420 (U1) → IRLZ44N (Q1), PWM 20 kHz | **16** |
+| 2 | S_FAN | Lüfter-PWM 4-Pin (blau), 25 kHz | **17** |
+| 3 | S_LED | Ausgang L+/L− über Q3 (dimmbar) | **4** |
+| 4 / 5 | S_P1 / S_P2 | Dosierpumpe (Kamoer NKP) über L293D | **18 / 19** |
+| 6 / 7 | S_R1 / S_R2 | Rührmotor N20 über L293D | **25 / 26** |
+| 8 | NTC1 | Kältekammer | **34** |
+| 9 | NTC2 | Kühlkörper Warmseite | **35** |
+| J3 | DIN | WS2812-Panels (über R12 330 Ω) | **23** |
 
-### H-Brücke L293D
+- Beim L293D liegen die EN-Pins fest auf 5 V. Unter **GPIO** steht EN deshalb auf „nicht verwendet“. Die PWM läuft mit 2 kHz direkt auf die IN-Pins.
+- NTC: 3,3 V – NTC – GPIO – 10 kΩ – GND. Das ist in der Oberfläche **Schaltung B**, die Standardeinstellung. NTC-Nennwert (R25) und Festwiderstand stellst du getrennt ein, beide 10000. Die ADC-Dämpfung steht fest auf 11 dB. Minustemperaturen werden normal angezeigt. Ein Fehler erscheint als „Fühlerfehler“, nie als Messwert −1.
+- Der Tacho (grünes Kabel) ist optional. Schließt du ihn an einen freien GPIO mit 10-kΩ-Pull-up auf 3,3 V an, prüft die Firmware die echte Drehzahl, bevor das Peltier läuft.
+- Empfehlung: 10 kΩ Pull-down von S_PELT nach GND (falls nicht vorhanden). Dann bleibt das Peltier beim Booten sicher aus, solange der ESP32-Pin noch nicht angesteuert ist.
+
+### H-Brücke L293D (allgemein, ohne CTRL-Platine)
 
 | L293D-Pin | Anschluss |
 |---|---|
@@ -82,12 +88,12 @@ Für Messungen im Gefrierbereich mit einem 10k-NTC liefert ein Festwiderstand vo
 
 ## Kühlung (Peltier) und Lüfter
 
-- **NTC 1** sitzt am Futterbecher, **NTC 2** am Kühlkörper der heißen Seite. Die Zuordnung kannst du in der Oberfläche ändern.
-- **Peltier per PWM:** Einen Logic-Level-N-MOSFET verwenden, z.B. IRLZ44N oder IRLB8721. Gate über 100 Ω an GPIO 16, 10 kΩ vom Gate nach GND. Drain an den Minuspol des Peltiers, Source an GND, Pluspol des Peltiers an 12 V. Eine Freilaufdiode über das Peltier setzen. Für die PWM-Frequenz eignen sich etwa 1 kHz.
-- **Peltier per Relais:** Unter **Ansteuerung** „Ein/Aus (Relais)“ wählen. Die Hysterese verhindert ständiges Klicken.
-- **Lüfter:** Bei einem 4-Pin-PC-Lüfter geht der PWM-Pin (blau) direkt an GPIO 17, die Frequenz ist 25 kHz und die Versorgung 12 V. Einen 2- oder 3-Pin-Lüfter steuerst du über einen Logic-Level-MOSFET mit Freilaufdiode.
-- **Schutz:** Wird die heiße Seite heißer als der eingestellte Wert (Standard 75 °C) oder fällt ihr Fühler aus, schaltet das Peltier ab und der Lüfter läuft auf 100 %.
-- **Nie ohne Lüfter:** Ein Peltier ohne Kühlung der heißen Seite überhitzt in Sekunden.
+- **Regelziel:** 0 °C in der Kältekammer (NTC 1). Standard ist eine **PID-Regelung mit Teillast-PWM** (Kp 30 %/K, Ki 0,05 %/K·s). Alternativ gibt es PWM proportional oder **Ein/Aus mit Hysterese**. Dort gilt eine Mindestzeit von 60 s je Schaltzustand, mit Hysterese 2 K schaltet das Peltier über +1 °C ein und unter −1 °C aus.
+- **Sicherheit:**
+  - Das Peltier läuft nur bei laufendem Lüfter. Ohne Tacho heißt das: Der Lüfter ist angesteuert. Mit Tacho wird geprüft, dass die Drehzahl über der Mindestdrehzahl liegt.
+  - Bei einer Warmseite über 60 °C (NTC 2) oder einem Fühlerfehler schaltet das Peltier ab und der Lüfter läuft auf 100 %. Das Peltier geht wieder an, wenn die Warmseite 10 K abgekühlt ist.
+- **Lüfter (4-Pin, 25 kHz):** Dauerbetrieb mit einer Grunddrehzahl von 60 %. Darüber gilt die Lüfterkurve nach der Temperatur der Warmseite (Standard 40 °C → 70 %, 50 °C → 85 %, 60 °C → 100 %). Während der Kühlung läuft er mindestens mit 60 %.
+- **Nie ohne Lüfter:** Ein Peltier ohne Kühlung der Warmseite überhitzt in Sekunden.
 
 ## Pumpe kalibrieren
 

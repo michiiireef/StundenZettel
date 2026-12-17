@@ -17,6 +17,7 @@ inline void pwmSetup(int8_t pin, uint8_t ch, uint32_t freq) {
 
 inline void pwmWrite(int8_t pin, uint8_t ch, uint32_t duty) {
   if (pin < 0) return;
+  if (duty >= 255) duty = 256;  // 100 % = dauerhaft an (ohne Lücke)
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcWrite(pin, duty);
 #else
@@ -25,4 +26,5 @@ inline void pwmWrite(int8_t pin, uint8_t ch, uint32_t duty) {
 }
 
 // LEDC-Kanäle: je zwei Kanäle teilen sich einen Timer (= eine Frequenz)
-enum { CH_STIR = 0, CH_PUMP = 2, CH_PELTIER = 4, CH_FAN = 6 };
+// Kanal 8 liegt in der zweiten LEDC-Gruppe und hat damit einen eigenen Timer.
+enum { CH_STIR = 0, CH_PUMP = 2, CH_PELTIER = 4, CH_FAN = 6, CH_AUX = 8 };
