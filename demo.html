@@ -520,6 +520,11 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
   <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
  </div>
+ <div class="card" id="appCard" style="display:none">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="6" width="8" height="5" rx="1"/></svg>Widget (Startbildschirm)</h2>
+  <div class="mut">Auswählen, was das Frostfutter-Widget auf dem Startbildschirm anzeigt.</div>
+  <div class="btns"><button class="b p" onclick="FrostfutterApp.widgetSettings()">Widget anpassen</button></div>
+ </div>
  <div class="card">
   <h2>Info</h2>
   <div class="kv" id="sysInfo"></div>
@@ -875,6 +880,7 @@ function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;c
   if(lss('ffBg',d)){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher des Browsers')};
  img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
 bgApply();
+if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.display='';
 
 let failCount=0;
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}

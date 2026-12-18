@@ -81,6 +81,7 @@ class MainActivity : Activity() {
             tryConnect(url, remember = true, ap = false)
         }
         findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
+        findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
 
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.notify
@@ -172,6 +173,11 @@ class MainActivity : Activity() {
         // Export der Einstellungen (Blob-Download) über Teilen-Dialog anbieten
         web.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
+            fun widgetSettings() {
+                ui.post { openWidgetSettings() }
+            }
+
+            @android.webkit.JavascriptInterface
             fun share(name: String, text: String) {
                 ui.post {
                     val i = Intent(Intent.ACTION_SEND).apply {
@@ -204,6 +210,10 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == BleSetup.REQ_PERM) bleSetup.resume()
+    }
+
+    private fun openWidgetSettings() {
+        startActivity(Intent(this, WidgetConfigActivity::class.java))
     }
 
     private fun connectManual() {

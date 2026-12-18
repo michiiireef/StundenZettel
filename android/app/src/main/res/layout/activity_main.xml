@@ -216,6 +216,18 @@
                     android:trackTint="@color/accent" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/widgetCfg"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_button"
+                android:stateListAnimator="@null"
+                android:text="Widget anpassen"
+                android:textAllCaps="false"
+                android:textColor="@color/text"
+                android:textSize="15sp" />
+
             <TextView
                 android:id="@+id/hint"
                 android:layout_width="match_parent"

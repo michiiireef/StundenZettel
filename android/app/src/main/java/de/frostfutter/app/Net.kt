@@ -33,6 +33,28 @@ object Net {
         null
     }
 
+    /** Beliebiges JSON lesen (z.B. /api/config). */
+    fun getJson(base: String, path: String, timeoutMs: Int = 4000): JSONObject? = try {
+        val c = URL("$base$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        try {
+            if (c.responseCode != 200) null else JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally { c.disconnect() }
+    } catch (e: Exception) { null }
+
+    /** JSON senden, true bei HTTP 200. */
+    fun post(base: String, path: String, body: String, timeoutMs: Int = 4000): Boolean = try {
+        val c = URL("$base$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(body.toByteArray()) }
+        try { c.responseCode == 200 } finally { c.disconnect() }
+    } catch (e: Exception) { false }
+
     /** WLAN-Netz suchen (wichtig im Setup-WLAN ohne Internet: sonst nimmt Android die mobilen Daten). */
     fun wifiNetwork(ctx: Context): Network? {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)

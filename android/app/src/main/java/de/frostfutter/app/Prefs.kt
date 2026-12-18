@@ -39,4 +39,13 @@ class Prefs(ctx: Context) {
     var widgetBusy: Boolean
         get() = p.getBoolean("wbusy", false)
         set(v) = p.edit().putBoolean("wbusy", v).apply()
+
+    /** Was im Widget angezeigt wird (Schlüssel aus WidgetItems). */
+    var widgetItems: Set<String>
+        get() = p.getStringSet("witems", null) ?: WidgetItems.DEFAULT
+        set(v) = p.edit().putStringSet("witems", v).apply()
+
+    var widgetTitle: String
+        get() = p.getString("wtitle", "Frostfutter") ?: "Frostfutter"
+        set(v) = p.edit().putString("wtitle", v).apply()
 }
