@@ -601,18 +601,45 @@ static void ledsUpdate() {
     return;
   }
 
+  // Animationen: dieselben Formeln nutzt die Live-Vorschau in der Weboberfläche (web_ui.h, ledPix)
+  const float sp = cfg.ledSpeed / 5.0f;
+  const float ts = now / 1000.0f;
   switch (cfg.ledMode) {
     case 1:
       strip.fill(cfg.ledColor);
       break;
-    case 2:
-      strip.rainbow((now * 10) & 0xFFFF, 1);
+    case 2:  // Regenbogen läuft über alle LEDs
+      for (int i = 0; i < n; i++) {
+        uint16_t h = (uint16_t)((uint32_t)(now * 10 * sp) + (uint32_t)i * 65536UL / n);
+        strip.setPixelColor(i, strip.gamma32(Adafruit_NeoPixel::ColorHSV(h)));
+      }
       break;
-    case 3: {
-      float f = 0.15f + 0.85f * (0.5f + 0.5f * sinf(now / 1000.0f * 1.6f));
+    case 3: {  // Atmen
+      float f = 0.15f + 0.85f * (0.5f + 0.5f * sinf(ts * 1.6f * sp));
       strip.fill(dimColor(cfg.ledColor, f));
       break;
     }
+    case 6:  // Welle: helle Bänder wandern schräg über die Panels
+      for (int i = 0; i < n; i++) {
+        int r = (i % 64) / 8, c = i % 8;
+        float f = 0.1f + 0.9f * (0.5f + 0.5f * sinf(r * 0.9f + c * 0.35f - ts * 2.5f * sp));
+        strip.setPixelColor(i, dimColor(cfg.ledColor, f * f));
+      }
+      break;
+    case 7:  // Eisglitzern: gedimmte Grundfarbe, einzelne LEDs funkeln eisweiß
+      for (int i = 0; i < n; i++) {
+        uint32_t h = (uint32_t)i * 2654435761UL;
+        float ph = ((h >> 16) & 0xFFFF) / 65536.0f * 6.2832f;
+        float fr = 1.2f + ((h >> 8) & 0xFF) / 255.0f * 1.5f;
+        float s = 0.5f + 0.5f * sinf(ts * sp * fr + ph);
+        s = s * s * s * s * s * s * s * s;
+        uint8_t r0 = ((cfg.ledColor >> 16) & 0xFF) * 0.25f, g0 = ((cfg.ledColor >> 8) & 0xFF) * 0.25f, b0 = (cfg.ledColor & 0xFF) * 0.25f;
+        strip.setPixelColor(i, r0 + (200 - r0) * s, g0 + (230 - g0) * s, b0 + (255 - b0) * s);
+      }
+      break;
+    case 8:  // Farbwechsel: alle LEDs gemeinsam durch alle Farben
+      strip.fill(strip.gamma32(Adafruit_NeoPixel::ColorHSV((uint16_t)(uint32_t)(now * 4 * sp))));
+      break;
     case 4: {  // Status
       uint32_t c = 0x00A000;                   // OK: grün
       if (resLow) c = 0xC08000;                 // Vorrat niedrig: gelb

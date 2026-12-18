@@ -165,6 +165,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 #more button.act{border-color:var(--acc);color:var(--acc)}
 #more .ic{width:26px;height:26px;color:var(--acc)}
 @media (min-width:900px){.hero-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start}}
+.ledpv{display:block;width:100%;margin:10px 0 6px;border-radius:14px;background:#02080e;border:1px solid rgba(127,211,255,.12)}
 </style></head><body>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -419,8 +420,11 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 <div class="grid">
  <div class="card">
   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LED-Panels (WS2812B)</h2>
-  <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option></select></div>
-  <div class="row"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
+  <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option><option value="6">Welle</option><option value="7">Eisglitzern</option><option value="8">Farbwechsel</option></select></div>
+  <canvas id="ledPv" class="ledpv"></canvas>
+  <div class="mut" id="ledDesc"></div>
+  <div class="row" id="ledColRow"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
+  <div class="row" id="ledSpdRow"><label>Geschwindigkeit <b id="spdV"></b></label><input type="range" data-k="led.speed" min="1" max="10"></div>
   <div class="row"><label>Helligkeit <b id="briV"></b></label><input type="range" data-k="led.brightness" min="0" max="255" oninput="briInfo()"></div>
   <div class="mut" id="briA"></div>
   <div class="row"><label>Fortschritt beim Dosieren anzeigen</label><input type="checkbox" data-k="led.doseFx"></div>
@@ -700,6 +704,40 @@ function render(){const s=S;$('#conn').classList.add('on');
  const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>`;
  if(s.cal.done){const c=calCard(s.cal.dir);$('.calRes',c).textContent=`Lauf beendet nach ${f(s.cal.sec,1)} s – gemessene Menge eintragen und speichern.`}
  if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}
+// ---------- LED-Live-Vorschau (gleiche Formeln wie ledsUpdate() in der Firmware)
+const LEDH=['Alle LEDs aus.','Eine feste Farbe.','Ein Regenbogen läuft über die Panels.','Die Farbe wird langsam heller und dunkler.','Farbe zeigt den Zustand: grün = OK, gelb = Vorrat niedrig, blau = Pumpe manuell, cyan blinkend = Setup-WLAN.','Farbe nach der Temperatur von Fühler 1: blau = kalt (Untergrenze) bis rot = warm (Obergrenze).','Helle Wellen ziehen in der gewählten Farbe über die Panels.','Gedimmte Grundfarbe, einzelne LEDs funkeln eisweiß.','Alle LEDs wechseln gemeinsam langsam durch alle Farben.'];
+const COLM=[1,3,6,7],SPDM=[2,3,6,7,8];
+function hsv(h){h=(((h|0)%65536)+65536)%65536/65536*6;const i=Math.floor(h),f=h-i,q=1-f;return[[1,f,0],[q,1,0],[0,1,f],[0,q,1],[f,0,1],[1,0,q]][i%6].map(v=>v*255)}
+function ledPix(m,i,n,t,col,sp){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f);
+ switch(m){case 1:return col;
+ case 2:return hsv(Math.floor(t*10*sp)+Math.floor(i*65536/n));
+ case 3:return dim(col,.15+.85*(.5+.5*Math.sin(ts*1.6*sp)));
+ case 4:{if(!S)return[0,160,0];let c=[0,160,0];if(S.res&&S.res.low)c=[192,128,0];if(S.phase=='manual'||S.phase=='cal')c=[0,64,255];if(S.wifi&&S.wifi.ap)c=(t/1000|0)&1?[0,160,160]:[0,48,48];return c}
+ case 5:{const e=S&&S.ntc&&S.ntc[0],k=C&&C.ntc&&C.ntc[0];if(!e||e.fault||e.t==null)return(t/500|0)&1?[128,128,128]:[0,0,0];const lo=k?k.tMin:0,hi=k?k.tMax:10,f=hi>lo?Math.min(1,Math.max(0,(e.t-lo)/(hi-lo))):.5;return hsv(Math.floor(43690*(1-f)))}
+ case 6:{const r=((i%64)/8)|0,c=i%8,f=.1+.9*(.5+.5*Math.sin(r*.9+c*.35-ts*2.5*sp));return dim(col,f*f)}
+ case 7:{const h=Math.imul(i,2654435761)>>>0,ph=((h>>>16)&65535)/65536*6.2832,fr=1.2+((h>>>8)&255)/255*1.5;let x=.5+.5*Math.sin(ts*sp*fr+ph);x=x**8;const b=dim(col,.25);return[b[0]+(200-b[0])*x,b[1]+(230-b[1])*x,b[2]+(255-b[2])*x]}
+ case 8:return hsv(Math.floor(t*4*sp));}
+ return[0,0,0]}
+let ledLastM=-1;
+function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv||!$('#t-led').classList.contains('act'))return;
+ const g=k=>$(`[data-k="led.${k}"]`),m=+(g('mode').value||0),sp=+(g('speed').value||5)/5,hex=(g('color').value||'#0060ff').slice(1),col=[0,2,4].map(o=>parseInt(hex.substr(o,2),16));
+ if(m!==ledLastM){ledLastM=m;$('#ledDesc').textContent=LEDH[m]||'';$('#ledColRow').style.display=COLM.includes(m)?'':'none';$('#ledSpdRow').style.display=SPDM.includes(m)?'':'none'}
+ $('#spdV').textContent=g('speed').value;
+ const n=Math.max(1,+(g('count').value||128)),pn=Math.min(4,Math.ceil(n/64)),dpr=devicePixelRatio||1,W=cv.clientWidth,cell=W/(pn*8+(pn-1)*1.2+1),H=cell*9;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px'}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+ const lim=+(g('maxMa').value||0),cap=lim?Math.min(255,Math.floor(lim*255/(n*60))):255,eb=Math.min(+g('brightness').value,cap),vb=eb?.5+.5*Math.sqrt(eb/255):0;
+ const t=performance.now(),doseFx=g('doseFx').checked,alarmFx=g('alarmFx').checked,ph=S?S.phase:'idle',dosing=['prestir','settle','pump','retract'].includes(ph);
+ for(let i=0;i<Math.min(n,pn*64);i++){let c;
+  if(S&&S.alarm&&alarmFx)c=(t/500|0)&1?[255,0,0]:[0,0,0];
+  else if(dosing&&doseFx)c=ph=='pump'?(i<Math.round((S.progress||0)*n)?[0,128,255]:[0,8,20]):ph=='retract'?[64,0,64]:hsv(Math.floor(t*40)+Math.floor(i*65536*2/n));
+  else c=ledPix(m,i,n,t,col,sp);
+  const p=i/64|0,cx=cell*(1+p*9.2+(i%8))-cell*.5+cell*.5,cy=cell*(1+((i%64)/8|0)),rr=cell*.36;
+  x.fillStyle='#0b1824';x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();const mx=Math.max(c[0],c[1],c[2])/255;
+  if(mx>.02&&vb){const l=Math.sqrt(mx)*vb,rgb=c.map(v=>Math.round(v/mx*l)).join(',');x.shadowColor=`rgba(${rgb},${l})`;x.shadowBlur=cell*.7*l;x.fillStyle=`rgb(${rgb})`;x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();x.shadowBlur=0}}
+}
+requestAnimationFrame(ledFrame);
+
 let failCount=0;
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}
 loadCfg().then(poll);
