@@ -537,9 +537,11 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
  </div>
  <div class="card">
   <h2>Firmware-Update</h2>
-  <div class="mut">firmware.bin aus <code>.pio/build/esp32dev/</code> auswählen.</div>
-  <div class="row"><input type="file" id="fw" accept=".bin"></div>
+  <div class="mut">Neue Firmware kabellos aufspielen: Datei <b>Frostfutter-Firmware-x.y.z.bin</b> (bzw. aus der Arduino IDE: <i>Sketch → Kompilierte Binärdatei exportieren</i> → <code>Frostfutter.ino.bin</code>) wählen und hochladen. Einstellungen und Kalibrierungen bleiben erhalten. Nicht die Datei mit „merged“ im Namen nehmen.</div>
+  <div class="row"><input type="file" id="fw" accept=".bin,application/octet-stream"></div>
   <div class="bar"><i id="fwBar"></i></div>
+  <div class="mut" id="fwMsg"></div>
+  <div id="fwApp" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="mut" id="fwAppTxt"></div><div class="btns"><button class="b p" onclick="FrostfutterApp.fwInstall()">Aus der App installieren</button></div></div>
   <div class="btns"><button class="b p" onclick="ota()">Hochladen</button></div>
  </div>
 </div>
@@ -665,7 +667,7 @@ window.fetch=async(url,opt={})=>{const u=String(url);await new Promise(r=>setTim
  return realFetch(url,opt)};
 // In der Demo gibt es keine Browser-Dialoge
 window.prompt=(q,def)=>String(def);window.confirm=()=>true;
-const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});x.onload&&x.onload()}},150)};
+const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});Object.defineProperty(x,'status',{value:200});x.onload&&x.onload()}},150)};
 }
 
 </script>
@@ -797,8 +799,16 @@ function savePins(){const w=checkPins();if(w.some(x=>x.includes('mehrfach'))&&!c
  const o={};$$('select.pin').forEach(s=>setP(o,s.dataset.k,+s.value));saveCfg(o);setTimeout(()=>{cmd({cmd:'reboot'});toast('Neustart...')},600)}
 function exportCfg(){if(window.FrostfutterApp){FrostfutterApp.share('frostfutter-config.json',JSON.stringify(C,null,1));return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C,null,1)],{type:'application/json'}));a.download='frostfutter-config.json';a.click()}
 function importCfg(inp){const fl=inp.files[0];if(!fl)return;fl.text().then(t=>{const o=JSON.parse(t);if(o.wifi){delete o.wifi.pass;delete o.wifi.apPass}saveCfg(o);toast('Importiert')}).catch(()=>toast('Datei ungültig'))}
-function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');return}const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);
- x.upload.onprogress=e=>$('#fwBar').style.width=(e.loaded/e.total*100)+'%';x.onload=()=>toast(x.responseText);x.onerror=()=>toast('Upload fehlgeschlagen');x.open('POST','/update');x.send(fd)}
+async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');return}
+ // Prüfen: echte App-Firmware beginnt mit 0xE9 (nicht die "merged"-, Bootloader- oder Partitions-Datei)
+ const h=new Uint8Array(await fl.slice(0,1).arrayBuffer());
+ if(h[0]!==0xE9||/merged|bootloader|partitions/i.test(fl.name)){toast('Falsche Datei: bitte „Frostfutter.ino.bin“ bzw. „Frostfutter-Firmware-….bin“ wählen');return}
+ if(fl.size>1966080){toast('Datei zu groß für die App-Partition (Minimal SPIFFS)');return}
+ if(S&&S.phase&&S.phase!=='idle'&&!confirm('Der Automat arbeitet gerade. Trotzdem jetzt aktualisieren?'))return;
+ const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);$('#fwMsg').textContent='Übertrage …';
+ x.upload.onprogress=e=>{const p=e.loaded/e.total*100;$('#fwBar').style.width=p+'%';$('#fwMsg').textContent=p<100?`Übertrage … ${Math.round(p)} %`:'Wird geprüft und gespeichert …'};
+ x.onload=()=>{const ok=x.status==200;$('#fwMsg').textContent=ok?'✓ Fertig – Automat startet neu (ca. 15 s), danach Seite neu laden.':'✗ '+x.responseText;toast(x.responseText);if(ok)setTimeout(()=>location.reload(),15000)};
+ x.onerror=()=>{$('#fwMsg').textContent='✗ Upload fehlgeschlagen – WLAN-Verbindung prüfen und nochmal versuchen.';toast('Upload fehlgeschlagen')};x.open('POST','/update');x.send(fd)}
 
 // ---------------------------------------------------------------- Status
 function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+'%';e.style.width=Math.abs(v)/2+'%'}
@@ -881,6 +891,7 @@ function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;c
  img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
 bgApply();
 if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.display='';
+if(window.FrostfutterApp&&FrostfutterApp.fwVersion&&FrostfutterApp.fwVersion()){$('#fwApp').style.display='';$('#fwAppTxt').innerHTML=`In der App enthalten: Firmware <b>${FrostfutterApp.fwVersion()}</b>`}
 
 let failCount=0;
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}

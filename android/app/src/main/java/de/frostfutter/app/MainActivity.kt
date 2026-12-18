@@ -138,6 +138,11 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 loading.visibility = View.GONE
+                // Einmal pro App-Start nachsehen, ob die App eine neuere Firmware mitbringt
+                if (!fwAsked && url.startsWith("http")) {
+                    fwAsked = true
+                    offerFirmware(force = false)
+                }
             }
 
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -172,6 +177,14 @@ class MainActivity : Activity() {
         }
         // Export der Einstellungen (Blob-Download) über Teilen-Dialog anbieten
         web.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun fwVersion(): String = Firmware.bundledVersion(this@MainActivity)
+
+            @android.webkit.JavascriptInterface
+            fun fwInstall() {
+                ui.post { offerFirmware(force = true) }
+            }
+
             @android.webkit.JavascriptInterface
             fun widgetSettings() {
                 ui.post { openWidgetSettings() }
@@ -210,6 +223,31 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == BleSetup.REQ_PERM) bleSetup.resume()
+    }
+
+    private var fwAsked = false
+
+    /** Prüft die Firmware des Automaten und bietet die in der App enthaltene neuere Version an. */
+    private fun offerFirmware(force: Boolean) {
+        val base = currentBase ?: return
+        if (!base.startsWith("http")) {
+            android.widget.Toast.makeText(this, "In der Demo nicht möglich", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        io.execute {
+            val s = Net.status(base, 4000)
+            val fw = s?.optString("fw") ?: ""
+            val busy = s != null && s.optString("phase", "idle") != "idle"
+            val bundled = Firmware.bundledVersion(this)
+            ui.post {
+                if (s == null || currentBase != base) return@post
+                if (force || Firmware.newer(bundled, fw)) {
+                    Firmware.install(this, base, fw, busy) {
+                        ui.postDelayed({ if (currentBase == base) web.reload() }, 15000)
+                    }
+                }
+            }
+        }
     }
 
     private fun openWidgetSettings() {

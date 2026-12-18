@@ -113,5 +113,5 @@ window.fetch=async(url,opt={})=>{const u=String(url);await new Promise(r=>setTim
  return realFetch(url,opt)};
 // In der Demo gibt es keine Browser-Dialoge
 window.prompt=(q,def)=>String(def);window.confirm=()=>true;
-const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});x.onload&&x.onload()}},150)};
+const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});Object.defineProperty(x,'status',{value:200});x.onload&&x.onload()}},150)};
 }

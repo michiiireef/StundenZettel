@@ -116,6 +116,13 @@ Die Kalibrierung gilt für die eingestellte Pumpengeschwindigkeit. Wenn du die G
 
 `demo.html` mit einem Doppelklick im Browser öffnen. Die Oberfläche läuft dann mit einem simulierten ESP32. Nach Änderungen an `src/web_ui.h` erzeugst du die Demo neu mit `python3 tools/make_demo.py`.
 
+## Firmware-Update ohne Kabel
+
+- **Mit der App (am einfachsten):** Die App enthält immer die passende Firmware. Ist sie neuer als die auf dem Automaten, fragt die App nach dem Verbinden „Firmware-Update“ → *Installieren*. Jederzeit auch unter **System → Firmware-Update → Aus der App installieren**.
+- **Mit Datei:** `Frostfutter-Firmware-x.y.z.bin` (oder aus der Arduino IDE *Sketch → Kompilierte Binärdatei exportieren* → `Frostfutter.ino.bin`, nicht die „merged“-Datei) unter **System → Firmware-Update** hochladen.
+- Einstellungen und Kalibrierungen bleiben erhalten. Schlägt die Übertragung fehl, läuft die alte Firmware weiter.
+- Für Entwickler: neue Firmware in die App legen mit `python3 tools/bundle_firmware.py <Frostfutter.ino.bin>`, danach APK bauen.
+
 ## Bluetooth
 
 Nach dem Einschalten ist Bluetooth (BLE) kurz an, damit die Android-App den Automaten findet und das WLAN einrichten kann („Über Bluetooth einrichten“):
