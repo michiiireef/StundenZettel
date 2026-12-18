@@ -152,12 +152,16 @@ class MainActivity : Activity() {
             ): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = cb
-                val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                // Bilder: Galerie/Fotos öffnen, sonst beliebige Datei (z.B. Firmware .bin)
+                val accept = params.acceptTypes.firstOrNull { it.contains('/') } ?: "*/*"
+                val i = if (accept.startsWith("image/"))
+                    Intent(Intent.ACTION_PICK).apply { type = "image/*" }
+                else Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
+                    type = accept
                 }
                 return try {
-                    startActivityForResult(Intent.createChooser(i, "Datei wählen"), 2)
+                    startActivityForResult(if (accept.startsWith("image/")) i else Intent.createChooser(i, "Datei wählen"), 2)
                     true
                 } catch (e: Exception) {
                     fileCallback = null

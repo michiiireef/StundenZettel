@@ -166,7 +166,9 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 #more .ic{width:26px;height:26px;color:var(--acc)}
 @media (min-width:900px){.hero-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:start}}
 .ledpv{display:block;width:100%;margin:10px 0 6px;border-radius:14px;background:#02080e;border:1px solid rgba(127,211,255,.12)}
-</style></head><body>
+#bgimg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}#bgimg>div{position:absolute;inset:0}#bgimg>div:first-child{background:center/cover no-repeat;transform:scale(1.08)}
+.bgprev{height:130px;border-radius:14px;border:1px dashed rgba(127,211,255,.3);background:center/cover no-repeat rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;color:var(--mut);margin:4px 0 10px;overflow:hidden;position:relative}.bgprev.has{border-style:solid}.bgprev.has span{display:none}
+</style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
 <main>
@@ -520,6 +522,15 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="mut">Bluetooth ist nur kurz nach dem Start an: zum Einrichten des WLANs mit der App. Danach wird es abgeschaltet und sein Speicher freigegeben, damit WLAN und Webserver stabil laufen. Ist die App verbunden, wartet es (höchstens 5 min nach dem Start). Wieder an: nach einem Neustart.</div>
  </div>
  <div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Hintergrund</h2>
+  <div class="bgprev" id="bgPrev"><span>Kein Bild – Standard-Hintergrund</span></div>
+  <div class="row"><label>Abdunkeln <b id="bgDimV"></b></label><input type="range" id="bgDim" min="0" max="90" oninput="bgSet()"></div>
+  <div class="row"><label>Weichzeichnen <b id="bgBlurV"></b></label><input type="range" id="bgBlur" min="0" max="20" oninput="bgSet()"></div>
+  <div class="row"><label>Luftblasen anzeigen</label><input type="checkbox" id="bgSea" onchange="bgSet()"></div>
+  <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
+  <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
+ </div>
+ <div class="card">
   <h2>Info</h2>
   <div class="kv" id="sysInfo"></div>
   <div class="btns"><button class="b" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Neustart</button><button class="b r" onclick="if(confirm('Alle Einstellungen und Kalibrierungen löschen?'))cmd({cmd:'factory'})">Werkseinstellungen</button></div>
@@ -738,6 +749,22 @@ function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv|
   if(mx>.02&&vb){const l=Math.sqrt(mx)*vb,rgb=c.map(v=>Math.round(v/mx*l)).join(',');x.shadowColor=`rgba(${rgb},${l})`;x.shadowBlur=cell*.7*l;x.fillStyle=`rgb(${rgb})`;x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();x.shadowBlur=0}}
 }
 requestAnimationFrame(ledFrame);
+
+// ---------- Eigenes Hintergrundbild (nur lokal im Browser gespeichert)
+const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
+function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg');
+ el.style.display=d?'':'none';if(d){el.firstChild.style.backgroundImage=`url(${d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
+ const sv=$('#sea');if(sv)sv.style.display=sea?'':'none';
+ const pv=$('#bgPrev');if(pv){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${d})`:''}
+ if($('#bgDim')){$('#bgDim').value=dim;$('#bgBlur').value=blur;$('#bgSea').checked=sea;$('#bgDimV').textContent=dim+' %';$('#bgBlurV').textContent=blur?blur+' px':'aus'}}
+function bgSet(){lss('ffBgDim',$('#bgDim').value);lss('ffBgBlur',$('#bgBlur').value);lss('ffBgSea',$('#bgSea').checked?'1':'0');bgApply()}
+function bgClear(){lss('ffBg',null);bgApply();toast('Standard-Hintergrund')}
+function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const img=new Image();
+ img.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);let q=.82,d=cv.toDataURL('image/jpeg',q);while(d.length>1.5e6&&q>.35){q-=.1;d=cv.toDataURL('image/jpeg',q)}
+  if(lss('ffBg',d)){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher des Browsers')};
+ img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
+bgApply();
 
 let failCount=0;
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}
