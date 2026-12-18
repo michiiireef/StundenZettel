@@ -133,6 +133,7 @@ struct Config {
   uint8_t  ledBrightness;
   uint8_t  ledMode;       // 0 aus, 1 Farbe, 2 Regenbogen, 3 Atmen, 4 Status, 5 Temperatur, 6 Welle, 7 Eisglitzern, 8 Farbwechsel
   uint8_t  ledSpeed;      // Animationstempo 1..10 (5 = normal)
+  uint8_t  ledDensity;    // Dichte des Musters 1..10 (5 = normal)
   uint32_t ledColor;      // 0xRRGGBB
   uint8_t  ledOrder;      // 0 GRB, 1 RGB, 2 BRG, 3 RBG, 4 GBR, 5 BGR
   bool     ledDoseFx;     // Fortschrittsanzeige beim Dosieren

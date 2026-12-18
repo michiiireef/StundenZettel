@@ -425,6 +425,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="mut" id="ledDesc"></div>
   <div class="row" id="ledColRow"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
   <div class="row" id="ledSpdRow"><label>Geschwindigkeit <b id="spdV"></b></label><input type="range" data-k="led.speed" min="1" max="10"></div>
+  <div class="row" id="ledDenRow"><label>Dichte <b id="denV"></b></label><input type="range" data-k="led.density" min="1" max="10"></div>
   <div class="row"><label>Helligkeit <b id="briV"></b></label><input type="range" data-k="led.brightness" min="0" max="255" oninput="briInfo()"></div>
   <div class="mut" id="briA"></div>
   <div class="row"><label>Fortschritt beim Dosieren anzeigen</label><input type="checkbox" data-k="led.doseFx"></div>
@@ -706,23 +707,23 @@ function render(){const s=S;$('#conn').classList.add('on');
  if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}
 // ---------- LED-Live-Vorschau (gleiche Formeln wie ledsUpdate() in der Firmware)
 const LEDH=['Alle LEDs aus.','Eine feste Farbe.','Ein Regenbogen läuft über die Panels.','Die Farbe wird langsam heller und dunkler.','Farbe zeigt den Zustand: grün = OK, gelb = Vorrat niedrig, blau = Pumpe manuell, cyan blinkend = Setup-WLAN.','Farbe nach der Temperatur von Fühler 1: blau = kalt (Untergrenze) bis rot = warm (Obergrenze).','Helle Wellen ziehen in der gewählten Farbe über die Panels.','Gedimmte Grundfarbe, einzelne LEDs funkeln eisweiß.','Alle LEDs wechseln gemeinsam langsam durch alle Farben.'];
-const COLM=[1,3,6,7],SPDM=[2,3,6,7,8];
+const COLM=[1,3,6,7],SPDM=[2,3,6,7,8],DENM=[2,6,7];
 function hsv(h){h=(((h|0)%65536)+65536)%65536/65536*6;const i=Math.floor(h),f=h-i,q=1-f;return[[1,f,0],[q,1,0],[0,1,f],[0,q,1],[f,0,1],[1,0,q]][i%6].map(v=>v*255)}
-function ledPix(m,i,n,t,col,sp){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f);
+function ledPix(m,i,n,t,col,sp,dn){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f);
  switch(m){case 1:return col;
- case 2:return hsv(Math.floor(t*10*sp)+Math.floor(i*65536/n));
+ case 2:return hsv(Math.floor(t*10*sp)+Math.floor(i*65536*dn/n));
  case 3:return dim(col,.15+.85*(.5+.5*Math.sin(ts*1.6*sp)));
  case 4:{if(!S)return[0,160,0];let c=[0,160,0];if(S.res&&S.res.low)c=[192,128,0];if(S.phase=='manual'||S.phase=='cal')c=[0,64,255];if(S.wifi&&S.wifi.ap)c=(t/1000|0)&1?[0,160,160]:[0,48,48];return c}
  case 5:{const e=S&&S.ntc&&S.ntc[0],k=C&&C.ntc&&C.ntc[0];if(!e||e.fault||e.t==null)return(t/500|0)&1?[128,128,128]:[0,0,0];const lo=k?k.tMin:0,hi=k?k.tMax:10,f=hi>lo?Math.min(1,Math.max(0,(e.t-lo)/(hi-lo))):.5;return hsv(Math.floor(43690*(1-f)))}
- case 6:{const r=((i%64)/8)|0,c=i%8,f=.1+.9*(.5+.5*Math.sin(r*.9+c*.35-ts*2.5*sp));return dim(col,f*f)}
- case 7:{const h=Math.imul(i,2654435761)>>>0,ph=((h>>>16)&65535)/65536*6.2832,fr=1.2+((h>>>8)&255)/255*1.5;let x=.5+.5*Math.sin(ts*sp*fr+ph);x=x**8;const b=dim(col,.25);return[b[0]+(200-b[0])*x,b[1]+(230-b[1])*x,b[2]+(255-b[2])*x]}
+ case 6:{const r=((i%64)/8)|0,c=i%8,f=.1+.9*(.5+.5*Math.sin((r*.9+c*.35)*dn-ts*2.5*sp));return dim(col,f*f)}
+ case 7:{const h=Math.imul(i,2654435761)>>>0,ph=((h>>>16)&65535)/65536*6.2832,fr=1.2+((h>>>8)&255)/255*1.5;let x=.5+.5*Math.sin(ts*sp*fr+ph);x=x**(8/dn);const b=dim(col,.25);return[b[0]+(200-b[0])*x,b[1]+(230-b[1])*x,b[2]+(255-b[2])*x]}
  case 8:return hsv(Math.floor(t*4*sp));}
  return[0,0,0]}
 let ledLastM=-1;
 function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv||!$('#t-led').classList.contains('act'))return;
- const g=k=>$(`[data-k="led.${k}"]`),m=+(g('mode').value||0),sp=+(g('speed').value||5)/5,hex=(g('color').value||'#0060ff').slice(1),col=[0,2,4].map(o=>parseInt(hex.substr(o,2),16));
- if(m!==ledLastM){ledLastM=m;$('#ledDesc').textContent=LEDH[m]||'';$('#ledColRow').style.display=COLM.includes(m)?'':'none';$('#ledSpdRow').style.display=SPDM.includes(m)?'':'none'}
- $('#spdV').textContent=g('speed').value;
+ const g=k=>$(`[data-k="led.${k}"]`),m=+(g('mode').value||0),sp=+(g('speed').value||5)/5,dn=+(g('density').value||5)/5,hex=(g('color').value||'#0060ff').slice(1),col=[0,2,4].map(o=>parseInt(hex.substr(o,2),16));
+ if(m!==ledLastM){ledLastM=m;$('#ledDesc').textContent=LEDH[m]||'';$('#ledColRow').style.display=COLM.includes(m)?'':'none';$('#ledSpdRow').style.display=SPDM.includes(m)?'':'none';$('#ledDenRow').style.display=DENM.includes(m)?'':'none'}
+ $('#spdV').textContent=g('speed').value;$('#denV').textContent=g('density').value;
  const n=Math.max(1,+(g('count').value||128)),pn=Math.min(4,Math.ceil(n/64)),dpr=devicePixelRatio||1,W=cv.clientWidth,cell=W/(pn*8+(pn-1)*1.2+1),H=cell*9;
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px'}
  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
@@ -731,7 +732,7 @@ function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv|
  for(let i=0;i<Math.min(n,pn*64);i++){let c;
   if(S&&S.alarm&&alarmFx)c=(t/500|0)&1?[255,0,0]:[0,0,0];
   else if(dosing&&doseFx)c=ph=='pump'?(i<Math.round((S.progress||0)*n)?[0,128,255]:[0,8,20]):ph=='retract'?[64,0,64]:hsv(Math.floor(t*40)+Math.floor(i*65536*2/n));
-  else c=ledPix(m,i,n,t,col,sp);
+  else c=ledPix(m,i,n,t,col,sp,dn);
   const p=i/64|0,cx=cell*(1+p*9.2+(i%8))-cell*.5+cell*.5,cy=cell*(1+((i%64)/8|0)),rr=cell*.36;
   x.fillStyle='#0b1824';x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();const mx=Math.max(c[0],c[1],c[2])/255;
   if(mx>.02&&vb){const l=Math.sqrt(mx)*vb,rgb=c.map(v=>Math.round(v/mx*l)).join(',');x.shadowColor=`rgba(${rgb},${l})`;x.shadowBlur=cell*.7*l;x.fillStyle=`rgb(${rgb})`;x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();x.shadowBlur=0}}

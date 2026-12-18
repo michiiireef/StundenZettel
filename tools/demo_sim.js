@@ -11,7 +11,7 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  cool:{enabled:true,pin:16,mode:2,sensor:0,set:0,hyst:2,band:3,minPwr:30,maxPwr:100,freq:20000,invert:false,hotSensor:1,hotMax:60,kp:30,ki:0.05,kd:0,minCycle:60},
  fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:60,base:60,tachoPin:-1,pulses:2,minRpm:200,curve:[{t:30,p:60},{t:40,p:70},{t:50,p:85},{t:60,p:100}]},
  aux:{pin:4,mode:2,pct:80,freq:1000,onMin:480,offMin:1320},
- led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320}};
+ led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320}};
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
 const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};

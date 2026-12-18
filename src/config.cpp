@@ -113,6 +113,7 @@ void configDefaults(Config& c) {
   c.ledMode = 4;
   c.ledColor = 0x0060FF;
   c.ledSpeed = 5;
+  c.ledDensity = 5;
   c.ledOrder = 0;
   c.ledDoseFx = true;
   c.ledAlarmFx = true;
@@ -257,6 +258,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   l["brightness"] = c.ledBrightness;
   l["mode"] = c.ledMode;
   l["speed"] = c.ledSpeed;
+  l["density"] = c.ledDensity;
   l["color"] = c.ledColor;
   l["order"] = c.ledOrder;
   l["doseFx"] = c.ledDoseFx;
@@ -460,6 +462,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(l["brightness"], c.ledBrightness, 0, 255);
     rdClamp(l["mode"], c.ledMode, 0, 8);
     rdClamp(l["speed"], c.ledSpeed, 1, 10);
+    rdClamp(l["density"], c.ledDensity, 1, 10);
     rdClamp(l["color"], c.ledColor, 0, 0xFFFFFF);
     rdClamp(l["order"], c.ledOrder, 0, 5);
     rd(l["doseFx"], c.ledDoseFx);
