@@ -23,6 +23,10 @@ class StatusWidget : AppWidgetProvider() {
         refreshAsync(ctx)
     }
 
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: android.os.Bundle) {
+        render(ctx, mgr, id)  // Größe geändert -> Hintergrund passend neu zeichnen
+    }
+
     override fun onEnabled(ctx: Context) = AlarmJob.reschedule(ctx)
     override fun onDisabled(ctx: Context) = AlarmJob.reschedule(ctx)
 
@@ -73,6 +77,14 @@ class StatusWidget : AppWidgetProvider() {
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val v = RemoteViews(ctx.packageName, R.layout.widget)
             fill(ctx, v)
+            // Hintergrund in Widget-Größe (Hochformat: min. Breite, max. Höhe)
+            runCatching {
+                val o = mgr.getAppWidgetOptions(id)
+                val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 250
+                val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: 180
+                v.setImageViewBitmap(R.id.bg, WidgetBg.render(ctx, w, h))
+                v.setInt(R.id.root, "setBackgroundColor", Color.TRANSPARENT)
+            }
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), flags))
             v.setOnClickPendingIntent(
@@ -107,6 +119,8 @@ class StatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.runBar, View.GONE)
             for ((_, r) in ROWS) v.setViewVisibility(r.first, View.GONE)
             fillReef(p, v)
+            val panelKeys = setOf("res", "t1", "t2", "cool", "fan", "next", "today", "last", "total", "reef")
+            v.setViewVisibility(R.id.panel, if (on.any { it in panelKeys }) View.VISIBLE else View.GONE)
 
             val json = p.widgetJson
             if (p.url == null || json == null) {

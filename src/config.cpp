@@ -26,7 +26,7 @@ void configDefaults(Config& c) {
   c.stirAltSec = 10;
   c.stirOnSec = 30;
   c.stirOffSec = 600;
-  for (int i = 0; i < MAX_STIR_SCHED; i++) c.stirSched[i] = {false, (uint16_t)(7 * 60 + i * 180), 10, 50, 2, 0x7F};
+  for (int i = 0; i < MAX_STIR_SCHED; i++) c.stirSched[i] = {false, (uint16_t)(i * 30), 5, 50, 2, 0x7F};
 
   c.pumpSpeed = 100;
   c.mlsFwd = 0;

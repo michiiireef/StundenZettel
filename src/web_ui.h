@@ -183,7 +183,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 #more{max-height:calc(100vh - 140px);overflow-y:auto}
 details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.adv>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;list-style:none;padding:4px 0}details.adv>summary::before{content:'▸ ';display:inline-block;transition:transform .2s}details.adv[open]>summary::before{transform:rotate(90deg)}details.adv>summary::-webkit-details-marker{display:none}
 .flash{animation:flash 1.8s}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--acc),0 0 24px rgba(53,214,255,.5);border-radius:12px}100%{box-shadow:none}}
-.ssched{padding:10px 0;border-bottom:1px solid var(--line)}.ssched:last-child{border:0}.ssr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ssr input[type=time]{flex:1}.ssr .in{flex:1}.ssr select{flex:1}
+.ssn{min-width:22px;color:var(--mut);font-size:.85em;text-align:right}.ssx{padding:6px 10px!important;min-width:0!important;flex:0 0 auto}.ssched{padding:10px 0;border-bottom:1px solid var(--line)}.ssched:last-child{border:0}.ssr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ssr input[type=time]{flex:1}.ssr .in{flex:1}.ssr select{flex:1}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -296,8 +296,19 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
  <div class="card">
   <h2>Rührer-Zeitplan</h2>
   <div class="info">In diesen Zeitfenstern läuft der Rührer mit der eingestellten Geschwindigkeit und Richtung, egal welche Betriebsart oben gewählt ist. Außerhalb gilt die Betriebsart (für „nur nach Zeitplan“ oben „Aus“ wählen). Fütterung und manueller Betrieb haben Vorrang.</div>
+  <div class="mut" id="ssCount" style="margin:4px 0 6px"></div>
+  <div class="mut" id="ssEmpty" style="padding:8px 0">Noch kein Zeitfenster angelegt.</div>
   <div id="stirSchedList"></div>
-  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+  <div class="btns"><button class="b" onclick="ssAdd()">+ Zeitfenster</button><button class="b p" data-save>Speichern</button></div>
+  <details class="adv"><summary>Automatisch füllen</summary>
+   <div class="info">Legt viele Zeitfenster auf einmal an, z.B. „ab 00:00 alle 30 min für 2 min“ = 48 Zeitfenster über den Tag. Ersetzt die bisherigen.</div>
+   <div class="row"><label>Ab</label><input type="time" id="ssfStart" value="00:00"></div>
+   <div class="row"><label>Alle</label><div class="in"><input type="number" id="ssfEvery" value="30" min="1" max="1440"><span class="unit">min</span></div></div>
+   <div class="row"><label>Dauer je</label><div class="in"><input type="number" id="ssfDur" value="2" min="1" max="1440"><span class="unit">min</span></div></div>
+   <div class="row"><label>Geschwindigkeit</label><div class="in"><input type="number" id="ssfSpeed" value="50" min="0" max="100"><span class="unit">%</span></div></div>
+   <div class="row"><label>Richtung</label><select id="ssfDir"><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2" selected>Wechselnd</option></select></div>
+   <div class="btns"><button class="b p" onclick="ssFill()">Anlegen</button></div>
+  </details>
  </div>
  <div class="card">
   <h2>Motor-Einstellungen Rührer</h2>
@@ -583,7 +594,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="row"><label>Luftblasen anzeigen</label><input type="checkbox" id="bgSea" onchange="bgSet()"></div>
   <div class="row"><label>Durchsichtigkeit der Felder <b id="glassV"></b></label><input type="range" id="glass" min="0" max="100" oninput="bgSet()"></div>
   <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
-  <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
+  <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten. In der Android-App bekommt auch das Widget auf dem Startbildschirm dieses Bild (mit derselben Abdunkelung).</div>
  </div>
 <div class="card" id="appCard" style="display:none">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="6" width="8" height="5" rx="1"/></svg>Widget (Startbildschirm)</h2>
@@ -679,7 +690,17 @@ function ring(id,fr){const c=$(id);if(!c)return;const L=2*Math.PI*+c.getAttribut
 function anim(id,v){const e=$(id);if(!e)return;e.style.animationPlayState=v?'running':'paused';if(v){e.style.animationDuration=(0.3+(100-Math.abs(v))/100*1.5)+'s';e.style.animationDirection=v<0?'reverse':'normal'}}
 
 // ---------------------------------------------------------------- Dynamische Elemente
-function buildStirSched(){let h='';for(let i=0;i<6;i++){const k=`stir.sched.${i}`;h+=`<div class="ssched"><div class="ssr"><input type="checkbox" data-k="${k}.enabled" title="aktiv"><input type="time" data-k="${k}.min" data-t="time"><div class="in"><input type="number" data-k="${k}.dur" min="1" max="1440" title="Dauer"><span class="unit">min</span></div></div><div class="ssr"><div class="in"><input type="number" data-k="${k}.speed" min="0" max="100" title="Geschwindigkeit"><span class="unit">%</span></div><select data-k="${k}.dir" data-n><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2">Wechselnd</option></select></div><div class="days" data-k="${k}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#stirSchedList').innerHTML=h}
+const NSS=48;
+function buildStirSched(){let h='';for(let i=0;i<NSS;i++){const k=`stir.sched.${i}`;h+=`<div class="ssched" id="ss${i}" style="display:none"><div class="ssr"><span class="ssn">${i+1}</span><input type="checkbox" data-k="${k}.enabled" title="aktiv"><input type="time" data-k="${k}.min" data-t="time"><div class="in"><input type="number" data-k="${k}.dur" min="1" max="1440" title="Dauer"><span class="unit">min</span></div><button class="b ssx" title="Entfernen" onclick="ssDel(${i})">✕</button></div><div class="ssr"><div class="in"><input type="number" data-k="${k}.speed" min="0" max="100" title="Geschwindigkeit"><span class="unit">%</span></div><select data-k="${k}.dir" data-n><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2">Wechselnd</option></select></div><div class="days" data-k="${k}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#stirSchedList').innerHTML=h}
+function ssShow(){if(!C||!C.stir||!C.stir.sched)return;let n=0;C.stir.sched.forEach((e,i)=>{const el=$('#ss'+i);if(!el)return;const on=e.enabled||el.dataset.open=='1';el.style.display=on?'':'none';if(on)n++});
+ $('#ssCount').textContent=`${C.stir.sched.filter(e=>e.enabled).length} von ${NSS} aktiv`;$('#ssEmpty').style.display=n?'none':''}
+function ssAdd(){for(let i=0;i<NSS;i++){const el=$('#ss'+i);if(el.style.display=='none'){el.dataset.open='1';el.style.display='';$(`[data-k="stir.sched.${i}.enabled"]`).checked=true;$('#ssEmpty').style.display='none';el.scrollIntoView({block:'center',behavior:'smooth'});return}}toast(`Alle ${NSS} Zeitfenster sind belegt`)}
+function ssDel(i){const el=$('#ss'+i);$(`[data-k="stir.sched.${i}.enabled"]`).checked=false;el.dataset.open='';el.style.display='none'}
+function ssFill(){const st=$('#ssfStart').value||'00:00',ev=+$('#ssfEvery').value,du=+$('#ssfDur').value,sp=+$('#ssfSpeed').value,dr=+$('#ssfDir').value;
+ if(!(ev>=1&&du>=1)){toast('Abstand und Dauer angeben');return}const [hh,mm]=st.split(':').map(Number);let m=hh*60+mm,list=[];while(m<1440&&list.length<NSS){list.push(m);m+=ev}
+ if(!confirm(`${list.length} Zeitfenster anlegen (alle ${ev} min für ${du} min, ab ${st})? Die bisherigen Rührer-Zeitpläne werden ersetzt.`))return;
+ const sched=[];for(let i=0;i<NSS;i++)sched.push(i<list.length?{enabled:true,min:list[i],dur:du,speed:sp,dir:dr,days:127}:{enabled:false});
+ saveCfg({stir:{sched}});$$('.ssched').forEach(e=>e.dataset.open='')}
 function buildSched(){let h='';for(let i=0;i<8;i++){h+=`<div class="sched"><input type="checkbox" data-k="sched.${i}.enabled" title="aktiv"><input type="time" data-k="sched.${i}.min" data-t="time"><div class="in"><input type="number" data-k="sched.${i}.ml" step="0.1" min="0.1"><span class="unit">ml</span></div><div class="days" data-k="sched.${i}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#schedList').innerHTML=h}
 function buildNtc(){let h='',o='';for(let i=0;i<3;i++){const p=`ntc.sensors.${i}.`;o+=`<option value="${i}">Fühler ${i+1}</option>`;
 h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="ntcB${i}"></span></h2>
@@ -724,7 +745,7 @@ function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===un
  $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
  $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
  $$('.calSec').forEach(e=>e.value=C.pump.calSec);
- briInfo();checkPins();calInfo();fanChart()}
+ briInfo();checkPins();calInfo();fanChart();ssShow()}
 function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
  if(t=='time'){const[h,m]=(e.value||'0:0').split(':');v=(+h)*60+(+m)}
  else if(t=='color')v=parseInt(e.value.slice(1),16);
@@ -918,7 +939,10 @@ function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffB
  el.style.display=d?'':'none';if(d){el.firstChild.style.backgroundImage=`url(${d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
  const sv=$('#sea');if(sv)sv.style.display=sea?'':'none';
  const pv=$('#bgPrev');if(pv){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${d})`:''}
- if($('#bgDim')){$('#bgDim').value=dim;$('#bgBlur').value=blur;$('#bgSea').checked=sea;$('#bgDimV').textContent=dim+' %';$('#bgBlurV').textContent=blur?blur+' px':'aus'}}
+ if($('#bgDim')){$('#bgDim').value=dim;$('#bgBlur').value=blur;$('#bgSea').checked=sea;$('#bgDimV').textContent=dim+' %';$('#bgBlurV').textContent=blur?blur+' px':'aus'}
+ // Widget auf dem Startbildschirm bekommt dasselbe Hintergrundbild (nur in der Android-App)
+ const A=window.FrostfutterApp;if(A&&A.widgetBg){try{const sig=d?d.length+':'+d.slice(-40):'-',opt=dim+'/'+blur;
+  if(sig!==lsg('ffWSig')){A.widgetBg(d||'',dim,blur);lss('ffWSig',sig);lss('ffWOpt',opt)}else if(opt!==lsg('ffWOpt')){A.widgetBg(null,dim,blur);lss('ffWOpt',opt)}}catch(e){}}}
 function bgSet(){lss('ffGlass',$('#glass').value);lss('ffBgDim',$('#bgDim').value);lss('ffBgBlur',$('#bgBlur').value);lss('ffBgSea',$('#bgSea').checked?'1':'0');bgApply()}
 function bgClear(){lss('ffBg',null);bgApply();toast('Standard-Hintergrund')}
 function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const img=new Image();

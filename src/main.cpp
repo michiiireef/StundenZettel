@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.6.1"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -1337,7 +1337,7 @@ static void bleUpdate(uint32_t now) {
 
 // ======================================================================= Webserver
 static void collectBody(AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t index, size_t total) {
-  if (total > 16384) return;
+  if (total > 32768) return;
   if (index == 0) {
     req->_tempObject = malloc(total + 1);
     if (!req->_tempObject) return;

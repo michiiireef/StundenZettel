@@ -215,6 +215,15 @@ class MainActivity : Activity() {
                 if (url.startsWith("http://") || url.startsWith("https://")) ui.post { web.loadUrl(url) }
             }
 
+            /** Hintergrundbild der App auch fürs Widget übernehmen. data = null: nur Abdunkeln/Weichzeichnen geändert. */
+            @android.webkit.JavascriptInterface
+            fun widgetBg(data: String?, dim: Int, blur: Int) {
+                io.execute {
+                    runCatching { WidgetBg.save(this@MainActivity, data, dim, blur) }
+                    StatusWidget.renderAll(this@MainActivity)
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun widgetSettings() {
                 ui.post { openWidgetSettings() }

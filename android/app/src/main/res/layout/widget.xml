@@ -1,36 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Startbildschirm-Widget: Zeilen werden je nach Auswahl (WidgetConfigActivity) ein-/ausgeblendet -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="12dp">
+    android:background="@drawable/widget_bg">
+
+    <!-- Hintergrund: Bild aus der App (WidgetBg), abgedunkelt und mit abgerundeten Ecken -->
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:contentDescription="@null" />
+
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_vertical" android:orientation="horizontal">
         <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@mipmap/ic_launcher" android:contentDescription="@null" />
-        <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginStart="6dp" android:maxLines="1" android:text="Frostfutter" android:textColor="#CFE6F5"
             android:textSize="12sp" android:textStyle="bold" />
         <ImageView android:id="@+id/dot" android:layout_width="8dp" android:layout_height="8dp"
             android:layout_marginEnd="5dp" android:src="@drawable/widget_dot" android:contentDescription="@null" />
-        <TextView android:id="@+id/stamp" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/stamp" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="#7FA3BA" android:textSize="11sp" />
         <ImageView android:id="@+id/refresh" android:layout_width="26dp" android:layout_height="26dp"
             android:layout_marginStart="2dp" android:padding="4dp" android:src="@drawable/ic_refresh" android:contentDescription="Aktualisieren" />
     </LinearLayout>
 
-    <TextView android:id="@+id/phase" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/phase" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="4dp" android:maxLines="1" android:ellipsize="end"
-        android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+        android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" />
     <ProgressBar android:id="@+id/runBar" style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="3dp"
         android:max="100" android:progressDrawable="@drawable/widget_bar_run" android:visibility="gone" />
 
+    <LinearLayout android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:background="@drawable/widget_panel" android:orientation="vertical"
+        android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="4dp" android:paddingBottom="7dp">
     <LinearLayout android:id="@+id/rowRes" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="6dp" android:orientation="vertical">
+        android:layout_marginTop="4dp" android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:text="Vorrat" android:textColor="#9FC3D9" android:textSize="12sp" />
-            <TextView android:id="@+id/res" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="Vorrat" android:textColor="#B5D4E6" android:textSize="12sp" />
+            <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/res" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="4dp">
@@ -45,80 +55,82 @@
 
     <LinearLayout android:id="@+id/rowT1" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labT1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Kältekammer" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valT1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labT1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Kältekammer" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valT1" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowT2" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labT2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Kühlkörper" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valT2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labT2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Kühlkörper" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valT2" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowCool" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labCool" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Kühlung" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valCool" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labCool" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Kühlung" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valCool" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowFan" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labFan" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Lüfter" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valFan" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labFan" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Lüfter" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valFan" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowNext" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labNext" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Nächste" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valNext" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labNext" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Nächste" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valNext" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowToday" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labToday" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Heute" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valToday" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labToday" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Heute" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valToday" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowLast" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labLast" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Letzte" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valLast" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labLast" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Letzte" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valLast" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowTotal" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labTotal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="Fütterungen" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valTotal" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labTotal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="Fütterungen" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valTotal" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowR1" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labR1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valR1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labR1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valR1" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowR2" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labR2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valR2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labR2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valR2" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <LinearLayout android:id="@+id/rowR3" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:orientation="horizontal" android:visibility="gone">
-        <TextView android:id="@+id/labR3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#9FC3D9" android:textSize="12sp" />
-        <TextView android:id="@+id/valR3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/labR3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:maxLines="1" android:ellipsize="end" android:text="" android:textColor="#B5D4E6" android:textSize="12sp" />
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/valR3" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    </LinearLayout>
+
     </LinearLayout>
 
     <TextView android:id="@+id/feed" android:layout_width="match_parent" android:layout_height="34dp"
@@ -126,3 +138,4 @@
         android:text="🐟  Jetzt füttern" android:textColor="#03202E" android:textSize="13sp" android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>
+</FrameLayout>

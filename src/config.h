@@ -4,7 +4,7 @@
 
 #define MAX_NTC   3
 #define MAX_SCHED 8
-#define MAX_STIR_SCHED 6
+#define MAX_STIR_SCHED 48
 #define FAN_PTS   4
 
 // Richtungen
