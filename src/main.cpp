@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.5.1"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -924,13 +924,40 @@ static void handleCommand(const String& body) {
   }
 }
 
+// Jeder GPIO darf nur einer Funktion gehören
+static String pinConflict(const Config& c) {
+  struct P { int8_t pin; const char* name; };
+  P l[] = {{c.ledPin, "LED-Daten"}, {c.stir.in1, "Rührer IN1"}, {c.stir.in2, "Rührer IN2"}, {c.stir.en, "Rührer EN"},
+           {c.pump.in1, "Pumpe IN1"}, {c.pump.in2, "Pumpe IN2"}, {c.pump.en, "Pumpe EN"},
+           {c.ntc[0].pin, "NTC 1"}, {c.ntc[1].pin, "NTC 2"}, {c.ntc[2].pin, "NTC 3"},
+           {c.coolPin, "Peltier"}, {c.fanPin, "Lüfter PWM"}, {c.fanTachoPin, "Lüfter Tacho"},
+           {c.auxPin, "Ausgang L+/L−"}, {c.buttonPin, "Taster"}, {c.buzzerPin, "Summer"}};
+  const int n = sizeof(l) / sizeof(l[0]);
+  for (int i = 0; i < n; i++) {
+    if (l[i].pin < 0) continue;
+    for (int j = i + 1; j < n; j++)
+      if (l[j].pin == l[i].pin)
+        return String("GPIO ") + l[i].pin + " doppelt belegt (" + l[i].name + " und " + l[j].name + ")";
+  }
+  return "";
+}
+
 static void applyPendingConfig(const String& body) {
   JsonDocument d;
   if (deserializeJson(d, body)) { notify("Konfiguration ungültig"); return; }
   uint16_t oldCount = cfg.ledCount;
   uint8_t oldOrder = cfg.ledOrder;
   uint8_t oldStirMode = cfg.stirMode;
-  if (configFromJson(cfg, d.as<JsonObjectConst>())) rebootNeeded = true;
+  static Config backup;  // static: nicht auf dem Stack
+  backup = cfg;
+  bool needReboot = configFromJson(cfg, d.as<JsonObjectConst>());
+  String dup = pinConflict(cfg);
+  if (dup.length()) {  // GPIO doppelt vergeben -> nichts übernehmen
+    cfg = backup;
+    notify("Nicht gespeichert: " + dup);
+    return;
+  }
+  if (needReboot) rebootNeeded = true;
   if (oldCount != cfg.ledCount || oldOrder != cfg.ledOrder) ledsApplyCfg();
   if (oldStirMode != cfg.stirMode) stirIntervalStart = millis();
   configSave();

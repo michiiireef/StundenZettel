@@ -527,6 +527,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
   <tr><td>Summer Notfall (aktiver Buzzer)</td><td><select class="pin" data-kind="out" data-k="emerg.pin"></select></td></tr>
  </table>
+ <div class="info">Jeder GPIO kann nur einmal vergeben werden. Belegte GPIOs sind in den anderen Feldern ausgegraut („belegt: …“). Um einen GPIO neu zu vergeben, stell ihn zuerst bei der alten Funktion auf „– nicht verwendet –“ oder einen anderen GPIO.</div>
  <div class="pinwarn" id="pinWarn"></div>
  <div class="btns"><button class="b p" onclick="savePins()">Speichern &amp; neu starten</button></div>
 </div>
@@ -777,11 +778,14 @@ function ntcBeta(i){const q=ntcPts[i];if(!q||!q[1]||!q[2]){toast('Erst beide Pun
  toast(`Gespeichert: B = ${Math.round(B)} K, R25 = ${Math.round(R25)} Ω, Offset 0`)}
 function briInfo(){const e=$('[data-k="led.brightness"]');if(!e)return;const b=+e.value,n=C?C.led.count:128;$('#briV').textContent=Math.round(b/2.55)+' %';
  const lim=+(($('[data-k="led.maxMa"]')||{}).value||0),cap=lim?Math.min(255,Math.floor(lim*255/(n*60))):255,eb=Math.min(b,cap),a=n*0.06*eb/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,2)} A (${n} LEDs)`+(b>cap?` – Helligkeit durch Strombegrenzung auf ${Math.round(cap/2.55)} % gedeckelt.`:'.')}
-function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(s.closest('tr').firstChild.textContent)});
+function pinName(s){return s.closest('tr').firstChild.textContent}
+function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(pinName(s))});
+ $$('select.pin').forEach(s=>{const own=+s.value;[...s.options].forEach(o=>{const g=+o.value;if(o.dataset.t===undefined)o.dataset.t=o.textContent;
+  const by=g>=0&&g!==own?(used[g]||[]):[];o.disabled=by.length>0;o.textContent=by.length?`${o.dataset.t} – belegt: ${by[0]}`:o.dataset.t})});
  for(const p in used)if(used[p].length>1)w.push(`GPIO ${p} mehrfach belegt: ${used[p].join(', ')}`);
  $$('select.pin').forEach(s=>{const v=+s.value;if(STRAP[v])w.push(`GPIO ${v}: ${STRAP[v]}-Pin – kann den Start stören`)});
  $('#pinWarn').innerHTML=[...new Set(w)].join('<br>');return w}
-function savePins(){const w=checkPins();if(w.some(x=>x.includes('mehrfach'))&&!confirm('Pins sind mehrfach belegt. Trotzdem speichern?'))return;
+function savePins(){const w=checkPins();if(w.some(x=>x.includes('mehrfach'))){alert('Speichern nicht möglich – jeder GPIO darf nur einmal vergeben werden:\n\n'+w.filter(x=>x.includes('mehrfach')).join('\n')+'\n\nStell bei einer Funktion erst „– nicht verwendet –“ oder einen anderen GPIO ein.');return}
  const o={};$$('select.pin').forEach(s=>setP(o,s.dataset.k,+s.value));saveCfg(o);setTimeout(()=>{cmd({cmd:'reboot'});toast('Neustart...')},600)}
 function exportCfg(){if(window.FrostfutterApp){FrostfutterApp.share('frostfutter-config.json',JSON.stringify(C,null,1));return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(C,null,1)],{type:'application/json'}));a.download='frostfutter-config.json';a.click()}
 function importCfg(inp){const fl=inp.files[0];if(!fl)return;fl.text().then(t=>{const o=JSON.parse(t);if(o.wifi){delete o.wifi.pass;delete o.wifi.apPass}saveCfg(o);toast('Importiert')}).catch(()=>toast('Datei ungültig'))}
