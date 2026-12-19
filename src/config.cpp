@@ -472,7 +472,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     uint32_t oldFreq = c.fanFreq;
     rdClamp(f["freq"], c.fanFreq, 1, 40000);
     if (oldFreq != c.fanFreq) reboot = true;
-    rd(f["invert"], c.fanInvert);
+    c.fanInvert = false;  // 4-Pin-PWM-Lüfter direkt am ESP: nie invertieren (Option entfernt)
     rdClamp(f["minCool"], c.fanMinCool, 0, 100);
     rdClamp(f["base"], c.fanBase, 0, 100);
     rdPin(f["tachoPin"], c.fanTachoPin, reboot);

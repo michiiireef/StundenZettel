@@ -406,7 +406,6 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
   <div class="mut">Grünes Kabel an einen freien GPIO (unter „GPIO“ einstellen), 10 kΩ Pull-up auf 3,3 V. Dann prüft die Firmware, ob der Lüfter wirklich dreht.</div>
   <div class="row"><label>Impulse pro Umdrehung</label><input type="number" data-k="fan.pulses" min="1" max="8"></div>
   <div class="row"><label>Peltier nur ab</label><div class="in"><input type="number" data-k="fan.minRpm" min="0" step="50"><span class="unit">U/min</span></div></div>
-  <div class="row"><label>Ausgang invertieren</label><input type="checkbox" data-k="fan.invert"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'fanTest'})">Lüfter-Test 5 s</button></div>
  </div>
 <div class="card">

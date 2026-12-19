@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.4"
+#define FW_VERSION "1.5.5"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -612,7 +612,7 @@ static void fanUpdate() {
   fanPct = p;
   int out = (p > 0 && (int32_t)(now - fanKickUntil) < 0) ? 100 : p;
   uint32_t d = (uint32_t)lroundf(out * 255 / 100.0f);
-  pwmWrite(cfg.fanPin, CH_FAN, cfg.fanInvert ? 255 - d : d);
+  pwmWrite(cfg.fanPin, CH_FAN, d);
 }
 
 // ---------------------------------------------------------------- Zusatzausgang S_LED (L+/L-)
@@ -1453,7 +1453,7 @@ void setup() {
   }
   if (cfg.fanPin >= 0) {
     pwmSetup(cfg.fanPin, CH_FAN, cfg.fanFreq);
-    pwmWrite(cfg.fanPin, CH_FAN, cfg.fanInvert ? 255 : 0);
+    pwmWrite(cfg.fanPin, CH_FAN, 0);
   }
   if (cfg.buttonPin >= 0) pinMode(cfg.buttonPin, cfg.buttonPin >= 34 ? INPUT : INPUT_PULLUP);
   if (cfg.buzzerPin >= 0 && cfg.buzzerPin < 34) {
