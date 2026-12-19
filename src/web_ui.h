@@ -175,6 +175,14 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 @keyframes empulse{from{box-shadow:0 0 10px rgba(255,60,80,.4)}to{box-shadow:0 0 34px rgba(255,60,80,.9)}}
 .rbar{margin:6px 0 4px;position:relative;padding-bottom:16px}.rseg{display:flex;height:10px;border-radius:6px;overflow:hidden}.rseg i{flex:1}.rseg .r{background:var(--bad)}.rseg .o{background:var(--warn)}.rseg .g{background:var(--ok)}.rlab span{position:absolute;top:13px;transform:translateX(-50%);font-size:11px;color:var(--mut)}
 .negbtn{flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(120,220,255,.08);color:var(--acc);font-size:18px;font-weight:700;cursor:pointer;padding:0}
+#more .mh{grid-column:1/-1;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin:4px 2px 0}
+#more .msearch{grid-column:1/-1}#more .msearch input{width:100%;box-sizing:border-box}
+#more .mres{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}#more .mres:empty{display:none}
+#more.searching>button,#more.searching>.mh,#more.searching>.devh{display:none}
+#more .mhit{flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;gap:2px}#more .mhit small{color:var(--mut);font-size:11px}
+#more{max-height:calc(100vh - 140px);overflow-y:auto}
+details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.adv>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;list-style:none;padding:4px 0}details.adv>summary::before{content:'▸ ';display:inline-block;transition:transform .2s}details.adv[open]>summary::before{transform:rotate(90deg)}details.adv>summary::-webkit-details-marker{display:none}
+.flash{animation:flash 1.8s}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--acc),0 0 24px rgba(53,214,255,.5);border-radius:12px}100%{box-shadow:none}}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -358,10 +366,10 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 </section>
 
 <!-- ============================================================ TEMPERATUR -->
-<section id="t-ntc">
-<div class="ptitle">Temperatur</div>
+<section id="t-cool">
+<div class="ptitle">Kühlung</div>
 <div class="grid">
- <div class="card" id="coolCard">
+<div class="card" id="coolCard">
   <h2>Kühlung Kältekammer (Peltier) <span class="badge" id="coolB">aus</span></h2>
   <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="coolRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="coolPwr">0 %</b><span class="mut">Leistung</span></div></div>
    <div style="flex:1"><div class="mut">Kältekammer</div><div class="big" id="coolT">–</div><div class="mut">Soll <b id="coolSetV">–</b></div></div></div>
@@ -391,7 +399,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
   <div class="row"><label>Ausgang invertieren (Low-aktiv)</label><input type="checkbox" data-k="cool.invert"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
- <div class="card" id="fanCard">
+<div class="card" id="fanCard">
   <h2>Lüfter Warmseite <span class="badge" id="fanB">–</span></h2>
   <div class="res"><div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="fanRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="fanPct">0 %</b><span class="mut">Drehzahl</span></div></div>
    <div style="flex:1"><div class="mut">Kühlkörper Warmseite</div><div class="big" id="hotT">–</div><div class="mut" id="fanRpm"></div></div></div>
@@ -411,25 +419,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
   <div class="row"><label>Ausgang invertieren</label><input type="checkbox" data-k="fan.invert"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button><button class="b" onclick="cmd({cmd:'fanTest'})">Lüfter-Test 5 s</button></div>
  </div>
-</div>
 <div class="card">
- <h2>NTC – allgemein</h2>
- <pre class="sch">A „NTC gegen GND“:
-3,3V ─ Festwiderstand ─┬─ GPIO
-                       └─ NTC ─ GND
-
-B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
-3,3V ─ NTC ─┬─ GPIO
-            └─ Festwiderstand ─ GND</pre>
- <div class="info">Nur ADC1-Pins verwenden (GPIO 32–39), ADC2 funktioniert bei aktivem WLAN nicht. Festwiderstand ≈ NTC-Widerstand im Arbeitsbereich wählen (bei 10k-NTC im Gefrierbereich z.B. 22k–33k für mehr Auflösung). Optional 100 nF vom GPIO nach GND gegen Rauschen.</div>
- <div class="row"><label>Teilerspannung</label><div class="in"><input type="number" data-k="ntc.vccMv" min="1000" max="5500"><span class="unit">mV</span></div></div>
- <div class="row"><label>Messungen je Durchgang</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
- <div class="row"><label>Glättung</label><div class="in"><input type="number" data-k="ntc.smooth" min="0" max="60" step="1"><span class="unit">s</span></div></div>
- <div class="mut">Je Durchgang werden die Messungen sortiert und nur die mittlere Hälfte gemittelt (Störspitzen fallen heraus). Die Glättung beruhigt die Anzeige zusätzlich: größer = ruhiger, reagiert aber träger. 0 = aus.</div>
- <div class="btns"><button class="b p" data-save>Speichern</button></div>
-</div>
-<div class="grid" id="ntcList"></div>
- <div class="card">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Notfall-Alarm</h2>
   <div class="row"><label>Notfall-Alarm aktiv</label><input type="checkbox" data-k="emerg.enabled"></div>
   <div class="row"><label>Futter zu warm ab</label><div class="in"><input type="number" data-k="emerg.temp" min="-10" max="40" step="0.5"><span class="unit">°C</span></div></div>
@@ -437,7 +427,32 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="mut">Notfall bei: Kältekammer ab der eingestellten Temperatur, Übertemperatur der Warmseite, Fühlerfehler, Peltier gesperrt (Lüfter steht) oder wenn das Peltier lange auf Volllast läuft und die Kammer trotzdem mehr als 3 °C über dem Soll bleibt (0 = diese Prüfung aus). Gilt nur bei eingeschalteter Kühlung. Dann: Sirene in der App/Weboberfläche, Benachrichtigung mit Alarmton und – falls angeschlossen – der Summer (Pin unter GPIO).</div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
+</div>
 </section>
+
+<section id="t-ntc">
+<div class="ptitle">Fühler</div>
+<div class="grid">
+<div class="card">
+ <h2>NTC – allgemein</h2>
+ <details class="adv"><summary>Schaltplan anzeigen</summary><pre class="sch">A „NTC gegen GND“:
+3,3V ─ Festwiderstand ─┬─ GPIO
+                       └─ NTC ─ GND
+
+B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
+3,3V ─ NTC ─┬─ GPIO
+            └─ Festwiderstand ─ GND</pre></details>
+ <div class="info">Nur ADC1-Pins verwenden (GPIO 32–39), ADC2 funktioniert bei aktivem WLAN nicht. Festwiderstand ≈ NTC-Widerstand im Arbeitsbereich wählen (bei 10k-NTC im Gefrierbereich z.B. 22k–33k für mehr Auflösung). Optional 100 nF vom GPIO nach GND gegen Rauschen.</div>
+ <div class="row"><label>Teilerspannung</label><div class="in"><input type="number" data-k="ntc.vccMv" min="1000" max="5500"><span class="unit">mV</span></div></div>
+ <div class="row"><label>Messungen je Durchgang</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
+ <div class="row"><label>Glättung</label><div class="in"><input type="number" data-k="ntc.smooth" min="0" max="60" step="1"><span class="unit">s</span></div></div>
+ <div class="mut">Je Durchgang werden die Messungen sortiert und nur die mittlere Hälfte gemittelt (Störspitzen fallen heraus). Die Glättung beruhigt die Anzeige zusätzlich: größer = ruhiger, reagiert aber träger. 0 = aus.</div>
+ <div class="btns"><button class="b p" data-save>Speichern</button></div>
+</div>
+</div>
+<div class="grid" id="ntcList"></div>
+</section>
+
 
 <!-- ============================================================ LEDs -->
 <section id="t-led">
@@ -522,10 +537,10 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 </section>
 
 <!-- ============================================================ SYSTEM -->
-<section id="t-sys">
-<div class="ptitle">System</div>
+<section id="t-net">
+<div class="ptitle">WLAN &amp; Bluetooth</div>
 <div class="grid">
- <div class="card">
+<div class="card">
   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>WLAN</h2>
   <div class="row"><label>WLAN-Name (SSID)</label><input type="text" data-k="wifi.ssid" autocomplete="off"></div>
   <div class="row"><label>WLAN-Passwort</label><input type="password" data-k="wifi.pass" id="wpass" autocomplete="new-password"></div>
@@ -536,7 +551,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
   <div class="mut">Ohne WLAN-Verbindung öffnet das Gerät den Access-Point „Frostfutter-XXXX“ (Standardpasswort „frostfutter“), Oberfläche dann unter http://192.168.4.1</div>
  </div>
- <div class="card">
+<div class="card">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Bluetooth</h2>
   <div class="row"><label>Bluetooth nach dem Start</label><input type="checkbox" data-k="ble.enabled"></div>
   <div class="row"><label>Mit WLAN aus nach</label><div class="in"><input type="number" data-k="ble.wifiSec" min="5" max="600" step="1"><span class="unit">s</span></div></div>
@@ -545,7 +560,13 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
   <div class="mut">Bluetooth ist nur kurz nach dem Start an: zum Einrichten des WLANs mit der App. Danach wird es abgeschaltet und sein Speicher freigegeben, damit WLAN und Webserver stabil laufen. Ist die App verbunden, wartet es (höchstens 5 min nach dem Start). Wieder an: nach einem Neustart.</div>
  </div>
- <div class="card">
+</div>
+</section>
+
+<section id="t-view">
+<div class="ptitle">Ansicht</div>
+<div class="grid">
+<div class="card">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Hintergrund</h2>
   <div class="bgprev" id="bgPrev"><span>Kein Bild – Standard-Hintergrund</span></div>
   <div class="row"><label>Abdunkeln <b id="bgDimV"></b></label><input type="range" id="bgDim" min="0" max="90" oninput="bgSet()"></div>
@@ -555,7 +576,18 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
   <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
  </div>
- <div class="card" id="rangeCard" style="display:none">
+<div class="card" id="appCard" style="display:none">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="6" width="8" height="5" rx="1"/></svg>Widget (Startbildschirm)</h2>
+  <div class="mut">Auswählen, was das Frostfutter-Widget auf dem Startbildschirm anzeigt.</div>
+  <div class="btns"><button class="b p" onclick="FrostfutterApp.widgetSettings()">Widget anpassen</button></div>
+ </div>
+</div>
+</section>
+
+<section id="t-range">
+<div class="ptitle">Messwerte</div>
+<div class="grid">
+<div class="card" id="rangeCard">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4M17 12h4M7 8h10v8H7z"/></svg>Farbbereiche Weitere Geräte</h2>
   <div class="mut">Die vier Grenzen ergeben fünf Bereiche: <b style="color:var(--bad)">rot</b> unter „Rot unter“, <b style="color:var(--warn)">orange</b> von „Rot unter“ bis „Grün von“, <b style="color:var(--ok)">grün</b> von „Grün von“ bis „Grün bis“, <b style="color:var(--warn)">orange</b> bis „Rot über“, darüber <b style="color:var(--bad)">rot</b>. Rot löst eine Benachrichtigung aus.</div>
   <h3>KH</h3>
@@ -578,22 +610,18 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.phRH" min="0" step="0.05" oninput="rangeBars()"><span class="unit">pH</span></div></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
- <div class="card" id="appCard" style="display:none">
-  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="6" width="8" height="5" rx="1"/></svg>Widget (Startbildschirm)</h2>
-  <div class="mut">Auswählen, was das Frostfutter-Widget auf dem Startbildschirm anzeigt.</div>
-  <div class="btns"><button class="b p" onclick="FrostfutterApp.widgetSettings()">Widget anpassen</button></div>
- </div>
- <div class="card">
+</div>
+</section>
+
+<section id="t-sys">
+<div class="ptitle">System</div>
+<div class="grid">
+<div class="card">
   <h2>Info</h2>
   <div class="kv" id="sysInfo"></div>
   <div class="btns"><button class="b" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Neustart</button><button class="b r" onclick="if(confirm('Alle Einstellungen und Kalibrierungen löschen?'))cmd({cmd:'factory'})">Werkseinstellungen</button></div>
  </div>
- <div class="card">
-  <h2>Sicherung</h2>
-  <div class="mut">Einstellungen als Datei speichern bzw. wiederherstellen (ohne Passwörter).</div>
-  <div class="btns"><button class="b" onclick="exportCfg()">Export</button><label class="b" style="text-align:center">Import<input type="file" accept=".json" style="display:none" onchange="importCfg(this)"></label></div>
- </div>
- <div class="card">
+<div class="card">
   <h2>Firmware-Update</h2>
   <div class="mut">Neue Firmware kabellos aufspielen: Datei <b>Frostfutter-Firmware-x.y.z.bin</b> (bzw. aus der Arduino IDE: <i>Sketch → Kompilierte Binärdatei exportieren</i> → <code>Frostfutter.ino.bin</code>) wählen und hochladen. Einstellungen und Kalibrierungen bleiben erhalten. Nicht die Datei mit „merged“ im Namen nehmen.</div>
   <div class="row"><input type="file" id="fw" accept=".bin,application/octet-stream"></div>
@@ -602,11 +630,17 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div id="fwApp" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="mut" id="fwAppTxt"></div><div class="btns"><button class="b p" onclick="FrostfutterApp.fwInstall()">Aus der App installieren</button></div></div>
   <div class="btns"><button class="b p" onclick="ota()">Hochladen</button></div>
  </div>
+<div class="card">
+  <h2>Sicherung</h2>
+  <div class="mut">Einstellungen als Datei speichern bzw. wiederherstellen (ohne Passwörter).</div>
+  <div class="btns"><button class="b" onclick="exportCfg()">Export</button><label class="b" style="text-align:center">Import<input type="file" accept=".json" style="display:none" onchange="importCfg(this)"></label></div>
+ </div>
 </div>
 </section>
+
 </main>
 <nav id="tabs"><button data-tab="home" class="act"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Übersicht</button><button data-tab="dose"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Füttern</button><button data-tab="stir"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer</button><button data-tab="pump"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe</button><button data-tab="more"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mehr</button></nav>
-<div id="more"><button data-tab="ntc"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperatur</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
+<div id="more"><div class="msearch"><input type="search" id="mSearch" placeholder="Einstellung suchen …" oninput="mFind(this.value)" autocomplete="off"></div><div id="mRes" class="mres"></div><div class="mh">Gerät</div><button data-tab="cool"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.9 6l14.2 12M19.1 6L4.9 18M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>Kühlung</button><button data-tab="ntc"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Fühler</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><div class="mh">Einstellungen</div><button data-tab="net"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>WLAN</button><button data-tab="view"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Ansicht</button><button data-tab="range"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Messwerte</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
 <div id="toast"></div>
 
 <script>
@@ -651,7 +685,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="row"><label>Alarm unter</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><span class="unit">°C</span></div></div>
 <div class="row"><label>Alarm über</label><div class="in"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
 <div class="btns"><button class="b p" data-save>Speichern</button></div>
-<div class="info" style="margin-top:12px">Reihenfolge: <b>zuerst</b> die 2-Punkt-Kalibrierung unten, danach – nur falls nötig – den Offset mit einem Punkt feinjustieren. Vor jedem Punkt warten, bis „stabil ✓“ erscheint.</div>
+<details class="adv"><summary>Kalibrieren</summary><div class="info" style="margin-top:12px">Reihenfolge: <b>zuerst</b> die 2-Punkt-Kalibrierung unten, danach – nur falls nötig – den Offset mit einem Punkt feinjustieren. Vor jedem Punkt warten, bis „stabil ✓“ erscheint.</div>
 <div class="kv" style="margin-top:8px"><span>Aktuell</span><b id="ptLive${i}">–</b></div>
 <h3>Kalibrieren (1 Punkt → Offset)</h3>
 <div class="row"><label>Referenztemperatur</label><div class="in"><input type="number" id="ref${i}" step="0.1" placeholder="z.B. 0,0 (Eiswasser)"><span class="unit">°C</span></div></div>
@@ -661,7 +695,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="row"><div class="in"><input type="number" id="p1t${i}" step="0.1" placeholder="T1 °C"><button class="b" onclick="ntcPt(${i},1)">Punkt 1</button></div></div>
 <div class="row"><div class="in"><input type="number" id="p2t${i}" step="0.1" placeholder="T2 °C"><button class="b" onclick="ntcPt(${i},2)">Punkt 2</button></div></div>
 <div class="mut" id="ptI${i}"></div>
-<div class="btns"><button class="b" onclick="ntcBeta(${i})">B-Wert &amp; R25 berechnen</button></div>
+<div class="btns"><button class="b" onclick="ntcBeta(${i})">B-Wert &amp; R25 berechnen</button></div></details>
 </div>`}
 $('#ntcList').innerHTML=h;addNeg();$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
  $('#fanPts').innerHTML=[0,1,2,3].map(i=>`<div class="fpt"><span class="mut">P${i+1}</span><input type="number" data-k="fan.curve.${i}.t" step="1" oninput="fanChart()"><span class="unit">°C</span><span class="mut">→</span><input type="number" data-k="fan.curve.${i}.p" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div>`).join('')}
@@ -783,7 +817,7 @@ function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.a
   $('#coolB').className='badge '+(!co.enabled?'':co.hotTrip||co.state.includes('Fehler')?'bad':co.pwr?'ok':'');
   const hn=C.cool.hotSensor>=0?s.ntc[C.cool.hotSensor]:null;$('#hotT').textContent=hn&&hn.t!=null?f(hn.t)+' °C':'–';
   ring('#fanRing',s.fan/100);$('#fanRpm').textContent=s.fanRpm>=0?s.fanRpm+' U/min':'';$('#pidI').textContent=f(co.pidI,1)+' %';$('#auxV').textContent=s.aux+' %';$('#fanPct').textContent=s.fan+' %';$('#fanB').textContent=s.fan?'läuft':'aus';$('#fanB').className='badge '+(s.fan?'ok':'');
-  if($('#t-ntc').classList.contains('act'))fanChart()}
+  if($('#t-cool').classList.contains('act'))fanChart()}
  $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
  [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});
  anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
@@ -840,6 +874,18 @@ function addNeg(){$$(NEGSEL||'[id^="ref"],[id^="p1t"],[id^="p2t"],[data-k$=".off
  e.addEventListener('change',()=>{if(e.value!=='')e.value=String(+e.value)});
  e.insertAdjacentElement('afterend',b)})}
 addNeg();
+
+// ---------- Suche im Mehr-Menü: findet Karten und Einstellungen und springt hin
+let mIdx=null;
+function mBuild(){mIdx=[];$$('main section').forEach(sec=>{const t=sec.id.slice(2);if(t=='home')return;const pt=($('.ptitle',sec)||{}).textContent||'';
+ $$('.card',sec).forEach(c=>{const h=$('h2',c);if(!h||c.offsetParent===null&&c.style.display=='none')return;const ht=[...h.childNodes].filter(n=>n.nodeType==3).map(n=>n.textContent).join('').trim();mIdx.push({t:ht,s:pt,tab:t,el:c});
+  $$('.row>label,h3,summary',c).forEach(l=>{const x=l.textContent.trim();if(x)mIdx.push({t:x,s:pt+' › '+ht,tab:t,el:l.closest('.row')||l})})})})}
+function mFind(q){const r=$('#mRes');q=q.trim().toLowerCase();if(!q){r.innerHTML='';$('#more').classList.remove('searching');return}if(!mIdx)mBuild();$('#more').classList.add('searching');
+ const hits=mIdx.filter(e=>e.t.toLowerCase().includes(q)).slice(0,8);
+ r.innerHTML=hits.length?'':'<div class="mut" style="padding:6px">Nichts gefunden</div>';
+ hits.forEach(e=>{const b=document.createElement('button');b.className='mhit';b.innerHTML=`<b>${escH(e.t)}</b><small>${escH(e.s)}</small>`;
+  b.onclick=ev=>{ev.stopPropagation();$('#mSearch').value='';mFind('');show(e.tab);const d=e.el.closest('details');if(d)d.open=true;
+   setTimeout(()=>{e.el.scrollIntoView({block:'center',behavior:'smooth'});e.el.classList.add('flash');setTimeout(()=>e.el.classList.remove('flash'),1800)},80)};r.appendChild(b)})}
 // ---------- Notfall: Banner und Sirene (solange die Seite offen ist)
 let emAud=null,emOsc=null,emTimer=null,emMuted=false;
 function emergSound(on){if(on&&!emTimer){try{emAud=emAud||new (window.AudioContext||window.webkitAudioContext)();emAud.resume&&emAud.resume();
