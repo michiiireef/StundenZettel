@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.5"
+#define FW_VERSION "1.6.0"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -326,6 +326,23 @@ static float runProgress() {
 }
 
 // ======================================================================= Rührer
+// Läuft gerade ein Rührer-Zeitfenster? Liefert dessen Index oder -1. Fenster über Mitternacht zählen zum Starttag.
+static int stirSchedActive() {
+  struct tm t;
+  if (!localNow(t)) return -1;
+  int nowMin = t.tm_hour * 60 + t.tm_min;
+  int today = (t.tm_wday + 6) % 7;  // Mo = 0
+  for (int i = 0; i < MAX_STIR_SCHED; i++) {
+    const StirSchedCfg& e = cfg.stirSched[i];
+    if (!e.enabled || !e.dur) continue;
+    int end = e.min + e.dur;
+    if ((e.days >> today) & 1 && nowMin >= e.min && nowMin < end) return i;
+    int yday = (today + 6) % 7;  // gestern gestartet, läuft über Mitternacht
+    if (end > 1440 && (e.days >> yday) & 1 && nowMin < end - 1440) return i;
+  }
+  return -1;
+}
+
 static int stirTarget() {
   bool doseStir = run.ph == P_PRESTIR ||
                   (cfg.stirDuringDose && (run.ph == P_PUMP || run.ph == P_RETRACT));
@@ -336,6 +353,8 @@ static int stirTarget() {
     if (mstir.until && (int32_t)(millis() - mstir.until) >= 0) mstir.active = false;
     else return signedSpeed(mstir.dir, mstir.speed);
   }
+  int si = stirSchedActive();
+  if (si >= 0) return signedSpeed(cfg.stirSched[si].dir, cfg.stirSched[si].speed);
   switch (cfg.stirMode) {
     case 1:
       return signedSpeed(cfg.stirDir, cfg.stirSpeed);
@@ -1086,6 +1105,7 @@ static void buildStatus() {
   d["stir"] = stirM.current();
   d["stirReady"] = stirM.ready();
   d["stirManual"] = mstir.active;
+  d["stirSched"] = stirSchedActive();
   d["pump"] = pumpM.current();
   d["pumpReady"] = pumpM.ready();
 

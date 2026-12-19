@@ -183,6 +183,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 #more{max-height:calc(100vh - 140px);overflow-y:auto}
 details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.adv>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;list-style:none;padding:4px 0}details.adv>summary::before{content:'▸ ';display:inline-block;transition:transform .2s}details.adv[open]>summary::before{transform:rotate(90deg)}details.adv>summary::-webkit-details-marker{display:none}
 .flash{animation:flash 1.8s}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--acc),0 0 24px rgba(53,214,255,.5);border-radius:12px}100%{box-shadow:none}}
+.ssched{padding:10px 0;border-bottom:1px solid var(--line)}.ssched:last-child{border:0}.ssr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ssr input[type=time]{flex:1}.ssr .in{flex:1}.ssr select{flex:1}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -290,6 +291,12 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
   <div class="row"><label>Richtungswechsel alle</label><div class="in"><input type="number" data-k="stir.altSec" min="1"><span class="unit">s</span></div></div>
   <div class="row"><label>Intervall: an</label><div class="in"><input type="number" data-k="stir.onSec" min="1"><span class="unit">s</span></div></div>
   <div class="row"><label>Intervall: aus</label><div class="in"><input type="number" data-k="stir.offSec" min="1"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
+ <div class="card">
+  <h2>Rührer-Zeitplan</h2>
+  <div class="info">In diesen Zeitfenstern läuft der Rührer mit der eingestellten Geschwindigkeit und Richtung, egal welche Betriebsart oben gewählt ist. Außerhalb gilt die Betriebsart (für „nur nach Zeitplan“ oben „Aus“ wählen). Fütterung und manueller Betrieb haben Vorrang.</div>
+  <div id="stirSchedList"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
  <div class="card">
@@ -672,6 +679,7 @@ function ring(id,fr){const c=$(id);if(!c)return;const L=2*Math.PI*+c.getAttribut
 function anim(id,v){const e=$(id);if(!e)return;e.style.animationPlayState=v?'running':'paused';if(v){e.style.animationDuration=(0.3+(100-Math.abs(v))/100*1.5)+'s';e.style.animationDirection=v<0?'reverse':'normal'}}
 
 // ---------------------------------------------------------------- Dynamische Elemente
+function buildStirSched(){let h='';for(let i=0;i<6;i++){const k=`stir.sched.${i}`;h+=`<div class="ssched"><div class="ssr"><input type="checkbox" data-k="${k}.enabled" title="aktiv"><input type="time" data-k="${k}.min" data-t="time"><div class="in"><input type="number" data-k="${k}.dur" min="1" max="1440" title="Dauer"><span class="unit">min</span></div></div><div class="ssr"><div class="in"><input type="number" data-k="${k}.speed" min="0" max="100" title="Geschwindigkeit"><span class="unit">%</span></div><select data-k="${k}.dir" data-n><option value="0">Vorwärts</option><option value="1">Rückwärts</option><option value="2">Wechselnd</option></select></div><div class="days" data-k="${k}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#stirSchedList').innerHTML=h}
 function buildSched(){let h='';for(let i=0;i<8;i++){h+=`<div class="sched"><input type="checkbox" data-k="sched.${i}.enabled" title="aktiv"><input type="time" data-k="sched.${i}.min" data-t="time"><div class="in"><input type="number" data-k="sched.${i}.ml" step="0.1" min="0.1"><span class="unit">ml</span></div><div class="days" data-k="sched.${i}.days" data-t="days">${DAYS.map((d,j)=>`<label>${d}<input type="checkbox" data-b="${j}"></label>`).join('')}</div></div>`}$('#schedList').innerHTML=h}
 function buildNtc(){let h='',o='';for(let i=0;i<3;i++){const p=`ntc.sensors.${i}.`;o+=`<option value="${i}">Fühler ${i+1}</option>`;
 h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="ntcB${i}"></span></h2>
@@ -702,7 +710,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 $('#ntcList').innerHTML=h;addNeg();$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
  $('#fanPts').innerHTML=[0,1,2,3].map(i=>`<div class="fpt"><span class="mut">P${i+1}</span><input type="number" data-k="fan.curve.${i}.t" step="1" oninput="fanChart()"><span class="unit">°C</span><span class="mut">→</span><input type="number" data-k="fan.curve.${i}.p" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div>`).join('')}
 function buildPins(){$$('select.pin').forEach(s=>{const k=s.dataset.kind;let h='<option value="-1">– nicht verwendet –</option>';GPIOS.forEach(g=>{if(k=='out'&&g>=34)return;if(k=='adc'&&g<32)return;let n=`GPIO ${g}`;if(g>=34)n+=' (nur Eingang)';if(STRAP[g])n+=` ⚠ ${STRAP[g]}`;h+=`<option value="${g}">${n}</option>`});s.innerHTML=h;s.dataset.n='';s.onchange=checkPins})}
-buildSched();buildNtc();buildPins();
+buildSched();buildStirSched();buildNtc();buildPins();
 
 // ---------------------------------------------------------------- Formular <-> Konfiguration
 function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===undefined)return;const t=e.dataset.t;
@@ -827,7 +835,7 @@ function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.a
  $('#alarm').style.display=al.length?'block':'none';$('#alarm').textContent='⚠ Temperaturalarm – '+al.join(' · ');
  [['#stirBar','#stirV',s.stir],['#stirBar2','#stirV2',s.stir],['#pumpBar','#pumpV',s.pump],['#pumpBar2','#pumpV2',s.pump]].forEach(([b,v,x])=>{mbar(b,x);$(v).textContent=(x<0?'◀ ':x>0?'▶ ':'')+Math.abs(x)+' %'});
  anim('#stirIco',s.stir);anim('#stirIco2',s.stir);anim('#pumpIco',s.pump);anim('#pumpIco2',s.pump);
- $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':'Automatik aktiv';
+ $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':(s.stirSched>=0?`Zeitplan ${s.stirSched+1} aktiv`:'Automatik aktiv');
  $('#reboot').style.display=s.rebootNeeded?'block':'none';
  if($('#bleInfo')){const bl=s.ble||{};$('#bleInfo').innerHTML=`<span>Status</span><b>${bl.on?(bl.client?'an, App verbunden':'an, aus in '+bl.left+' s'):'aus'}</b>`}
  const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>${s.reset!==undefined?`<span>Letzter Neustart</span><b style="${(s.reset||'').startsWith('Brownout')?'color:var(--bad)':''}">${s.reset}</b><span>Starts / Brownouts</span><b>${s.boots} / <span style="${s.brownouts?'color:var(--bad)':''}">${s.brownouts}</span> <a href="#" onclick="cmd({cmd:'resetBootStats'});toast('Zähler zurückgesetzt');return false" style="font-weight:400;font-size:.85em">zurücksetzen</a></b>`:''}`;

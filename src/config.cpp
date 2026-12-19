@@ -26,6 +26,7 @@ void configDefaults(Config& c) {
   c.stirAltSec = 10;
   c.stirOnSec = 30;
   c.stirOffSec = 600;
+  for (int i = 0; i < MAX_STIR_SCHED; i++) c.stirSched[i] = {false, (uint16_t)(7 * 60 + i * 180), 10, 50, 2, 0x7F};
 
   c.pumpSpeed = 100;
   c.mlsFwd = 0;
@@ -175,6 +176,16 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   s["altSec"] = c.stirAltSec;
   s["onSec"] = c.stirOnSec;
   s["offSec"] = c.stirOffSec;
+  JsonArray ss = s["sched"].to<JsonArray>();
+  for (int i = 0; i < MAX_STIR_SCHED; i++) {
+    JsonObject e = ss.add<JsonObject>();
+    e["enabled"] = c.stirSched[i].enabled;
+    e["min"] = c.stirSched[i].min;
+    e["dur"] = c.stirSched[i].dur;
+    e["speed"] = c.stirSched[i].speed;
+    e["dir"] = c.stirSched[i].dir;
+    e["days"] = c.stirSched[i].days;
+  }
 
   JsonObject p = o["pump"].to<JsonObject>();
   motorToJson(c.pump, p);
@@ -373,6 +384,16 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(s["altSec"], c.stirAltSec, 1, 3600);
     rdClamp(s["onSec"], c.stirOnSec, 1, 36000);
     rdClamp(s["offSec"], c.stirOffSec, 1, 36000);
+    JsonArrayConst ss = s["sched"].as<JsonArrayConst>();
+    for (int i = 0; i < MAX_STIR_SCHED && i < (int)ss.size(); i++) {
+      JsonObjectConst e = ss[i];
+      rd(e["enabled"], c.stirSched[i].enabled);
+      rdClamp(e["min"], c.stirSched[i].min, 0, 1439);
+      rdClamp(e["dur"], c.stirSched[i].dur, 1, 1440);
+      rdClamp(e["speed"], c.stirSched[i].speed, 0, 100);
+      rdClamp(e["dir"], c.stirSched[i].dir, 0, 2);
+      rdClamp(e["days"], c.stirSched[i].days, 0, 127);
+    }
   }
 
   JsonObjectConst p = o["pump"].as<JsonObjectConst>();

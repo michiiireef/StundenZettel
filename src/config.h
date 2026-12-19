@@ -4,6 +4,7 @@
 
 #define MAX_NTC   3
 #define MAX_SCHED 8
+#define MAX_STIR_SCHED 6
 #define FAN_PTS   4
 
 // Richtungen
@@ -41,6 +42,15 @@ struct SchedCfg {
   uint8_t  days;     // Bit0 = Mo ... Bit6 = So
 };
 
+struct StirSchedCfg {
+  bool     enabled;
+  uint16_t min;      // Startzeit, Minute des Tages
+  uint16_t dur;      // Dauer in Minuten
+  uint8_t  speed;    // %
+  uint8_t  dir;      // DIR_FWD / DIR_REV / DIR_ALT
+  uint8_t  days;     // Bit0 = Mo ... Bit6 = So
+};
+
 struct Config {
   // --- WLAN / System
   String ssid, pass, hostname, apPass, tz, ntp;
@@ -60,6 +70,7 @@ struct Config {
   uint16_t stirAltSec;    // Richtungswechsel alle x s (bei DIR_ALT)
   uint16_t stirOnSec;     // Intervall: an
   uint16_t stirOffSec;    // Intervall: aus
+  StirSchedCfg stirSched[MAX_STIR_SCHED];  // Zeitfenster, in denen der Rührer läuft (vor der Betriebsart)
 
   // --- Pumpe
   uint8_t  pumpSpeed;     // % (Kalibrierung gilt für diese Geschwindigkeit!)

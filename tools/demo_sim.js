@@ -3,7 +3,7 @@
 const T0=Date.now(),now=()=>Date.now();
 const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apPass:'',tz:'CET-1CEST,M3.5.0,M10.5.0/3',ntp:'pool.ntp.org'},
  ble:{enabled:true,wifiSec:10,noWifiSec:60},
- stir:{in1:25,in2:26,en:-1,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600},
+ stir:{in1:25,in2:26,en:-1,invert:false,freq:2000,minDuty:30,rampMs:800,mode:2,speed:60,dir:2,altSec:10,onSec:30,offSec:600,sched:[420,600,780,960,1140,1320].map((m,i)=>({enabled:i==1,min:m,dur:10,speed:50,dir:2,days:127}))},
  pump:{in1:18,in2:19,en:-1,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
  sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
@@ -77,7 +77,7 @@ function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idl
  ble:(()=>{const up=(Date.now()-T0)/1000,l=Math.round(cfg.ble.wifiSec-up);return {on:cfg.ble.enabled&&l>0,left:Math.max(0,l),client:false}})(),
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
- doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,pump:st.pump,pumpReady:true,
+ doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,stirSched:-1,pump:st.pump,pumpReady:true,
  ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip,pidI:Math.round((st.pidI||0)*10)/10},fan:st.fan,fanRpm:-1,aux:(()=>{const a=cfg.aux,d=new Date(),m=d.getHours()*60+d.getMinutes(),w=a.onMin<=a.offMin?m>=a.onMin&&m<a.offMin:m>=a.onMin||m<a.offMin;return a.mode==1||(a.mode==2&&w)?a.pct:0})(),res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
  todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
  alarm:ntc.some(n=>n.alarm)||st.hotTrip,msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
