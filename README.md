@@ -145,3 +145,8 @@ Danach wird Bluetooth komplett abgeschaltet und sein Speicher freigegeben, damit
 - **Zurück-Taste:** schließt das Mehr-Menü, springt zur Übersicht und von dort zur Geräteauswahl.
 
 Selbst bauen: Ordner `android/` in Android Studio öffnen, oder `cd android && ./gradlew assembleRelease` (Android-SDK nötig). Die Oberfläche kommt immer vom ESP32, die App muss bei Firmware-Änderungen also nicht neu gebaut werden.
+
+## ReefManager- und andere Geräte in der App
+
+Auf dem Startbildschirm der App gibt es „Meine Geräte“. Mit „+ Hinzufügen“ trägst du Name und IP-Adresse ein (z.B. ReefManager, MultiMate, FlowManager, LED-Firmware). Geräte mit Weboberfläche, die die WLAN-Suche findet, erscheinen unter der Suche und lassen sich antippen und speichern. Antippen öffnet die Weboberfläche des Geräts in der App, lange drücken = bearbeiten/entfernen.
+Widget und Benachrichtigungen gelten weiterhin nur für den Frostfutter-Automaten, da ReefManager keine offene Schnittstelle anbietet.

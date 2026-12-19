@@ -82,6 +82,8 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
         findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
+        findViewById<TextView>(R.id.addDevice).setOnClickListener { editDevice(-1, "", "") }
+        renderSaved()
 
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.notify
@@ -274,7 +276,10 @@ class MainActivity : Activity() {
             ui.post {
                 loading.visibility = View.GONE
                 if (ok) {
-                    if (remember) prefs.url = url
+                    if (remember) {
+                        prefs.url = url
+                        rememberDevice("Frostfutter", url, "ff")
+                    }
                     openDevice(url)
                 } else {
                     if (ap) Net.bindToWifi(this, false)
@@ -326,9 +331,9 @@ class MainActivity : Activity() {
         found.clear()
         devices.removeAllViews()
         searching.visibility = View.VISIBLE
-        searchText.text = "Suche Automaten im WLAN …"
-        val d = Discovery(this) { name, url ->
-            ui.post { addDevice(name, url) }
+        searchText.text = "Suche Geräte im WLAN …"
+        val d = Discovery(this) { name, url, ff ->
+            ui.post { addDevice(name, url, ff) }
         }
         discovery = d
         d.start()
@@ -336,7 +341,7 @@ class MainActivity : Activity() {
             if (discovery === d) {
                 searching.visibility = View.GONE
                 searchText.text = if (found.isEmpty())
-                    "Kein Automat gefunden. Gleiches WLAN? Sonst Adresse unten eingeben."
+                    "Nichts gefunden. Gleiches WLAN? Sonst Adresse unten eingeben oder „+ Hinzufügen“."
                 else "${found.size} gefunden"
             }
         }, 12000)
@@ -347,28 +352,146 @@ class MainActivity : Activity() {
         discovery = null
     }
 
-    private fun addDevice(name: String, url: String) {
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun deviceButton(text: String, primary: Boolean) = Button(this, null, 0, 0).apply {
+        this.text = text
+        isAllCaps = false
+        setTextColor(if (primary) Color.parseColor("#03202E") else Color.WHITE)
+        textSize = 15f
+        gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        setBackgroundResource(if (primary) R.drawable.bg_button_primary else R.drawable.bg_button)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(7) }
+    }
+
+    private fun addDevice(name: String, url: String, ff: Boolean) {
         if (discovery == null || !found.add(url)) return
-        val b = Button(this, null, 0, 0).apply {
-            text = "🐟  $name\n$url"
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_button_primary)
-            val p = (14 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = p / 2 }
+        val saved = (0 until prefs.savedDevices.length()).any { prefs.savedDevices.getJSONObject(it).optString("url") == url }
+        val b = if (ff) deviceButton("🐟  $name\n$url", true).apply {
             setOnClickListener {
                 prefs.url = url
                 Net.bindToWifi(this@MainActivity, false)
+                rememberDevice(name, url, "ff")
                 openDevice(url)
             }
+        } else deviceButton("＋  $name\n$url  ·  Weboberfläche" + if (saved) " (gespeichert)" else "", false).apply {
+            setOnClickListener { editDevice(-1, name, url) }
         }
         devices.addView(b)
-        searchText.text = "${found.size} gefunden – antippen zum Verbinden"
+        searchText.text = "${found.size} im WLAN gefunden"
+    }
+
+    /** Gerät in "Meine Geräte" aufnehmen bzw. aktualisieren (gleiche Adresse = gleiches Gerät). */
+    private fun rememberDevice(name: String, url: String, kind: String) {
+        val a = prefs.savedDevices
+        for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) {
+            a.getJSONObject(i).put("kind", kind)
+            prefs.savedDevices = a
+            renderSaved()
+            return
+        }
+        a.put(org.json.JSONObject().put("name", name).put("url", url).put("kind", kind))
+        prefs.savedDevices = a
+        renderSaved()
+    }
+
+    private fun renderSaved() {
+        val box = findViewById<LinearLayout>(R.id.saved)
+        box.removeAllViews()
+        val a = prefs.savedDevices
+        findViewById<View>(R.id.savedEmpty).visibility = if (a.length() == 0) View.VISIBLE else View.GONE
+        for (i in 0 until a.length()) {
+            val d = a.getJSONObject(i)
+            val name = d.optString("name")
+            val url = d.optString("url")
+            val ff = d.optString("kind") == "ff"
+            val active = ff && url == prefs.url
+            box.addView(deviceButton((if (ff) "🐟  " else "🪸  ") + name + (if (active) "  ✓" else "") + "\n" +
+                url.removePrefix("http://") + (if (ff) "  ·  Frostfutter" else "  ·  Weboberfläche"), ff).apply {
+                setOnClickListener {
+                    Net.bindToWifi(this@MainActivity, false)
+                    if (ff) {
+                        prefs.url = url
+                        tryConnect(url, remember = true, ap = false)
+                    } else openWeb(url)
+                }
+                setOnLongClickListener { editDevice(i, name, url); true }
+            })
+        }
+    }
+
+    /** Hinzufügen (index = -1) oder Bearbeiten/Entfernen eines gespeicherten Geräts. */
+    private fun editDevice(index: Int, name0: String, url0: String) {
+        val nameE = EditText(this).apply { hint = "Name, z.B. ReefManager Technik"; setText(name0); isSingleLine = true }
+        val urlE = EditText(this).apply {
+            hint = "IP-Adresse, z.B. 192.168.178.60"
+            setText(url0.removePrefix("http://"))
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(nameE); addView(urlE)
+        }
+        val b = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(if (index < 0) "Gerät hinzufügen" else "Gerät bearbeiten")
+            .setMessage(if (index < 0) "Frostfutter-Automat, ReefManager (ReefManager, MultiMate, FlowManager, LED) oder ein anderes Gerät mit Weboberfläche im WLAN." else null)
+            .setView(box)
+            .setNegativeButton("Abbrechen", null)
+            .setPositiveButton(if (index < 0) "Hinzufügen" else "Speichern") { _, _ ->
+                val url = Net.normalize(urlE.text.toString())
+                val name = nameE.text.toString().trim().ifEmpty { url.removePrefix("http://") }
+                if (urlE.text.isBlank()) return@setPositiveButton
+                loading.visibility = View.VISIBLE
+                io.execute {
+                    val kind = when {
+                        Net.status(url, 3000) != null -> "ff"
+                        Net.probe(url, 3000) -> "web"
+                        else -> null
+                    }
+                    ui.post {
+                        loading.visibility = View.GONE
+                        val save = { k: String ->
+                            val a = prefs.savedDevices
+                            val o = org.json.JSONObject().put("name", name).put("url", url).put("kind", k)
+                            if (index in 0 until a.length()) a.put(index, o) else a.put(o)
+                            prefs.savedDevices = a
+                            renderSaved()
+                        }
+                        if (kind != null) {
+                            save(kind)
+                            android.widget.Toast.makeText(this, if (kind == "ff") "Frostfutter-Automat gespeichert" else "Gerät gespeichert", android.widget.Toast.LENGTH_SHORT).show()
+                        } else android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                            .setTitle("Nicht erreichbar")
+                            .setMessage("Unter $url antwortet gerade nichts. Trotzdem speichern?")
+                            .setPositiveButton("Speichern") { _, _ -> save("web") }
+                            .setNegativeButton("Abbrechen", null).show()
+                    }
+                }
+            }
+        if (index >= 0) b.setNeutralButton("Entfernen") { _, _ ->
+            val a = prefs.savedDevices
+            a.remove(index)
+            prefs.savedDevices = a
+            renderSaved()
+        }
+        b.show()
+    }
+
+    /** Weboberfläche eines anderen Geräts (z.B. ReefManager) in der App öffnen. */
+    private fun openWeb(url: String) {
+        loading.visibility = View.VISIBLE
+        io.execute {
+            val ok = Net.probe(url, 4000)
+            ui.post {
+                loading.visibility = View.GONE
+                if (ok) openDevice(url) else showSetup("$url ist gerade nicht erreichbar.")
+            }
+        }
     }
 
     @Deprecated("Activity-API")

@@ -8,9 +8,9 @@ import java.util.concurrent.Executors
 
 /**
  * Findet Frostfutter-Automaten im WLAN über mDNS/DNS-SD (Dienst _http._tcp, den die Firmware anmeldet).
- * Jeder gefundene Dienst wird über /api/status geprüft, damit nur echte Automaten erscheinen.
+ * Frostfutter-Automaten werden über /api/status erkannt, andere Geräte mit Weboberfläche (z.B. ReefManager) gesondert gemeldet.
  */
-class Discovery(private val ctx: Context, private val onFound: (name: String, url: String) -> Unit) {
+class Discovery(private val ctx: Context, private val onFound: (name: String, url: String, frostfutter: Boolean) -> Unit) {
     private val nsd = ctx.getSystemService(NsdManager::class.java)
     private val io = Executors.newSingleThreadExecutor()
     private val queue = ArrayDeque<NsdServiceInfo>()
@@ -77,6 +77,9 @@ class Discovery(private val ctx: Context, private val onFound: (name: String, ur
     }
 
     private fun check(name: String, url: String) {
-        if (Net.status(url, 2500) != null) onFound(name, url)
+        when {
+            Net.status(url, 2500) != null -> onFound(name, url, true)
+            Net.probe(url) -> onFound(name, url, false)  // anderes Gerät mit Weboberfläche (z.B. ReefManager)
+        }
     }
 }

@@ -48,4 +48,9 @@ class Prefs(ctx: Context) {
     var widgetTitle: String
         get() = p.getString("wtitle", "Frostfutter") ?: "Frostfutter"
         set(v) = p.edit().putString("wtitle", v).apply()
+
+    /** Gespeicherte Geräte: [{"name","url","kind":"ff"|"web"}] */
+    var savedDevices: org.json.JSONArray
+        get() = runCatching { org.json.JSONArray(p.getString("devs", "[]")) }.getOrDefault(org.json.JSONArray())
+        set(v) = p.edit().putString("devs", v.toString()).apply()
 }

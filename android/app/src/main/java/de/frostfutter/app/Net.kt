@@ -33,6 +33,15 @@ object Net {
         null
     }
 
+    /** Antwortet unter der Adresse überhaupt ein Webserver? (für ReefManager- und andere Geräte) */
+    fun probe(base: String, timeoutMs: Int = 2500): Boolean = try {
+        val c = URL("$base/").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        c.instanceFollowRedirects = true
+        try { c.responseCode in 200..499 } finally { c.disconnect() }
+    } catch (e: Exception) { false }
+
     /** Beliebiges JSON lesen (z.B. /api/config). */
     fun getJson(base: String, path: String, timeoutMs: Int = 4000): JSONObject? = try {
         val c = URL("$base$path").openConnection() as HttpURLConnection
