@@ -45,7 +45,7 @@ section{display:none;animation:fade .25s ease}section.act{display:block}
 .ptitle{font-size:24px;font-weight:700;margin:4px 4px 12px;letter-spacing:.2px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .grid>.card{margin-bottom:0}
-.card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04)}
+.card{background:var(--glass);backdrop-filter:blur(var(--gblur,14px));-webkit-backdrop-filter:blur(var(--gblur,14px));border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.04)}
 .card h2{font-size:15px;margin:0 0 12px;color:#cdefff;display:flex;align-items:center;gap:8px;font-weight:620}
 .card h2 .ic{width:18px;height:18px;color:var(--acc)}
 .card h3{font-size:13px;margin:16px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
@@ -171,10 +171,14 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 .rtile{cursor:pointer;flex-direction:column;align-items:flex-start;gap:2px}.rtile .v{font-size:20px}.rtile.al{border-color:var(--warn,#ffb347)}.rtile.off{opacity:.55}
 .rtile.lv0{border-color:rgba(63,224,160,.55)}.rtile.lv0 .v{color:var(--ok)}.rtile.lv1{border-color:var(--warn)}.rtile.lv1 .v{color:var(--warn)}.rtile.lv2{border-color:var(--bad);background:rgba(255,92,108,.12)}.rtile.lv2 .v{color:var(--bad)}
 #more .devh{grid-column:1/-1;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin:6px 2px 0}#more button.dev{min-width:0}#more button.dev .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}#more button.dev .ic{color:var(--coral)}
+.emerg{position:sticky;top:62px;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;background:rgba(255,40,60,.92);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;box-shadow:0 0 30px rgba(255,60,80,.6);animation:empulse 1s infinite alternate}.emerg b{display:block;font-size:16px}.emerg span{font-size:14px}.emerg .b{background:#fff;color:#b0001a;flex:0 0 auto;width:auto;padding:10px 14px}
+@keyframes empulse{from{box-shadow:0 0 10px rgba(255,60,80,.4)}to{box-shadow:0 0 34px rgba(255,60,80,.9)}}
+.rbar{margin:6px 0 4px;position:relative;padding-bottom:16px}.rseg{display:flex;height:10px;border-radius:6px;overflow:hidden}.rseg i{flex:1}.rseg .r{background:var(--bad)}.rseg .o{background:var(--warn)}.rseg .g{background:var(--ok)}.rlab span{position:absolute;top:13px;transform:translateX(-50%);font-size:11px;color:var(--mut)}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
 <main>
+<div id="emerg" class="emerg" style="display:none"><div><b>⚠ NOTFALL</b><span id="emergT"></span></div><button class="b" id="emergBtn" onclick="emergMute()">Ton aus</button></div>
 <div class="alert" id="alarm"></div>
 <div class="warnbox" id="reboot">Einige Änderungen (Pins/WLAN/PWM-Frequenz) werden erst nach einem Neustart aktiv. <button class="b p" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Jetzt neu starten</button></div>
 
@@ -422,6 +426,14 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
  <div class="btns"><button class="b p" data-save>Speichern</button></div>
 </div>
 <div class="grid" id="ntcList"></div>
+ <div class="card">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Notfall-Alarm</h2>
+  <div class="row"><label>Notfall-Alarm aktiv</label><input type="checkbox" data-k="emerg.enabled"></div>
+  <div class="row"><label>Futter zu warm ab</label><div class="in"><input type="number" data-k="emerg.temp" min="-10" max="40" step="0.5"><span class="unit">°C</span></div></div>
+  <div class="row"><label>Peltier kühlt nicht: Volllast ohne Wirkung seit</label><div class="in"><input type="number" data-k="emerg.failMin" min="0" max="240" step="1"><span class="unit">min</span></div></div>
+  <div class="mut">Notfall bei: Kältekammer ab der eingestellten Temperatur, Übertemperatur der Warmseite, Fühlerfehler, Peltier gesperrt (Lüfter steht) oder wenn das Peltier lange auf Volllast läuft und die Kammer trotzdem mehr als 3 °C über dem Soll bleibt (0 = diese Prüfung aus). Gilt nur bei eingeschalteter Kühlung. Dann: Sirene in der App/Weboberfläche, Benachrichtigung mit Alarmton und – falls angeschlossen – der Summer (Pin unter GPIO).</div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
 </section>
 
 <!-- ============================================================ LEDs -->
@@ -430,7 +442,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 <div class="grid">
  <div class="card">
   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LED-Panels (WS2812B)</h2>
-  <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option><option value="6">Welle</option><option value="7">Eisglitzern</option><option value="8">Farbwechsel</option></select></div>
+  <div class="row"><label>Modus</label><select data-k="led.mode" data-n><option value="0">Aus</option><option value="1">Feste Farbe</option><option value="2">Regenbogen</option><option value="3">Atmen</option><option value="4">Statusanzeige</option><option value="5">Temperatur (Fühler 1)</option><option value="6">Welle</option><option value="7">Eisglitzern</option><option value="8">Farbwechsel</option><option value="9">Ozean (Lichtspiel)</option><option value="10">Polarlicht</option><option value="11">Komet</option><option value="12">Sternenhimmel</option><option value="13">Abendrot</option></select></div>
   <canvas id="ledPv" class="ledpv"></canvas>
   <div class="mut" id="ledDesc"></div>
   <div class="row" id="ledColRow"><label>Farbe</label><input type="color" data-k="led.color" data-t="color"></div>
@@ -495,6 +507,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <tr><td>Lüfter Tacho (optional)</td><td><select class="pin" data-kind="in" data-k="fan.tachoPin"></select></td></tr>
   <tr><td>Ausgang L+/L− (J10-3 S_LED)</td><td><select class="pin" data-kind="out" data-k="aux.pin"></select></td></tr>
   <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
+  <tr><td>Summer Notfall (aktiver Buzzer)</td><td><select class="pin" data-kind="out" data-k="emerg.pin"></select></td></tr>
  </table>
  <div class="pinwarn" id="pinWarn"></div>
  <div class="btns"><button class="b p" onclick="savePins()">Speichern &amp; neu starten</button></div>
@@ -535,22 +548,31 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="row"><label>Abdunkeln <b id="bgDimV"></b></label><input type="range" id="bgDim" min="0" max="90" oninput="bgSet()"></div>
   <div class="row"><label>Weichzeichnen <b id="bgBlurV"></b></label><input type="range" id="bgBlur" min="0" max="20" oninput="bgSet()"></div>
   <div class="row"><label>Luftblasen anzeigen</label><input type="checkbox" id="bgSea" onchange="bgSet()"></div>
+  <div class="row"><label>Durchsichtigkeit der Felder <b id="glassV"></b></label><input type="range" id="glass" min="0" max="100" oninput="bgSet()"></div>
   <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
   <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
  </div>
  <div class="card" id="rangeCard" style="display:none">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4M17 12h4M7 8h10v8H7z"/></svg>Farbbereiche Weitere Geräte</h2>
-  <div class="mut">In der Übersicht: <b style="color:var(--ok)">grün</b> im optimalen Bereich, <b style="color:var(--warn)">orange</b> knapp daneben, <b style="color:var(--bad)">rot</b> unter „Rot unter“ bzw. über „Rot über“.</div>
+  <div class="mut">Die vier Grenzen ergeben fünf Bereiche: <b style="color:var(--bad)">rot</b> unter „Rot unter“, <b style="color:var(--warn)">orange</b> von „Rot unter“ bis „Grün von“, <b style="color:var(--ok)">grün</b> von „Grün von“ bis „Grün bis“, <b style="color:var(--warn)">orange</b> bis „Rot über“, darüber <b style="color:var(--bad)">rot</b>. Rot löst eine Benachrichtigung aus.</div>
   <h3>KH</h3>
-  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.khRL" min="0" step="0.1"><span class="unit">dKH</span></div></div>
-  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.khL" min="0" step="0.1"><span class="unit">dKH</span></div></div>
-  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.khH" min="0" step="0.1"><span class="unit">dKH</span></div></div>
-  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.khRH" min="0" step="0.1"><span class="unit">dKH</span></div></div>
+  <div class="rbar" id="rbar-kh"></div>
+  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.khRL" min="0" step="0.1" oninput="rangeBars()"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.khL" min="0" step="0.1" oninput="rangeBars()"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.khH" min="0" step="0.1" oninput="rangeBars()"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.khRH" min="0" step="0.1" oninput="rangeBars()"><span class="unit">dKH</span></div></div>
   <h3>PO₄</h3>
-  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.poRL" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
-  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.poL" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
-  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.poH" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
-  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.poRH" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
+  <div class="rbar" id="rbar-po"></div>
+  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.poRL" min="0" step="0.005" oninput="rangeBars()"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.poL" min="0" step="0.005" oninput="rangeBars()"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.poH" min="0" step="0.005" oninput="rangeBars()"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.poRH" min="0" step="0.005" oninput="rangeBars()"><span class="unit">mg/l</span></div></div>
+  <h3 style="text-transform:none">pH</h3>
+  <div class="rbar" id="rbar-ph"></div>
+  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.phRL" min="0" step="0.05" oninput="rangeBars()"><span class="unit">pH</span></div></div>
+  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.phL" min="0" step="0.05" oninput="rangeBars()"><span class="unit">pH</span></div></div>
+  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.phH" min="0" step="0.05" oninput="rangeBars()"><span class="unit">pH</span></div></div>
+  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.phRH" min="0" step="0.05" oninput="rangeBars()"><span class="unit">pH</span></div></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
  <div class="card" id="appCard" style="display:none">
@@ -665,7 +687,7 @@ function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.data
  setP(o,k,v)});return o}
 async function saveCfg(o){try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw 0;setTimeout(loadCfg,700)}catch(e){toast('Speichern fehlgeschlagen')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const root=b.closest('.card');saveCfg(collect(root))});
-async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill();if(typeof reefLast!='undefined'&&reefLast)reefUpdate(reefLast)}catch(e){setTimeout(loadCfg,2000)}}
+async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill();rangeBars();if(typeof reefLast!='undefined'&&reefLast)reefUpdate(reefLast)}catch(e){setTimeout(loadCfg,2000)}}
 
 // ---------------------------------------------------------------- Aktionen
 const radio=n=>+($(`input[name=${n}]:checked`).value);
@@ -725,7 +747,7 @@ async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');r
 
 // ---------------------------------------------------------------- Status
 function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+'%';e.style.width=Math.abs(v)/2+'%'}
-function render(){const s=S;$('#conn').classList.add('on');
+function render(){const s=S;emergShow(s.emerg);$('#conn').classList.add('on');
  $('#clock').textContent=s.timeValid?s.time.slice(11,16):'--:--';
  $('#phT').textContent=s.phaseText+(s.doseMl?` · ${f(s.doseMl)} ml`:'');$('#phB').textContent=s.phaseText;$('#phB').className='badge'+(s.phase!='idle'?' ok':'');
  $('#phBar').style.width=(s.progress*100)+'%';const busy=s.phase!='idle';ring('#feedRing',busy?s.progress:0);$('#feedBtn').classList.toggle('busy',busy);$('#feedLbl').textContent=busy?Math.round(s.progress*100)+' %':'Füttern';
@@ -755,10 +777,10 @@ function render(){const s=S;$('#conn').classList.add('on');
  if(s.cal.done){const c=calCard(s.cal.dir);$('.calRes',c).textContent=`Lauf beendet nach ${f(s.cal.sec,1)} s – gemessene Menge eintragen und speichern.`}
  if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}
 // ---------- LED-Live-Vorschau (gleiche Formeln wie ledsUpdate() in der Firmware)
-const LEDH=['Alle LEDs aus.','Eine feste Farbe.','Ein Regenbogen läuft über die Panels.','Die Farbe wird langsam heller und dunkler.','Farbe zeigt den Zustand: grün = OK, gelb = Vorrat niedrig, blau = Pumpe manuell, cyan blinkend = Setup-WLAN.','Farbe nach der Temperatur von Fühler 1: blau = kalt (Untergrenze) bis rot = warm (Obergrenze).','Helle Wellen ziehen in der gewählten Farbe über die Panels.','Gedimmte Grundfarbe, einzelne LEDs funkeln eisweiß.','Alle LEDs wechseln gemeinsam langsam durch alle Farben.'];
-const COLM=[1,3,6,7],SPDM=[2,3,6,7,8],DENM=[2,6,7];
+const LEDH=['Alle LEDs aus.','Eine feste Farbe.','Ein Regenbogen läuft über die Panels.','Die Farbe wird langsam heller und dunkler.','Farbe zeigt den Zustand: grün = OK, gelb = Vorrat niedrig, blau = Pumpe manuell, cyan blinkend = Setup-WLAN.','Farbe nach der Temperatur von Fühler 1: blau = kalt (Untergrenze) bis rot = warm (Obergrenze).','Helle Wellen ziehen in der gewählten Farbe über die Panels.','Gedimmte Grundfarbe, einzelne LEDs funkeln eisweiß.','Alle LEDs wechseln gemeinsam langsam durch alle Farben.','Lichtspiel wie Sonnenlicht im Wasser: tiefblau mit wandernden hellen Kaustik-Flecken.','Grüne und violette Schleier ziehen wie Nordlichter über die Panels.','Ein heller Kopf mit Schweif in der gewählten Farbe läuft über alle LEDs.','Dunkles Nachtblau, einzelne Sterne funkeln warmweiß.','Warmer Verlauf von orange (unten) nach violett (oben), der sanft atmet.'];
+const COLM=[1,3,6,7,11],SPDM=[2,3,6,7,8,9,10,11,12,13],DENM=[2,6,7,9,10,11,12];
 function hsv(h){h=(((h|0)%65536)+65536)%65536/65536*6;const i=Math.floor(h),f=h-i,q=1-f;return[[1,f,0],[q,1,0],[0,1,f],[0,q,1],[f,0,1],[1,0,q]][i%6].map(v=>v*255)}
-function ledPix(m,i,n,t,col,sp,dn){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f);
+function ledPix(m,i,n,t,col,sp,dn){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f),mix=(a,b,f)=>a.map((v,j)=>v+(b[j]-v)*Math.min(1,Math.max(0,f)));
  switch(m){case 1:return col;
  case 2:return hsv(Math.floor(t*10*sp)+Math.floor(i*65536*dn/n));
  case 3:return dim(col,.15+.85*(.5+.5*Math.sin(ts*1.6*sp)));
@@ -766,7 +788,12 @@ function ledPix(m,i,n,t,col,sp,dn){const ts=t/1000,dim=(c,f)=>c.map(v=>v*f);
  case 5:{const e=S&&S.ntc&&S.ntc[0],k=C&&C.ntc&&C.ntc[0];if(!e||e.fault||e.t==null)return(t/500|0)&1?[128,128,128]:[0,0,0];const lo=k?k.tMin:0,hi=k?k.tMax:10,f=hi>lo?Math.min(1,Math.max(0,(e.t-lo)/(hi-lo))):.5;return hsv(Math.floor(43690*(1-f)))}
  case 6:{const r=((i%64)/8)|0,c=i%8,f=.1+.9*(.5+.5*Math.sin((r*.9+c*.35)*dn-ts*2.5*sp));return dim(col,f*f)}
  case 7:{const h=Math.imul(i,2654435761)>>>0,ph=((h>>>16)&65535)/65536*6.2832,fr=1.2+((h>>>8)&255)/255*1.5;let x=.5+.5*Math.sin(ts*sp*fr+ph);x=x**(8/dn);const b=dim(col,.25);return[b[0]+(200-b[0])*x,b[1]+(230-b[1])*x,b[2]+(255-b[2])*x]}
- case 8:return hsv(Math.floor(t*4*sp));}
+ case 8:return hsv(Math.floor(t*4*sp));
+ case 9:{const r=((i%64)/8)|0,X=(i/64|0)*8+i%8,v=Math.sin(X*.55*dn+ts*1.3*sp)+Math.sin(r*.7*dn-ts*1.1*sp)+Math.sin((X+r)*.4*dn+ts*.7*sp);let f=(v+3)/6;f=f*f*f;return mix([0,20,80],[120,220,255],f)}
+ case 10:{const r=((i%64)/8)|0,X=(i/64|0)*8+i%8,b=.5+.5*Math.sin(r*.8+X*.3*dn+ts*1.2*sp+Math.sin(X*.4+ts*sp)),hf=.5+.5*Math.sin(X*.15*dn-ts*.4*sp);return hsv(Math.floor(21845+hf*28000)).map(v=>v*b*b)}
+ case 11:{const pos=(ts*8*sp)%n,tail=3+12/dn,d=((pos-i+n)%n+n)%n;if(d<1)return mix(col,[255,255,255],.6);if(d<tail){const f=1-d/tail;return dim(col,f*f)}return[0,0,0]}
+ case 12:{const h=Math.imul(i,2654435761)>>>0;let c=[0,2,12];if(((h>>>4)&255)<40*dn){const ph=((h>>>16)&65535)/65536*6.2832,fr=.6+((h>>>8)&255)/255,x=.5+.5*Math.sin(ts*sp*fr+ph);c=mix(c,[255,244,224],.15+.85*x*x*x)}return c}
+ case 13:{const r=((i%64)/8)|0,f=Math.min(1,Math.max(0,r/7+.25*Math.sin(ts*.3*sp+(i/64|0)*.8)));return mix([255,120,20],[80,20,120],f)}}
  return[0,0,0]}
 let ledLastM=-1;
 function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv||!$('#t-led').classList.contains('act'))return;
@@ -788,14 +815,26 @@ function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv|
 }
 requestAnimationFrame(ledFrame);
 
+// ---------- Notfall: Banner und Sirene (solange die Seite offen ist)
+let emAud=null,emOsc=null,emTimer=null,emMuted=false;
+function emergSound(on){if(on&&!emTimer){try{emAud=emAud||new (window.AudioContext||window.webkitAudioContext)();emAud.resume&&emAud.resume();
+  const g=emAud.createGain();g.gain.value=.25;g.connect(emAud.destination);emOsc=emAud.createOscillator();emOsc.type='square';emOsc.connect(g);emOsc.start();
+  let hi=0;emTimer=setInterval(()=>{hi^=1;emOsc.frequency.setValueAtTime(hi?1040:740,emAud.currentTime)},420)}catch(e){}}
+ if(!on&&emTimer){clearInterval(emTimer);emTimer=null;try{emOsc.stop()}catch(e){}emOsc=null}}
+function emergShow(e){const on=!!(e&&e.on);$('#emerg').style.display=on?'':'none';if(!on){emMuted=false;emergSound(false);return}
+ $('#emergT').textContent=e.text;$('#emergBtn').style.display=e.ack||emMuted?'none':'';emergSound(!e.ack&&!emMuted)}
+function emergMute(){emMuted=true;emergSound(false);$('#emergBtn').style.display='none';cmd({cmd:'emergAck'})}
+document.addEventListener('click',()=>{if(emAud&&emAud.state=='suspended')emAud.resume()});
 // ---------- Eigenes Hintergrundbild (nur lokal im Browser gespeichert)
 const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
-function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg');
+function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg'),gl=+(lsg('ffGlass')??45),ga=(100-gl)/100,rs=document.documentElement.style;
+ rs.setProperty('--glass',`rgba(14,46,66,${ga})`);rs.setProperty('--glass2',`rgba(8,30,45,${Math.min(1,ga*1.27)})`);rs.setProperty('--gblur',Math.round(14*ga)+'px');
+ if($('#glass')){$('#glass').value=gl;$('#glassV').textContent=gl+' %'}
  el.style.display=d?'':'none';if(d){el.firstChild.style.backgroundImage=`url(${d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
  const sv=$('#sea');if(sv)sv.style.display=sea?'':'none';
  const pv=$('#bgPrev');if(pv){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${d})`:''}
  if($('#bgDim')){$('#bgDim').value=dim;$('#bgBlur').value=blur;$('#bgSea').checked=sea;$('#bgDimV').textContent=dim+' %';$('#bgBlurV').textContent=blur?blur+' px':'aus'}}
-function bgSet(){lss('ffBgDim',$('#bgDim').value);lss('ffBgBlur',$('#bgBlur').value);lss('ffBgSea',$('#bgSea').checked?'1':'0');bgApply()}
+function bgSet(){lss('ffGlass',$('#glass').value);lss('ffBgDim',$('#bgDim').value);lss('ffBgBlur',$('#bgBlur').value);lss('ffBgSea',$('#bgSea').checked?'1':'0');bgApply()}
 function bgClear(){lss('ffBg',null);bgApply();toast('Standard-Hintergrund')}
 function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const img=new Image();
  img.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
@@ -814,8 +853,10 @@ function reefUpdate(j){reefLast=j;if(j&&j.devices)setTimeout(devList,0);const a=
  $('#reefT').innerHTML=h;$('#reefB').textContent=w?'prüfen':'';$('#reefB').className='badge'+(w?' warn':'');
  $('#reefS').textContent=j.time?'Stand '+new Date(j.time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' · Antippen öffnet die Weboberfläche':''}
 // Farbstufe: -1 neutral, 0 grün, 1 orange, 2 rot (Grenzen aus der Konfiguration)
-function reefLv(x){const g=typeof C!='undefined'&&C&&C.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':null;if(!p)return -1;
+function reefLv(x){const g=typeof C!='undefined'&&C&&C.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
  const n=x.n;if(n<g[p+'RL']||n>g[p+'RH'])return 2;if(n<g[p+'L']||n>g[p+'H'])return 1;return 0}
+function rangeBars(){const fm=v=>String(v).replace('.',',');['kh','po','ph'].forEach(p=>{const el=$('#rbar-'+p);if(!el)return;const v=['RL','L','H','RH'].map(k=>$(`[data-k="range.${p}${k}"]`).value);
+ el.innerHTML='<div class="rseg"><i class="r"></i><i class="o"></i><i class="g"></i><i class="o"></i><i class="r"></i></div><div class="rlab">'+v.map((x,i)=>`<span style="left:${(i+1)*20}%">${fm(x)}</span>`).join('')+'</div>'})}
 // Weitere Geräte im Mehr-Menü
 const DEVIC={multimate:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',reefmanager:'<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',led:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'};
 function devNav(list){$$('.dev').forEach(e=>e.parentNode.removeChild(e));if(list.length){const h=document.createElement('div');h.className='dev devh';h.textContent='Weitere Geräte';$('#more').appendChild(h)}

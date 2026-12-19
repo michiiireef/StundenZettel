@@ -58,4 +58,13 @@ class Prefs(ctx: Context) {
     var reefJson: String?
         get() = p.getString("reef", null)
         set(v) = p.edit().putString("reef", v).apply()
+
+    /** Farbbereiche (range) aus der Frostfutter-Konfiguration, für Benachrichtigungen im Hintergrund */
+    var rangeJson: String?
+        get() = p.getString("range", null)
+        set(v) = p.edit().putString("range", v).apply()
+
+    var reefReported: Set<String>
+        get() = p.getStringSet("reefRep", emptySet()) ?: emptySet()
+        set(v) = p.edit().putStringSet("reefRep", v).apply()
 }

@@ -147,6 +147,13 @@ struct Config {
   // rot unter RL, orange bis L, grün L..H, orange bis RH, rot darüber
   float khRL, khL, khH, khRH;
   float poRL, poL, poH, poRH;
+  float phRL, phL, phH, phRH;
+
+  // --- Notfall-Alarm (Futter zu warm / Peltier kühlt nicht)
+  bool     emergEnabled;
+  float    emergTemp;     // Kältekammer ab dieser Temperatur = Notfall
+  uint16_t coolFailMin;   // Peltier volle Leistung ohne Wirkung so lange = Notfall (0 = aus)
+  int8_t   buzzerPin;     // aktiver Summer, -1 = keiner
 };
 
 extern Config cfg;

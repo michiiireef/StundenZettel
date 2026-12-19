@@ -359,6 +359,7 @@ class MainActivity : Activity() {
     private fun restartSearch() {
         stopSearch()
         found.clear()
+        newFound = 0
         devices.removeAllViews()
         searching.visibility = View.VISIBLE
         searchText.text = "Suche Geräte im WLAN …"
@@ -370,9 +371,11 @@ class MainActivity : Activity() {
         ui.postDelayed({
             if (discovery === d) {
                 searching.visibility = View.GONE
-                searchText.text = if (found.isEmpty())
-                    "Nichts gefunden. Gleiches WLAN? Sonst Adresse unten eingeben oder „+ Hinzufügen“."
-                else "${found.size} gefunden"
+                searchText.text = when {
+                    newFound > 0 -> "$newFound neue gefunden"
+                    found.isNotEmpty() -> "Keine neuen Geräte – alle gefundenen sind schon gespeichert."
+                    else -> "Nichts gefunden. Gleiches WLAN? Sonst Adresse unten eingeben oder „+ Hinzufügen“."
+                }
             }
         }, 12000)
     }
@@ -397,9 +400,13 @@ class MainActivity : Activity() {
         ).apply { bottomMargin = dp(7) }
     }
 
+    private var newFound = 0
+
     private fun addDevice(name: String, url: String, ff: Boolean) {
         if (discovery == null || !found.add(url)) return
         val saved = (0 until prefs.savedDevices.length()).any { prefs.savedDevices.getJSONObject(it).optString("url") == url }
+        if (saved) return  // steht schon unter „Meine Geräte“
+        newFound++
         val b = if (ff) deviceButton("🐟  $name\n$url", true).apply {
             setOnClickListener {
                 prefs.url = url
@@ -411,7 +418,7 @@ class MainActivity : Activity() {
             setOnClickListener { editDevice(-1, name, url) }
         }
         devices.addView(b)
-        searchText.text = "${found.size} im WLAN gefunden"
+        searchText.text = "$newFound neue im WLAN gefunden"
     }
 
     /** Gerät in "Meine Geräte" aufnehmen bzw. aktualisieren (gleiche Adresse = gleiches Gerät). */

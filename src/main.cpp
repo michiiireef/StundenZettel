@@ -28,7 +28,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.3.1"
+#define FW_VERSION "1.4.0"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -93,6 +93,10 @@ static bool     coolOn = false;     // Kühlung angefordert (Hysterese)
 static int      coolPwr = 0;        // Peltier-Leistung %
 static String   coolState = "aus";
 static bool     hotTrip = false;    // Übertemperatur heiße Seite
+static bool     coolFail = false;   // Peltier läuft auf Volllast, Kammer wird aber nicht kalt
+static uint32_t coolHighSince = 0;
+static String   emergText = "";     // Notfall-Grund, leer = kein Notfall
+static bool     emergAck = false;   // Ton quittiert
 static int      fanPct = 0;
 static uint32_t fanKickUntil = 0;
 static uint32_t fanTestUntil = 0;
@@ -458,6 +462,31 @@ static void coolUpdate() {
   }
   coolState = coolDemand ? "kühlt" : "Soll erreicht";
   coolOutput((int)lroundf(pwr));
+
+  // Überwachung: lange volle Leistung, Kammer bleibt deutlich über Soll -> Peltier/Kühlkörper defekt
+  if (coolPwr >= 80 && s.t > cfg.coolSet + 3) {
+    if (!coolHighSince) coolHighSince = now ? now : 1;
+    if (cfg.coolFailMin && now - coolHighSince >= cfg.coolFailMin * 60000UL) coolFail = true;
+  } else {
+    coolHighSince = 0;
+    if (s.t <= cfg.coolSet + 1) coolFail = false;
+  }
+}
+
+// Notfall: Futter zu warm, Peltier aus/gesperrt oder ohne Wirkung. Summer an buzzerPin piept.
+static void emergUpdate(uint32_t now) {
+  String em = "";
+  if (cfg.emergEnabled && cfg.coolEnabled) {
+    NtcState& s = ntcs[cfg.coolSensor];
+    if (hotTrip) em = "Übertemperatur Warmseite – Peltier abgeschaltet";
+    else if (s.fault || isnan(s.t)) em = "Fühlerfehler Kältekammer";
+    else if (s.t >= cfg.emergTemp) em = "Futter zu warm: " + String(s.t, 1) + " °C";
+    else if (coolFail) em = "Peltier kühlt nicht (seit " + String(cfg.coolFailMin) + " min Volllast)";
+    else if (coolState.indexOf("gesperrt") >= 0 || coolState.indexOf("Fehler") >= 0) em = coolState;
+  }
+  if (em.length() && !emergText.length()) emergAck = false;  // neuer Notfall -> Ton wieder an
+  emergText = em;
+  if (cfg.buzzerPin >= 0) digitalWrite(cfg.buzzerPin, (em.length() && !emergAck && ((now / 500) & 1)) ? HIGH : LOW);
 }
 
 // ---------------------------------------------------------------- Lüfter Warmseite
@@ -535,6 +564,14 @@ static void ledsApplyCfg() {
 static uint32_t dimColor(uint32_t c, float f) {
   uint8_t r = ((c >> 16) & 0xFF) * f, g = ((c >> 8) & 0xFF) * f, b = (c & 0xFF) * f;
   return Adafruit_NeoPixel::Color(r, g, b);
+}
+
+static uint32_t mixColor(uint32_t a, uint32_t b, float f) {
+  f = constrain(f, 0.0f, 1.0f);
+  uint8_t r = ((a >> 16) & 0xFF) + (((int)((b >> 16) & 0xFF) - (int)((a >> 16) & 0xFF)) * f);
+  uint8_t g = ((a >> 8) & 0xFF) + (((int)((b >> 8) & 0xFF) - (int)((a >> 8) & 0xFF)) * f);
+  uint8_t bb = (a & 0xFF) + (((int)(b & 0xFF) - (int)(a & 0xFF)) * f);
+  return Adafruit_NeoPixel::Color(r, g, bb);
 }
 
 static bool ledScheduleOn() {
@@ -640,6 +677,55 @@ static void ledsUpdate() {
       break;
     case 8:  // Farbwechsel: alle LEDs gemeinsam durch alle Farben
       strip.fill(strip.gamma32(Adafruit_NeoPixel::ColorHSV((uint16_t)(uint32_t)(now * 4 * sp))));
+      break;
+    case 9:  // Ozean: Lichtspiel (Kaustik) wie Sonnenlicht im Wasser
+      for (int i = 0; i < n; i++) {
+        int r = (i % 64) / 8, x = (i / 64) * 8 + i % 8;
+        float v = sinf(x * 0.55f * dn + ts * 1.3f * sp) + sinf(r * 0.7f * dn - ts * 1.1f * sp) + sinf((x + r) * 0.4f * dn + ts * 0.7f * sp);
+        float f = (v + 3) / 6;
+        f = f * f * f;
+        strip.setPixelColor(i, mixColor(0x001450, 0x78DCFF, f));
+      }
+      break;
+    case 10:  // Polarlicht: grün-violette Schleier ziehen über die Panels
+      for (int i = 0; i < n; i++) {
+        int r = (i % 64) / 8, x = (i / 64) * 8 + i % 8;
+        float b = 0.5f + 0.5f * sinf(r * 0.8f + x * 0.3f * dn + ts * 1.2f * sp + sinf(x * 0.4f + ts * sp));
+        float hf = 0.5f + 0.5f * sinf(x * 0.15f * dn - ts * 0.4f * sp);
+        uint16_t h = (uint16_t)(21845 + hf * 28000);
+        strip.setPixelColor(i, Adafruit_NeoPixel::ColorHSV(h, 255, (uint8_t)(255 * b * b)));
+      }
+      break;
+    case 11: {  // Komet: heller Kopf mit Schweif in der gewählten Farbe
+      float pos = fmodf(ts * 8 * sp, (float)n), tail = 3 + 12 / dn;
+      for (int i = 0; i < n; i++) {
+        float d = fmodf(pos - i + n, (float)n);
+        if (d < 1) strip.setPixelColor(i, mixColor(cfg.ledColor, 0xFFFFFF, 0.6f));
+        else if (d < tail) {
+          float f = 1 - d / tail;
+          strip.setPixelColor(i, dimColor(cfg.ledColor, f * f));
+        }
+      }
+      break;
+    }
+    case 12:  // Sternenhimmel: dunkles Nachtblau, Sterne funkeln
+      for (int i = 0; i < n; i++) {
+        uint32_t h = (uint32_t)i * 2654435761UL;
+        uint32_t c = 0x00020C;
+        if ((float)((h >> 4) & 0xFF) < 40 * dn) {
+          float ph = ((h >> 16) & 0xFFFF) / 65536.0f * 6.2832f, fr = 0.6f + ((h >> 8) & 0xFF) / 255.0f;
+          float s = 0.5f + 0.5f * sinf(ts * sp * fr + ph);
+          c = mixColor(c, 0xFFF4E0, 0.15f + 0.85f * s * s * s);
+        }
+        strip.setPixelColor(i, c);
+      }
+      break;
+    case 13:  // Abendrot: warmer Verlauf von orange (unten) nach violett (oben), atmet sanft
+      for (int i = 0; i < n; i++) {
+        int r = (i % 64) / 8;
+        float f = constrain(r / 7.0f + 0.25f * sinf(ts * 0.3f * sp + (i / 64) * 0.8f), 0.0f, 1.0f);
+        strip.setPixelColor(i, mixColor(0xFF7814, 0x501478, f));
+      }
       break;
     case 4: {  // Status
       uint32_t c = 0x00A000;                   // OK: grün
@@ -808,6 +894,8 @@ static void handleCommand(const String& body) {
     stats.todayMl = 0;
     stats.total = 0;
     saveStats();
+  } else if (c == "emergAck") {
+    emergAck = true;
   } else if (c == "fanTest") {
     fanTestUntil = millis() + 5000;
   } else if (c == "ledTest") {
@@ -915,6 +1003,10 @@ static void buildStatus() {
   c["sec"] = cal.sec;
 
   d["alarm"] = alarmActive;
+  JsonObject emo = d["emerg"].to<JsonObject>();
+  emo["on"] = emergText.length() > 0;
+  emo["text"] = emergText;
+  emo["ack"] = emergAck;
   d["msg"] = msg;
   d["msgId"] = msgId;
   d["rebootNeeded"] = rebootNeeded;
@@ -1217,6 +1309,10 @@ void setup() {
     pwmWrite(cfg.fanPin, CH_FAN, cfg.fanInvert ? 255 : 0);
   }
   if (cfg.buttonPin >= 0) pinMode(cfg.buttonPin, cfg.buttonPin >= 34 ? INPUT : INPUT_PULLUP);
+  if (cfg.buzzerPin >= 0 && cfg.buzzerPin < 34) {
+    pinMode(cfg.buzzerPin, OUTPUT);
+    digitalWrite(cfg.buzzerPin, LOW);
+  } else cfg.buzzerPin = -1;
   for (int i = 0; i < MAX_NTC; i++)
     if (cfg.ntc[i].enabled && cfg.ntc[i].pin >= 0) {
       pinMode(cfg.ntc[i].pin, INPUT);
@@ -1277,6 +1373,8 @@ void loop() {
     alarmActive = false;
     for (int i = 0; i < MAX_NTC; i++) alarmActive |= ntcs[i].alarm;
     alarmActive |= hotTrip;
+    emergUpdate(now);
+    alarmActive |= emergText.length() > 0;
     resLow = cfg.reservoirMl > 0 && stats.remaining < cfg.warnMl;
     bleUpdate(now);
   }

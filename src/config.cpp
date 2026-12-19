@@ -122,6 +122,14 @@ void configDefaults(Config& c) {
   c.poL = 0.03f;
   c.poH = 0.08f;
   c.poRH = 0.15f;
+  c.phRL = 7.8f;
+  c.phL = 8.0f;
+  c.phH = 8.3f;
+  c.phRH = 8.5f;
+  c.emergEnabled = true;
+  c.emergTemp = 8.0f;
+  c.coolFailMin = 20;
+  c.buzzerPin = -1;
   c.ledOrder = 0;
   c.ledDoseFx = true;
   c.ledAlarmFx = true;
@@ -276,6 +284,15 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   rg["poL"] = c.poL;
   rg["poH"] = c.poH;
   rg["poRH"] = c.poRH;
+  rg["phRL"] = c.phRL;
+  rg["phL"] = c.phL;
+  rg["phH"] = c.phH;
+  rg["phRH"] = c.phRH;
+  JsonObject em = o["emerg"].to<JsonObject>();
+  em["enabled"] = c.emergEnabled;
+  em["temp"] = c.emergTemp;
+  em["failMin"] = c.coolFailMin;
+  em["pin"] = c.buzzerPin;
   l["color"] = c.ledColor;
   l["order"] = c.ledOrder;
   l["doseFx"] = c.ledDoseFx;
@@ -482,6 +499,17 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(rg["poL"], c.poL, 0, 5);
     rdClamp(rg["poH"], c.poH, 0, 5);
     rdClamp(rg["poRH"], c.poRH, 0, 5);
+    rdClamp(rg["phRL"], c.phRL, 0, 14);
+    rdClamp(rg["phL"], c.phL, 0, 14);
+    rdClamp(rg["phH"], c.phH, 0, 14);
+    rdClamp(rg["phRH"], c.phRH, 0, 14);
+  }
+  JsonObjectConst em = o["emerg"].as<JsonObjectConst>();
+  if (!em.isNull()) {
+    rd(em["enabled"], c.emergEnabled);
+    rdClamp(em["temp"], c.emergTemp, -10, 40);
+    rdClamp(em["failMin"], c.coolFailMin, 0, 240);
+    rdPin(em["pin"], c.buzzerPin, reboot);
   }
 
   JsonObjectConst l = o["led"].as<JsonObjectConst>();
@@ -489,7 +517,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdPin(l["pin"], c.ledPin, reboot);
     rdClamp(l["count"], c.ledCount, 0, 1024);
     rdClamp(l["brightness"], c.ledBrightness, 0, 255);
-    rdClamp(l["mode"], c.ledMode, 0, 8);
+    rdClamp(l["mode"], c.ledMode, 0, 13);
     rdClamp(l["speed"], c.ledSpeed, 1, 10);
     rdClamp(l["density"], c.ledDensity, 1, 10);
     rdClamp(l["color"], c.ledColor, 0, 0xFFFFFF);

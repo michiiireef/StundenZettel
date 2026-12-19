@@ -150,3 +150,7 @@ Selbst bauen: Ordner `android/` in Android Studio öffnen, oder `cd android && .
 
 Auf dem Startbildschirm der App gibt es „Meine Geräte“. Mit „+ Hinzufügen“ trägst du Name und IP-Adresse ein (z.B. ReefManager, MultiMate, FlowManager, LED-Firmware). Geräte mit Weboberfläche, die die WLAN-Suche findet, erscheinen unter der Suche und lassen sich antippen und speichern. Antippen öffnet die Weboberfläche des Geräts in der App, lange drücken = bearbeiten/entfernen.
 Bei MultiMate (z.B. KH-Messgerät) und ReefManager liest die App außerdem die Messwerte über die lokale Geräte-API (`/api/kh/status`, `/api/po4/status`, `/api/temperature/status`, `/api/ph/live`, `/api/containers`; dieselben Adressen nutzt die Home-Assistant-Karte „reefmanager-diy-card“) und zeigt sie in der Geräteliste, in der Übersicht unter „Weitere Geräte“ und auf Wunsch im Widget. Die LED-Firmware hat dafür keine bekannte Schnittstelle, sie wird nur als Weboberfläche angeboten.
+
+## Notfall-Alarm
+
+Unter Temperatur → „Notfall-Alarm“: Notfall, wenn die Kältekammer die eingestellte Temperatur erreicht, die Warmseite überhitzt, ein Fühler ausfällt, das Peltier gesperrt ist (Lüfter steht) oder es lange auf Volllast läuft, ohne dass die Kammer kalt wird. Dann: rotes Banner mit Sirene in App/Weboberfläche, Benachrichtigung mit Alarmton (Kanal „Notfall“) und optional ein aktiver Summer an einem freien GPIO (GPIO-Tabelle, „Summer Notfall“).

@@ -41,7 +41,7 @@ object Reef {
         if (kh != null && kh.has("last_kh")) {
             out.put("kind", "multimate")
             num(kh, "last_kh")?.let { item(items, "KH", "${fmt(it, 2)} dKH", key = "kh", n = it) }
-            if (kh.optBoolean("ph_enabled")) num(kh, "last_ph")?.let { item(items, "pH", fmt(it, 2)) }
+            if (kh.optBoolean("ph_enabled")) num(kh, "last_ph")?.let { item(items, "pH", fmt(it, 2), key = "ph", n = it) }
             num(Net.getJson(url, "/api/po4/status", 3000), "last_po4")?.let { item(items, "PO₄", "${fmt(it, 3)} mg/l", key = "po4", n = it) }
             Net.getJson(url, "/api/containers", 3000)?.let {
                 container(items, "Reagenz", it.optJSONObject("reagent"), false)
@@ -57,7 +57,7 @@ object Reef {
                     num(c, "currentTemp")?.let { item(items, c.optString("name").ifEmpty { "Temperatur" }, "${fmt(it, 1)} °C") }
                 }
                 Net.getJson(url, "/api/ph/live", 3000)?.let { p ->
-                    if (p.optBoolean("success")) num(p, "ph")?.let { item(items, "pH", fmt(it, 2)) }
+                    if (p.optBoolean("success")) num(p, "ph")?.let { item(items, "pH", fmt(it, 2), key = "ph", n = it) }
                 }
                 Net.getJson(url, "/api/containers", 3000)?.optJSONArray("containers")?.let { a ->
                     for (i in 0 until a.length()) {

@@ -27,6 +27,9 @@ class AlarmJob : JobService() {
                 val s = url?.let { Net.status(it, 5000, net) }
                 if (Prefs(this).notify) check(this, s, onWifi(this, net))
                 if (StatusWidget.hasWidgets(this)) StatusWidget.refresh(this, net, s)
+                if (Prefs(this).notify) checkReef(this, url)
+                // Bei Notfall schneller erneut prüfen
+                if (s?.optJSONObject("emerg")?.optBoolean("on") == true) scheduleQuick(this)
             }
             jobFinished(params, false)
         }.start()
@@ -101,6 +104,9 @@ class AlarmJob : JobService() {
         /** Schlüssel -> (Titel, Text) aller aktuellen Probleme. */
         fun problems(s: JSONObject): Map<String, Pair<String, String>> {
             val out = LinkedHashMap<String, Pair<String, String>>()
+            s.optJSONObject("emerg")?.let { e ->
+                if (e.optBoolean("on")) out["emerg"] = "NOTFALL Frostfutter-Automat" to e.optString("text")
+            }
             s.optJSONArray("ntc")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val n = arr.getJSONObject(i)
@@ -122,7 +128,78 @@ class AlarmJob : JobService() {
             return out
         }
 
+        private const val CHANNEL_EMERG = "notfall"
+
+        /** Notfall: eigener Kanal mit Alarmton (Wecker-Lautstärke), Ton wiederholt sich bis zum Öffnen/Wegwischen. */
+        private fun notifyEmergency(ctx: Context, title: String, text: String) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            val ch = NotificationChannel(CHANNEL_EMERG, "Notfall (Alarmton)", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Futter zu warm oder Peltier kühlt nicht"
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
+                setBypassDnd(true)
+            }
+            nm.createNotificationChannel(ch)
+            val open = PendingIntent.getActivity(
+                ctx, 0, Intent(ctx, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = Notification.Builder(ctx, CHANNEL_EMERG)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setColor(0xFFFF3B4E.toInt())
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            n.flags = n.flags or Notification.FLAG_INSISTENT
+            runCatching { nm.notify("emerg".hashCode(), n) }
+        }
+
+        /** KH/PO4/pH der anderen Geräte: Benachrichtigung, wenn ein Wert im roten Bereich liegt. */
+        fun checkReef(ctx: Context, url: String?) {
+            val p = Prefs(ctx)
+            val devs = p.savedDevices
+            if ((0 until devs.length()).none { devs.getJSONObject(it).optString("kind") != "ff" }) return
+            url?.let { Net.getJson(it, "/api/config", 5000)?.optJSONObject("range")?.let { r -> p.rangeJson = r.toString() } }
+            val range = p.rangeJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+            val data = runCatching { JSONObject(Reef.readAll(ctx)).optJSONArray("devices") }.getOrNull() ?: return
+            val now = HashSet<String>()
+            val names = mapOf("kh" to ("kh" to "KH"), "po4" to ("po" to "PO₄"), "ph" to ("ph" to "pH"))
+            for (i in 0 until data.length()) {
+                val d = data.getJSONObject(i)
+                val items = d.optJSONArray("items") ?: continue
+                for (j in 0 until items.length()) {
+                    val it = items.getJSONObject(j)
+                    val (pre, label) = names[it.optString("k")] ?: continue
+                    if (!it.has("n") || !range.has(pre + "RL")) continue
+                    val v = it.optDouble("n")
+                    val lo = range.optDouble(pre + "RL")
+                    val hi = range.optDouble(pre + "RH")
+                    if (v >= lo && v <= hi) continue
+                    val key = "${d.optString("url")}|${it.optString("k")}"
+                    now += key
+                    if (key !in p.reefReported) notify(
+                        ctx, "reef$key", "$label außerhalb des Bereichs",
+                        "${d.optString("name")}: ${it.optString("v")} – " + if (v < lo) "unter ${fmtN(lo)}" else "über ${fmtN(hi)}"
+                    )
+                }
+            }
+            p.reefReported = now
+        }
+
+        private fun fmtN(v: Double) = v.toString().replace('.', ',').removeSuffix(",0")
+
         private fun notify(ctx: Context, key: String, title: String, text: String) {
+            if (key == "emerg") return notifyEmergency(ctx, title, text)
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Alarme", NotificationManager.IMPORTANCE_HIGH)
