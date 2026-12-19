@@ -424,7 +424,11 @@ bool configFromJson(Config& c, JsonObjectConst o) {
       rd(e["name"], x.name);
       rdPin(e["pin"], x.pin, reboot);
       rdClamp(e["r25"], x.r25, 10, 10000000);
-      rdClamp(e["beta"], x.beta, 100, 20000);
+      // Unplausible B-Werte (z.B. aus einer missglückten Kalibrierung) nicht übernehmen
+      if (!e["beta"].isNull()) {
+        float b = e["beta"].as<float>();
+        if (b >= 1000 && b <= 10000) x.beta = b;
+      }
       rdClamp(e["rSeries"], x.rSeries, 10, 10000000);
       rd(e["ntcToGnd"], x.ntcToGnd);
       rdClamp(e["offset"], x.offset, -50, 50);
