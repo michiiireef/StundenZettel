@@ -11,6 +11,7 @@
  *  - Weboberfläche (als App auf dem Handy-Startbildschirm nutzbar), OTA-Update
  */
 #include <Arduino.h>
+#include <algorithm>
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <DNSServer.h>
@@ -28,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.4.1"
+#define FW_VERSION "1.4.2"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -334,10 +335,24 @@ static void ntcUpdate() {
       s = NtcState();
       continue;
     }
+    // Messungen über ca. 2 ms verteilen (mehrere PWM-Perioden von Peltier/Lüfter), sortieren und
+    // nur die mittlere Hälfte mitteln: Ausreißer durch Störspitzen (PWM, WLAN) fallen so heraus.
+    int ns = constrain((int)cfg.adcSamples, 1, 64);
+    uint16_t smp[64];
+    for (int k = 0; k < ns; k++) {
+      smp[k] = analogReadMilliVolts(c.pin);
+      if (ns > 1) delayMicroseconds(37);
+    }
+    std::sort(smp, smp + ns);
+    int lo = ns / 4, hi = ns - ns / 4;
+    if (hi <= lo) { lo = 0; hi = ns; }
     uint32_t sum = 0;
-    for (int k = 0; k < cfg.adcSamples; k++) sum += analogReadMilliVolts(c.pin);
-    float mv = sum / (float)cfg.adcSamples;
-    s.mv = isnan(s.mv) ? mv : s.mv * 0.7f + mv * 0.3f;  // Glättung
+    for (int k = lo; k < hi; k++) sum += smp[k];
+    float mv = sum / (float)(hi - lo);
+    // Glättung: Zeitkonstante ntcSmoothSec (Aufruf alle 0,5 s); große Sprünge (Fühler gesteckt) sofort übernehmen
+    float a = cfg.ntcSmoothSec ? 0.5f / (cfg.ntcSmoothSec + 0.5f) : 1.0f;
+    if (isnan(s.mv) || fabsf(mv - s.mv) > 400) s.mv = mv;
+    else s.mv += (mv - s.mv) * a;
     float v = s.mv, vcc = cfg.vccMv;
     if (v < 15 || v > min(vcc - 15, 3150.0f)) {  // offen, Kurzschluss oder ADC am Anschlag
       s.fault = true;

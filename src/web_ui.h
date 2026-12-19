@@ -423,7 +423,9 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
             └─ Festwiderstand ─ GND</pre>
  <div class="info">Nur ADC1-Pins verwenden (GPIO 32–39), ADC2 funktioniert bei aktivem WLAN nicht. Festwiderstand ≈ NTC-Widerstand im Arbeitsbereich wählen (bei 10k-NTC im Gefrierbereich z.B. 22k–33k für mehr Auflösung). Optional 100 nF vom GPIO nach GND gegen Rauschen.</div>
  <div class="row"><label>Teilerspannung</label><div class="in"><input type="number" data-k="ntc.vccMv" min="1000" max="5500"><span class="unit">mV</span></div></div>
- <div class="row"><label>Messungen mitteln</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
+ <div class="row"><label>Messungen je Durchgang</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
+ <div class="row"><label>Glättung</label><div class="in"><input type="number" data-k="ntc.smooth" min="0" max="60" step="1"><span class="unit">s</span></div></div>
+ <div class="mut">Je Durchgang werden die Messungen sortiert und nur die mittlere Hälfte gemittelt (Störspitzen fallen heraus). Die Glättung beruhigt die Anzeige zusätzlich: größer = ruhiger, reagiert aber träger. 0 = aus.</div>
  <div class="btns"><button class="b p" data-save>Speichern</button></div>
 </div>
 <div class="grid" id="ntcList"></div>

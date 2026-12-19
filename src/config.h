@@ -86,6 +86,7 @@ struct Config {
   // --- NTC
   uint16_t vccMv;         // Versorgungsspannung des Teilers in mV
   uint8_t  adcSamples;
+  uint8_t  ntcSmoothSec;  // Glättung der Temperatur (Zeitkonstante in s)
   NtcCfg   ntc[MAX_NTC];
 
   // --- Kühlung (Peltier-Element am Futterbecher)
