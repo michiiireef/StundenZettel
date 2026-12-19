@@ -174,6 +174,7 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 .emerg{position:sticky;top:62px;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;background:rgba(255,40,60,.92);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;box-shadow:0 0 30px rgba(255,60,80,.6);animation:empulse 1s infinite alternate}.emerg b{display:block;font-size:16px}.emerg span{font-size:14px}.emerg .b{background:#fff;color:#b0001a;flex:0 0 auto;width:auto;padding:10px 14px}
 @keyframes empulse{from{box-shadow:0 0 10px rgba(255,60,80,.4)}to{box-shadow:0 0 34px rgba(255,60,80,.9)}}
 .rbar{margin:6px 0 4px;position:relative;padding-bottom:16px}.rseg{display:flex;height:10px;border-radius:6px;overflow:hidden}.rseg i{flex:1}.rseg .r{background:var(--bad)}.rseg .o{background:var(--warn)}.rseg .g{background:var(--ok)}.rlab span{position:absolute;top:13px;transform:translateX(-50%);font-size:11px;color:var(--mut)}
+.negbtn{flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(120,220,255,.08);color:var(--acc);font-size:18px;font-weight:700;cursor:pointer;padding:0}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -645,7 +646,8 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="row"><label>Schaltung</label><select data-k="${p}ntcToGnd" data-t="bool"><option value="1">A: NTC gegen GND</option><option value="0">B: NTC gegen 3,3 V (Platine CTRL v2.2)</option></select></div>
 <div class="row"><label>Offset</label><div class="in"><input type="number" data-k="${p}offset" step="0.01"><span class="unit">°C</span></div></div>
 <div class="row"><label>Alarm</label><input type="checkbox" data-k="${p}alarm"></div>
-<div class="row"><label>Alarm unter / über</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
+<div class="row"><label>Alarm unter</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><span class="unit">°C</span></div></div>
+<div class="row"><label>Alarm über</label><div class="in"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
 <div class="btns"><button class="b p" data-save>Speichern</button></div>
 <h3>Kalibrieren (1 Punkt → Offset)</h3>
 <div class="row"><label>Referenztemperatur</label><div class="in"><input type="number" id="ref${i}" step="0.1" placeholder="z.B. 0,0 (Eiswasser)"><span class="unit">°C</span></div></div>
@@ -657,7 +659,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="mut" id="ptI${i}"></div>
 <div class="btns"><button class="b" onclick="ntcBeta(${i})">B-Wert &amp; R25 berechnen</button></div>
 </div>`}
-$('#ntcList').innerHTML=h;$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
+$('#ntcList').innerHTML=h;addNeg();$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
  $('#fanPts').innerHTML=[0,1,2,3].map(i=>`<div class="fpt"><span class="mut">P${i+1}</span><input type="number" data-k="fan.curve.${i}.t" step="1" oninput="fanChart()"><span class="unit">°C</span><span class="mut">→</span><input type="number" data-k="fan.curve.${i}.p" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div>`).join('')}
 function buildPins(){$$('select.pin').forEach(s=>{const k=s.dataset.kind;let h='<option value="-1">– nicht verwendet –</option>';GPIOS.forEach(g=>{if(k=='out'&&g>=34)return;if(k=='adc'&&g<32)return;let n=`GPIO ${g}`;if(g>=34)n+=' (nur Eingang)';if(STRAP[g])n+=` ⚠ ${STRAP[g]}`;h+=`<option value="${g}">${n}</option>`});s.innerHTML=h;s.dataset.n='';s.onchange=checkPins})}
 buildSched();buildNtc();buildPins();
@@ -815,6 +817,14 @@ function ledFrame(){requestAnimationFrame(ledFrame);const cv=$('#ledPv');if(!cv|
 }
 requestAnimationFrame(ledFrame);
 
+// ---------- ±-Knopf für Temperaturfelder (Android-Zahlentastaturen haben oft kein Minus)
+var NEGSEL='[id^="ref"],[id^="p1t"],[id^="p2t"],[data-k$=".offset"],[data-k$=".tMin"],[data-k$=".tMax"],[data-k="cool.set"],[data-k="emerg.temp"]';
+function addNeg(){$$(NEGSEL||'[id^="ref"],[id^="p1t"],[id^="p2t"],[data-k$=".offset"],[data-k$=".tMin"],[data-k$=".tMax"],[data-k="cool.set"],[data-k="emerg.temp"]').forEach(e=>{if(e.type!=='number'||e.dataset.neg)return;e.dataset.neg=1;const b=document.createElement('button');b.type='button';b.className='negbtn';b.textContent='±';b.title='Vorzeichen umkehren (Minusgrade)';
+ b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();if(e.value===''){e.value='-0';e.dataset.pend='1';e.focus();return}const v=-(+e.value);e.value=v===0?'0':String(v);delete e.dataset.pend;e.dispatchEvent(new Event('input',{bubbles:true}))};
+ e.addEventListener('input',()=>{if(e.dataset.pend&&e.value!==''&&+e.value>0){delete e.dataset.pend;e.value=String(-(+e.value))}});
+ e.addEventListener('change',()=>{if(e.value!=='')e.value=String(+e.value)});
+ e.insertAdjacentElement('afterend',b)})}
+addNeg();
 // ---------- Notfall: Banner und Sirene (solange die Seite offen ist)
 let emAud=null,emOsc=null,emTimer=null,emMuted=false;
 function emergSound(on){if(on&&!emTimer){try{emAud=emAud||new (window.AudioContext||window.webkitAudioContext)();emAud.resume&&emAud.resume();
