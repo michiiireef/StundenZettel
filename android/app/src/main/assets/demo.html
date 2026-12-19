@@ -710,7 +710,7 @@ function nextDose(){const d=new Date(),nm=d.getHours()*60+d.getMinutes(),today=(
   if(best)return`${k==0?'Heute':k==1?'Morgen':WD[wd]} ${p2(best.min/60|0)}:${p2(best.min%60)} – ${best.ml.toFixed(1)} ml`}return'keine geplant'}
 let lastKey=-1;setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),k=m;if(k==lastKey)return;lastKey=k;const b=1<<((d.getDay()+6)%7);cfg.sched.forEach((s,i)=>{if(s.enabled&&s.min==m&&(s.days&b))startDose(s.ml,'Zeitplan '+(i+1))})},1000);
 function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idle',dosing=['prestir','settle','pump','retract'].includes(st.ph);
- return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',
+ return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',reset:'Strom eingeschaltet',boots:7,brownouts:0,
  ble:(()=>{const up=(Date.now()-T0)/1000,l=Math.round(cfg.ble.wifiSec-up);return {on:cfg.ble.enabled&&l>0,left:Math.max(0,l),client:false}})(),
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,
@@ -948,7 +948,7 @@ function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.a
  $('#stirMode').textContent=s.stirManual?'Manuell (übersteuert die Automatik) – „Automatik“ drücken zum Zurückschalten':'Automatik aktiv';
  $('#reboot').style.display=s.rebootNeeded?'block':'none';
  if($('#bleInfo')){const bl=s.ble||{};$('#bleInfo').innerHTML=`<span>Status</span><b>${bl.on?(bl.client?'an, App verbunden':'an, aus in '+bl.left+' s'):'aus'}</b>`}
- const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>`;
+ const w=s.wifi;$('#sysInfo').innerHTML=`<span>Firmware</span><b>${s.fw}</b><span>WLAN</span><b>${w.sta?w.ssid+' ('+w.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${w.sta?w.ip:'–'}</b>${w.ap?`<span>Setup-AP</span><b>${w.apIp}</b>`:''}<span>Uhrzeit</span><b>${s.timeValid?s.time:'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(s.uptime/3600)} h ${pad(Math.floor(s.uptime/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(s.heap/1024)} kB</b>${s.reset!==undefined?`<span>Letzter Neustart</span><b style="${(s.reset||'').startsWith('Brownout')?'color:var(--bad)':''}">${s.reset}</b><span>Starts / Brownouts</span><b>${s.boots} / <span style="${s.brownouts?'color:var(--bad)':''}">${s.brownouts}</span> <a href="#" onclick="cmd({cmd:'resetBootStats'});toast('Zähler zurückgesetzt');return false" style="font-weight:400;font-size:.85em">zurücksetzen</a></b>`:''}`;
  if(s.cal.done){const c=calCard(s.cal.dir);$('.calRes',c).textContent=`Lauf beendet nach ${f(s.cal.sec,1)} s – gemessene Menge eintragen und speichern.`}
  if(lastMsg>=0&&s.msgId!=lastMsg&&s.msg)toast(s.msg);lastMsg=s.msgId}
 // ---------- LED-Live-Vorschau (gleiche Formeln wie ledsUpdate() in der Firmware)

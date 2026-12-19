@@ -29,12 +29,17 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.1"
+#define FW_VERSION "1.5.2"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
 static DNSServer dns;
 static Preferences prefs;
+static const char* resetText = "";   // Grund des letzten Neustarts
+static uint32_t bootCount = 0, brownoutCount = 0;
+static uint32_t ledStartAt = 0;      // LEDs erst kurz nach dem Start, dann sanft hochfahren
+#define LED_START_DELAY 1500
+#define LED_RAMP_MS     2500
 static Adafruit_NeoPixel strip;
 static HBridge stirM, pumpM;
 static SemaphoreHandle_t mtx;
@@ -604,6 +609,11 @@ static void ledsUpdate() {
   static uint8_t lastBri = 0;
   uint32_t cap = (uint32_t)cfg.ledMaxMa * 255UL / max<uint32_t>(1, (uint32_t)cfg.ledCount * 60UL);
   uint8_t bri = (uint8_t)min<uint32_t>(cfg.ledBrightness, max<uint32_t>(1, min<uint32_t>(255, cap)));
+  // Sanftes Hochfahren nach dem Start: erst LED_START_DELAY ms aus, dann über LED_RAMP_MS heller werden.
+  // Verhindert, dass der Einschaltstrom aller LEDs die 5 V einbrechen lässt (Brownout -> Neustart).
+  uint32_t since = millis() - ledStartAt;
+  if (since < LED_START_DELAY) bri = 0;
+  else if (since < LED_START_DELAY + LED_RAMP_MS) bri = (uint8_t)((uint32_t)bri * (since - LED_START_DELAY) / LED_RAMP_MS);
   if (lastBri != bri) {
     strip.setBrightness(bri);
     lastBri = bri;
@@ -913,6 +923,10 @@ static void handleCommand(const String& body) {
     emergAck = true;
   } else if (c == "fanTest") {
     fanTestUntil = millis() + 5000;
+  } else if (c == "resetBootStats") {
+    prefs.putUInt("boots", 0);
+    prefs.putUInt("brown", 0);
+    bootCount = brownoutCount = 0;
   } else if (c == "ledTest") {
     ledTestStart = millis();
   } else if (c == "reboot") {
@@ -978,6 +992,9 @@ static void buildStatus() {
   d["uptime"] = millis() / 1000;
   d["heap"] = ESP.getFreeHeap();
   d["fw"] = FW_VERSION;
+  d["reset"] = resetText;
+  d["boots"] = bootCount;
+  d["brownouts"] = brownoutCount;
 
   JsonObject w = d["wifi"].to<JsonObject>();
   w["ap"] = apMode;
@@ -1327,6 +1344,26 @@ void setup() {
     digitalWrite(cfg.coolPin, cfg.coolInvert ? HIGH : LOW);
   }
   prefs.begin("stats", false);
+  {
+    esp_reset_reason_t rr = esp_reset_reason();
+    switch (rr) {
+      case ESP_RST_POWERON:  resetText = "Strom eingeschaltet"; break;
+      case ESP_RST_SW:       resetText = "Neustart per Software/Update"; break;
+      case ESP_RST_PANIC:    resetText = "Absturz (Firmware-Fehler)"; break;
+      case ESP_RST_INT_WDT:
+      case ESP_RST_TASK_WDT:
+      case ESP_RST_WDT:      resetText = "Watchdog (Firmware hing)"; break;
+      case ESP_RST_BROWNOUT: resetText = "Brownout – Spannung eingebrochen"; break;
+      case ESP_RST_EXT:      resetText = "Reset-Taste"; break;
+      case ESP_RST_DEEPSLEEP:resetText = "Aufwachen"; break;
+      default:               resetText = "unbekannt"; break;
+    }
+    bootCount = prefs.getUInt("boots", 0) + 1;
+    prefs.putUInt("boots", bootCount);
+    brownoutCount = prefs.getUInt("brown", 0) + (rr == ESP_RST_BROWNOUT ? 1 : 0);
+    if (rr == ESP_RST_BROWNOUT) prefs.putUInt("brown", brownoutCount);
+    Serial.printf("[boot] Grund: %s, Starts: %u, Brownouts: %u\n", resetText, bootCount, brownoutCount);
+  }
   loadStats();
 
   // Motoren zuerst, damit die H-Brücke sofort einen definierten Zustand hat
@@ -1362,6 +1399,7 @@ void setup() {
     }
 
   ledsApplyCfg();
+  ledStartAt = millis();
   strip.clear();
   strip.show();
 
