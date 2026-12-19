@@ -779,7 +779,8 @@ function ntcBeta(i){const q=ntcPts[i];if(!q||!q[1]||!q[2]){toast('Erst beide Pun
 function briInfo(){const e=$('[data-k="led.brightness"]');if(!e)return;const b=+e.value,n=C?C.led.count:128;$('#briV').textContent=Math.round(b/2.55)+' %';
  const lim=+(($('[data-k="led.maxMa"]')||{}).value||0),cap=lim?Math.min(255,Math.floor(lim*255/(n*60))):255,eb=Math.min(b,cap),a=n*0.06*eb/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,2)} A (${n} LEDs)`+(b>cap?` – Helligkeit durch Strombegrenzung auf ${Math.round(cap/2.55)} % gedeckelt.`:'.')}
 function pinName(s){return s.closest('tr').firstChild.textContent}
-function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(pinName(s))});
+function pinOff(s){const m=s.dataset.k.match(/^ntc\.sensors\.(\d)\.pin$/);return m&&C&&C.ntc.sensors[+m[1]]&&!C.ntc.sensors[+m[1]].enabled}
+function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0||pinOff(s))return;(used[v]=used[v]||[]).push(pinName(s))});
  $$('select.pin').forEach(s=>{const own=+s.value;[...s.options].forEach(o=>{const g=+o.value;if(o.dataset.t===undefined)o.dataset.t=o.textContent;
   const by=g>=0&&g!==own?(used[g]||[]):[];o.disabled=by.length>0;o.textContent=by.length?`${o.dataset.t} – belegt: ${by[0]}`:o.dataset.t})});
  for(const p in used)if(used[p].length>1)w.push(`GPIO ${p} mehrfach belegt: ${used[p].join(', ')}`);

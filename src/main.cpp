@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.2"
+#define FW_VERSION "1.5.3"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -943,7 +943,10 @@ static String pinConflict(const Config& c) {
   struct P { int8_t pin; const char* name; };
   P l[] = {{c.ledPin, "LED-Daten"}, {c.stir.in1, "Rührer IN1"}, {c.stir.in2, "Rührer IN2"}, {c.stir.en, "Rührer EN"},
            {c.pump.in1, "Pumpe IN1"}, {c.pump.in2, "Pumpe IN2"}, {c.pump.en, "Pumpe EN"},
-           {c.ntc[0].pin, "NTC 1"}, {c.ntc[1].pin, "NTC 2"}, {c.ntc[2].pin, "NTC 3"},
+           // ausgeschaltete Fühler belegen keinen Pin
+           {c.ntc[0].enabled ? c.ntc[0].pin : (int8_t)-1, "NTC 1"},
+           {c.ntc[1].enabled ? c.ntc[1].pin : (int8_t)-1, "NTC 2"},
+           {c.ntc[2].enabled ? c.ntc[2].pin : (int8_t)-1, "NTC 3"},
            {c.coolPin, "Peltier"}, {c.fanPin, "Lüfter PWM"}, {c.fanTachoPin, "Lüfter Tacho"},
            {c.auxPin, "Ausgang L+/L−"}, {c.buttonPin, "Taster"}, {c.buzzerPin, "Summer"}};
   const int n = sizeof(l) / sizeof(l[0]);
