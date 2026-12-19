@@ -87,6 +87,7 @@ struct Config {
   uint16_t vccMv;         // Versorgungsspannung des Teilers in mV
   uint8_t  adcSamples;
   uint8_t  ntcSmoothSec;  // Glättung der Temperatur (Zeitkonstante in s)
+  float    ntcMaxRate;    // Plausibilität: max. Änderung in °C/s, schnellere Sprünge werden verworfen (0 = aus)
   NtcCfg   ntc[MAX_NTC];
 
   // --- Kühlung (Peltier-Element am Futterbecher)

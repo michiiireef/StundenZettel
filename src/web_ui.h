@@ -446,6 +446,8 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
  <div class="row"><label>Teilerspannung</label><div class="in"><input type="number" data-k="ntc.vccMv" min="1000" max="5500"><span class="unit">mV</span></div></div>
  <div class="row"><label>Messungen je Durchgang</label><input type="number" data-k="ntc.samples" min="1" max="64"></div>
  <div class="row"><label>Glättung</label><div class="in"><input type="number" data-k="ntc.smooth" min="0" max="60" step="1"><span class="unit">s</span></div></div>
+ <div class="row"><label>Sprünge verwerfen ab</label><div class="in"><input type="number" data-k="ntc.maxRate" min="0" max="50" step="0.5"><span class="unit">°C/s</span></div></div>
+ <div class="info">Plausibilitätsfilter: Ändert sich ein Fühler schneller als hier eingestellt, kann das nicht echt sein (Wackelkontakt, Kondenswasser, Störung). Der Wert wird verworfen und der letzte gute bleibt stehen. Bleibt der neue Wert 3 s lang, wird er übernommen. Häufen sich verworfene Werte, steht beim Fühler „unruhig“. 0 = aus.</div>
  <div class="mut">Je Durchgang werden die Messungen sortiert und nur die mittlere Hälfte gemittelt (Störspitzen fallen heraus). Die Glättung beruhigt die Anzeige zusätzlich: größer = ruhiger, reagiert aber träger. 0 = aus.</div>
  <div class="btns"><button class="b p" data-save>Speichern</button></div>
 </div>
@@ -810,10 +812,10 @@ function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.a
  $('#phInfo').innerHTML=s.phase=='idle'?(s.pendingMl?`Eingereiht: ${f(s.pendingMl)} ml`:'&nbsp;'):(s.remainSec?`noch ${f(s.remainSec,1)} s`:`${f(s.elapsedSec,1)} s`)+(s.pendingMl?` · danach ${f(s.pendingMl)} ml`:'');
  const r=s.res;$('#resV').textContent=f(r.remaining,0);$('#resC').textContent=f(r.capacity,0);const rf=r.capacity?Math.min(1,r.remaining/r.capacity):0;ring('#resRing',rf);$('#resPct').textContent=Math.round(rf*100)+' %';$('#resBox').classList.toggle('low',r.low);$('#resB').textContent=r.low?'niedrig':'OK';$('#resB').className='badge '+(r.low?'warn':'ok');
  $('#today').textContent=f(s.todayMl)+' ml';$('#last').textContent=s.lastDose=='–'?'–':`${s.lastDose} (${f(s.lastMl)} ml)`;$('#next').textContent=s.nextDose;$('#next2').textContent=s.nextDose;$('#total').textContent=s.total;
- let th='',al=[];s.ntc.forEach((n,i)=>{if(!n.enabled)return;const bad=n.fault;th+=`<div class="temp${n.alarm?' al':''}"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg><div><div class="mut">${n.name}</div><div class="v">${bad?'Fehler':f(n.t)+' °C'}</div></div></div>`;
+ let th='',al=[];s.ntc.forEach((n,i)=>{if(!n.enabled)return;const bad=n.fault;th+=`<div class="temp${n.alarm?' al':''}"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg><div><div class="mut">${n.name}</div><div class="v">${bad?'Fehler':f(n.t)+' °C'}</div>${n.noisy&&!bad?'<div class="mut" style="color:var(--warn)">⚠ unruhig</div>':''}</div></div>`;
   if(n.alarm)al.push(`${n.name}: ${bad?'Fühlerfehler':f(n.t)+' °C'}`);
-  $('#ntcT'+i).textContent=bad?'Fühlerfehler':f(n.t,2)+' °C';$('#ntcI'+i).textContent=`ADC ${n.mv??'–'} mV · R ${n.r??'–'} Ω · ohne Offset ${f(n.raw,2)} °C`;
-  $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':'OK');$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':'ok')});
+  $('#ntcT'+i).textContent=bad?'Fühlerfehler':f(n.t,2)+' °C';$('#ntcI'+i).textContent=`ADC ${n.mv??'–'} mV · R ${n.r??'–'} Ω · ohne Offset ${f(n.raw,2)} °C`+(n.spikes?` · ${n.spikes} Sprünge verworfen`:'');
+  $('#ntcB'+i).textContent=bad?'Fehler':(n.alarm?'Alarm':(n.noisy?'unruhig':'OK'));$('#ntcB'+i).className='badge '+(bad||n.alarm?'bad':(n.noisy?'warn':'ok'))});
  s.ntc.forEach((n,i)=>{if(!n.enabled){$('#ntcT'+i).textContent='deaktiviert';$('#ntcB'+i).textContent='aus';$('#ntcB'+i).className='badge'}});
  $('#temps').innerHTML=th||'<div class="mut">Keine Fühler aktiv</div>';
  const co=s.cool;$('#thermoS').textContent=C?`Kühlung: ${co.enabled?co.state+(co.pwr?` ${co.pwr} %`:''):'aus'} · Lüfter ${s.fan} %${s.fanRpm>=0?` (${s.fanRpm} U/min)`:''}`:'';

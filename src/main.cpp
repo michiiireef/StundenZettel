@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.5.3"
+#define FW_VERSION "1.5.4"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -77,7 +77,25 @@ struct ManualStir {
 struct NtcState {
   float mv = NAN, r = NAN, raw = NAN, t = NAN;
   bool  fault = true, alarm = false;
+  // Plausibilitätsfilter
+  float    lastT = NAN;   // letzter angenommener Einzelwert (ungeglättet)
+  float    candT = NAN;   // verworfener Wert, der sich evtl. als echt herausstellt
+  uint8_t  candN = 0;     // wie oft hintereinander ein ähnlicher "Sprung"-Wert kam
+  uint8_t  outN = 0;      // wie oft hintereinander außerhalb des Messbereichs
+  float    noise = 0;     // gleitender Zähler verworfener Werte (~letzte Minute)
+  uint32_t spikes = 0;    // verworfene Werte seit dem Start
+  bool     noisy = false;
 } ntcs[MAX_NTC];
+
+// mV -> Temperatur ohne Offset (NAN, wenn außerhalb des Messbereichs)
+static float ntcMvToRaw(const NtcCfg& c, float v, float* rOut = nullptr) {
+  float vcc = cfg.vccMv;
+  if (isnan(v) || v < 15 || v > min(vcc - 15, 3150.0f)) return NAN;
+  float r = c.ntcToGnd ? c.rSeries * v / (vcc - v) : c.rSeries * (vcc - v) / v;
+  if (rOut) *rOut = r;
+  float invT = 1.0f / 298.15f + logf(r / c.r25) / c.beta;
+  return 1.0f / invT - 273.15f;
+}
 
 struct Stats {
   float    remaining = 0;
@@ -354,21 +372,66 @@ static void ntcUpdate() {
     uint32_t sum = 0;
     for (int k = lo; k < hi; k++) sum += smp[k];
     float mv = sum / (float)(hi - lo);
-    // Glättung: Zeitkonstante ntcSmoothSec (Aufruf alle 0,5 s); große Sprünge (Fühler gesteckt) sofort übernehmen
-    float a = cfg.ntcSmoothSec ? 0.5f / (cfg.ntcSmoothSec + 0.5f) : 1.0f;
-    if (isnan(s.mv) || fabsf(mv - s.mv) > 400) s.mv = mv;
-    else s.mv += (mv - s.mv) * a;
-    float v = s.mv, vcc = cfg.vccMv;
-    if (v < 15 || v > min(vcc - 15, 3150.0f)) {  // offen, Kurzschluss oder ADC am Anschlag
-      s.fault = true;
-      s.r = s.raw = s.t = NAN;
+    s.noise *= 0.99f;  // Aufruf alle 0,5 s -> Zähler klingt in ca. 1 min ab
+
+    // Plausibilität: Ein Wert, der sich schneller als ntcMaxRate °C/s ändert, kann physikalisch nicht stimmen
+    // (Wackelkontakt, Kondenswasser, Störspitze). Er wird verworfen, der letzte gute Wert bleibt stehen.
+    // Kommt derselbe neue Wert aber 3 s lang immer wieder, ist er echt (z.B. Fühler umgesteckt) und wird übernommen.
+    float tNow = ntcMvToRaw(c, mv);
+    bool reject = false, resync = false;
+    if (isnan(tNow)) {  // außerhalb des Messbereichs: erst nach 3 Messungen (1,5 s) als Fühlerfehler werten
+      if (++s.outN < 3 && !s.fault) reject = true;
+      else {  // dauerhaft -> echter Fehler; die vorher verworfenen zählen nicht als Störung
+        if (!s.fault) {
+          uint8_t k = min<uint8_t>(s.outN - 1, (uint8_t)std::min<uint32_t>(255, s.spikes));
+          s.spikes -= k;
+          s.noise = max(0.0f, s.noise - k);
+        }
+        s.outN = 3;
+        s.mv = mv, resync = true;
+      }
     } else {
-      s.fault = false;
-      s.r = c.ntcToGnd ? c.rSeries * v / (vcc - v) : c.rSeries * (vcc - v) / v;
-      float invT = 1.0f / 298.15f + logf(s.r / c.r25) / c.beta;
-      s.raw = 1.0f / invT - 273.15f;
-      s.t = s.raw + c.offset;
+      s.outN = 0;
+      if (cfg.ntcMaxRate > 0 && !s.fault && !isnan(s.lastT) && fabsf(tNow - s.lastT) > max(1.0f, cfg.ntcMaxRate * 0.5f)) {
+        if (!isnan(s.candT) && fabsf(tNow - s.candT) <= max(1.0f, cfg.ntcMaxRate * 0.5f)) s.candN++;
+        else s.candN = 1;
+        s.candT = tNow;
+        if (s.candN >= 6) {  // 3 s stabil auf neuem Wert -> echt; die vorher verworfenen zählen nicht als Störung
+          resync = true;
+          uint8_t k = min<uint8_t>(s.candN - 1, (uint8_t)min<uint32_t>(255, s.spikes));
+          s.spikes -= k;
+          s.noise = max(0.0f, s.noise - k);
+        }
+        else reject = true;
+      } else {
+        s.candN = 0;
+        s.candT = NAN;
+      }
     }
+    if (reject) {
+      s.spikes++;
+      s.noise += 1;
+    } else {
+      // Glättung: Zeitkonstante ntcSmoothSec (Aufruf alle 0,5 s)
+      float a = cfg.ntcSmoothSec ? 0.5f / (cfg.ntcSmoothSec + 0.5f) : 1.0f;
+      if (isnan(s.mv) || resync || s.fault) s.mv = mv;
+      else s.mv += (mv - s.mv) * a;
+      s.candN = 0;
+      s.candT = NAN;
+      s.lastT = tNow;
+      float r = NAN;
+      float raw = ntcMvToRaw(c, s.mv, &r);
+      if (isnan(raw)) {  // offen, Kurzschluss oder ADC am Anschlag
+        s.fault = true;
+        s.r = s.raw = s.t = NAN;
+      } else {
+        s.fault = false;
+        s.r = r;
+        s.raw = raw;
+        s.t = s.raw + c.offset;
+      }
+    }
+    s.noisy = s.noise >= 3;
     s.alarm = c.alarm && (s.fault || s.t < c.tMin || s.t > c.tMax);
   }
 }
@@ -1036,6 +1099,8 @@ static void buildStatus() {
     if (!isnan(ntcs[i].r)) e["r"] = (int)ntcs[i].r;
     if (!isnan(ntcs[i].mv)) e["mv"] = (int)ntcs[i].mv;
     e["fault"] = ntcs[i].fault;
+    e["noisy"] = ntcs[i].noisy;
+    e["spikes"] = ntcs[i].spikes;
     e["alarm"] = ntcs[i].alarm;
   }
   JsonObject co = d["cool"].to<JsonObject>();

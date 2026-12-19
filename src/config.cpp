@@ -50,6 +50,7 @@ void configDefaults(Config& c) {
   c.vccMv = 3300;
   c.adcSamples = 32;
   c.ntcSmoothSec = 5;
+  c.ntcMaxRate = 5;
   const int8_t ntcPins[MAX_NTC] = {34, 35, 32};
   const char* ntcNames[MAX_NTC] = {"Kaeltekammer", "Kuehlkoerper warm", "NTC 3"};
   for (int i = 0; i < MAX_NTC; i++) {
@@ -209,6 +210,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   n["vccMv"] = c.vccMv;
   n["samples"] = c.adcSamples;
   n["smooth"] = c.ntcSmoothSec;
+  n["maxRate"] = c.ntcMaxRate;
   JsonArray na = n["sensors"].to<JsonArray>();
   for (int i = 0; i < MAX_NTC; i++) {
     const NtcCfg& x = c.ntc[i];
@@ -415,6 +417,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(n["vccMv"], c.vccMv, 1000, 5500);
     rdClamp(n["samples"], c.adcSamples, 1, 64);
     rdClamp(n["smooth"], c.ntcSmoothSec, 0, 60);
+    rdClamp(n["maxRate"], c.ntcMaxRate, 0.0f, 50.0f);
     JsonArrayConst na = n["sensors"].as<JsonArrayConst>();
     for (int i = 0; i < MAX_NTC && i < (int)na.size(); i++) {
       JsonObjectConst e = na[i].as<JsonObjectConst>();

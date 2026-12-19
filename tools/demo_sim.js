@@ -7,7 +7,7 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  pump:{in1:18,in2:19,en:-1,invert:false,freq:2000,minDuty:25,rampMs:0,speed:100,mlsFwd:0.4,mlsRev:0.38,calSec:30,retract:true,retractMl:3,maxDoseMl:50},
  dose:{preStirSec:6,preStirSpeed:80,preStirDir:0,settleSec:1,stirDuring:true,defaultMl:2,reservoirMl:250,warnMl:30,buttonPin:-1},
  sched:[480,720,1080,1260,1320,1380,1400,1420].map((m,i)=>({enabled:i<3,min:m,ml:i==1?1.5:2,days:127})),
- ntc:{vccMv:3300,samples:32,smooth:5,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Kältekammer','Kühlkörper warm','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:false,offset:0,alarm:i<2,tMin:i==1?-10:-15,tMax:i==1?60:8}))},
+ ntc:{vccMv:3300,samples:32,smooth:5,maxRate:5,sensors:[0,1,2].map(i=>({enabled:i<2,name:['Kältekammer','Kühlkörper warm','NTC 3'][i],pin:[34,35,32][i],r25:10000,beta:3950,rSeries:10000,ntcToGnd:false,offset:0,alarm:i<2,tMin:i==1?-10:-15,tMax:i==1?60:8}))},
  cool:{enabled:true,pin:16,mode:2,sensor:0,set:0,hyst:2,band:3,minPwr:30,maxPwr:100,freq:20000,invert:false,hotSensor:1,hotMax:60,kp:30,ki:0.05,kd:0,minCycle:60},
  fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:60,base:60,tachoPin:-1,pulses:2,minRpm:200,curve:[{t:30,p:60},{t:40,p:70},{t:50,p:85},{t:60,p:100}]},
  aux:{pin:4,mode:2,pct:80,freq:1000,onMin:480,offMin:1320},
