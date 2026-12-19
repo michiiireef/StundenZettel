@@ -192,6 +192,17 @@ class MainActivity : Activity() {
             fun reef(): String = prefs.reefJson ?: "{}"
 
             @android.webkit.JavascriptInterface
+            fun devices(): String {
+                val a = org.json.JSONArray()
+                val d = prefs.savedDevices
+                for (i in 0 until d.length()) d.getJSONObject(i).takeIf { it.optString("kind") != "ff" }?.let {
+                    a.put(org.json.JSONObject().put("name", it.optString("name")).put("url", it.optString("url"))
+                        .put("kind", reefCache[it.optString("url")]?.optString("kind") ?: "web"))
+                }
+                return a.toString()
+            }
+
+            @android.webkit.JavascriptInterface
             fun reefRefresh() {
                 io.execute {
                     val j = runCatching { Reef.readAll(this@MainActivity) }.getOrNull() ?: return@execute

@@ -18,8 +18,10 @@ object Reef {
 
     private fun fmt(v: Double, d: Int) = String.format(Locale.GERMANY, "%.${d}f", v)
 
-    private fun item(a: JSONArray, label: String, value: String, warn: Boolean = false) {
-        a.put(JSONObject().put("l", label).put("v", value).put("warn", warn))
+    private fun item(a: JSONArray, label: String, value: String, warn: Boolean = false, key: String? = null, n: Double? = null) {
+        val o = JSONObject().put("l", label).put("v", value).put("warn", warn)
+        if (key != null && n != null) o.put("k", key).put("n", n)
+        a.put(o)
     }
 
     private fun container(a: JSONArray, label: String, c: JSONObject?, waste: Boolean) {
@@ -38,9 +40,9 @@ object Reef {
         val kh = Net.getJson(url, "/api/kh/status", 3000)
         if (kh != null && kh.has("last_kh")) {
             out.put("kind", "multimate")
-            num(kh, "last_kh")?.let { item(items, "KH", "${fmt(it, 2)} dKH") }
+            num(kh, "last_kh")?.let { item(items, "KH", "${fmt(it, 2)} dKH", key = "kh", n = it) }
             if (kh.optBoolean("ph_enabled")) num(kh, "last_ph")?.let { item(items, "pH", fmt(it, 2)) }
-            num(Net.getJson(url, "/api/po4/status", 3000), "last_po4")?.let { item(items, "PO₄", "${fmt(it, 3)} mg/l") }
+            num(Net.getJson(url, "/api/po4/status", 3000), "last_po4")?.let { item(items, "PO₄", "${fmt(it, 3)} mg/l", key = "po4", n = it) }
             Net.getJson(url, "/api/containers", 3000)?.let {
                 container(items, "Reagenz", it.optJSONObject("reagent"), false)
                 container(items, "Abwasser", it.optJSONObject("waste"), true)

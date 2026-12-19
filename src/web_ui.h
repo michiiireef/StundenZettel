@@ -169,6 +169,8 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 #bgimg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}#bgimg>div{position:absolute;inset:0}#bgimg>div:first-child{background:center/cover no-repeat;transform:scale(1.08)}
 .bgprev{height:130px;border-radius:14px;border:1px dashed rgba(127,211,255,.3);background:center/cover no-repeat rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;color:var(--mut);margin:4px 0 10px;overflow:hidden;position:relative}.bgprev.has{border-style:solid}.bgprev.has span{display:none}
 .rtile{cursor:pointer;flex-direction:column;align-items:flex-start;gap:2px}.rtile .v{font-size:20px}.rtile.al{border-color:var(--warn,#ffb347)}.rtile.off{opacity:.55}
+.rtile.lv0{border-color:rgba(63,224,160,.55)}.rtile.lv0 .v{color:var(--ok)}.rtile.lv1{border-color:var(--warn)}.rtile.lv1 .v{color:var(--warn)}.rtile.lv2{border-color:var(--bad);background:rgba(255,92,108,.12)}.rtile.lv2 .v{color:var(--bad)}
+nav#tabs.many button{min-width:0;overflow:hidden;font-size:9.5px;letter-spacing:-.2px;white-space:nowrap}nav#tabs.many .ic{width:23px;height:23px}nav#tabs button.dev .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}nav#tabs button.dev .ic{color:var(--coral)}#more button.dev .ic{color:var(--coral)}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -536,6 +538,21 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>
   <div class="mut">Das Bild wird nur auf diesem Handy bzw. in diesem Browser gespeichert, nicht auf dem Automaten.</div>
  </div>
+ <div class="card" id="rangeCard" style="display:none">
+  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4M17 12h4M7 8h10v8H7z"/></svg>Farbbereiche Weitere Geräte</h2>
+  <div class="mut">In der Übersicht: <b style="color:var(--ok)">grün</b> im optimalen Bereich, <b style="color:var(--warn)">orange</b> knapp daneben, <b style="color:var(--bad)">rot</b> unter „Rot unter“ bzw. über „Rot über“.</div>
+  <h3>KH</h3>
+  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.khRL" min="0" step="0.1"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.khL" min="0" step="0.1"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.khH" min="0" step="0.1"><span class="unit">dKH</span></div></div>
+  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.khRH" min="0" step="0.1"><span class="unit">dKH</span></div></div>
+  <h3>PO₄</h3>
+  <div class="row"><label>Rot unter</label><div class="in"><input type="number" data-k="range.poRL" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Grün von</label><div class="in"><input type="number" data-k="range.poL" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Grün bis</label><div class="in"><input type="number" data-k="range.poH" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
+  <div class="row"><label>Rot über</label><div class="in"><input type="number" data-k="range.poRH" min="0" step="0.005"><span class="unit">mg/l</span></div></div>
+  <div class="btns"><button class="b p" data-save>Speichern</button></div>
+ </div>
  <div class="card" id="appCard" style="display:none">
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="6" width="8" height="5" rx="1"/></svg>Widget (Startbildschirm)</h2>
   <div class="mut">Auswählen, was das Frostfutter-Widget auf dem Startbildschirm anzeigt.</div>
@@ -648,7 +665,7 @@ function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.data
  setP(o,k,v)});return o}
 async function saveCfg(o){try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw 0;setTimeout(loadCfg,700)}catch(e){toast('Speichern fehlgeschlagen')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const root=b.closest('.card');saveCfg(collect(root))});
-async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill()}catch(e){setTimeout(loadCfg,2000)}}
+async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill();if(typeof reefLast!='undefined'&&reefLast)reefUpdate(reefLast)}catch(e){setTimeout(loadCfg,2000)}}
 
 // ---------------------------------------------------------------- Aktionen
 const radio=n=>+($(`input[name=${n}]:checked`).value);
@@ -790,13 +807,26 @@ if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.disp
 // ---- Weitere Geräte (ReefManager/MultiMate), Werte liefert die App
 const RA=(window.FrostfutterApp&&FrostfutterApp.reef)?FrostfutterApp:window.ffReefDemo;
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-function reefUpdate(j){const a=(j&&j.devices)||[];$('#reefCard').style.display=a.length?'':'none';if(!a.length)return;let h='',w=0;
+let reefLast=null;
+function reefUpdate(j){reefLast=j;if(j&&j.devices)setTimeout(devList,0);const a=(j&&j.devices)||[];$('#reefCard').style.display=a.length?'':'none';if(!a.length)return;let h='',w=0;
  a.forEach(d=>{const it=d.ok?(d.items&&d.items.length?d.items:[{l:'Weboberfläche',v:'öffnen'}]):[{l:'',v:'offline'}];
-  it.forEach(x=>{if(x.warn)w++;h+=`<div class="temp rtile${x.warn?' al':''}${d.ok?'':' off'}" data-u="${escH(d.url)}" onclick="reefOpen(this.dataset.u)"><div class="mut">${escH(d.name)}${x.l?' · '+escH(x.l):''}</div><div class="v">${escH(x.v)}${x.warn?' ⚠':''}</div></div>`})});
+  it.forEach(x=>{const lv=reefLv(x);if(x.warn||lv>0)w++;h+=`<div class="temp rtile${x.warn?' al':''}${lv>=0?' lv'+lv:''}${d.ok?'':' off'}" data-u="${escH(d.url)}" onclick="reefOpen(this.dataset.u)"><div class="mut">${escH(d.name)}${x.l?' · '+escH(x.l):''}</div><div class="v">${escH(x.v)}${x.warn?' ⚠':''}</div></div>`})});
  $('#reefT').innerHTML=h;$('#reefB').textContent=w?'prüfen':'';$('#reefB').className='badge'+(w?' warn':'');
  $('#reefS').textContent=j.time?'Stand '+new Date(j.time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' · Antippen öffnet die Weboberfläche':''}
+// Farbstufe: -1 neutral, 0 grün, 1 orange, 2 rot (Grenzen aus der Konfiguration)
+function reefLv(x){const g=typeof C!='undefined'&&C&&C.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':null;if(!p)return -1;
+ const n=x.n;if(n<g[p+'RL']||n>g[p+'RH'])return 2;if(n<g[p+'L']||n>g[p+'H'])return 1;return 0}
+// Geräte unten in der Leiste (die ersten drei), weitere im Mehr-Menü
+const DEVIC={multimate:'<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/>',reefmanager:'<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',led:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'};
+function devNav(list){$$('.dev').forEach(e=>e.parentNode.removeChild(e));const mb=$('nav#tabs [data-tab="more"]');
+ list.forEach((d,i)=>{const k=(d.kind=='multimate'||d.kind=='reefmanager')?d.kind:(/led/i.test(d.name)?'led':'web');
+  const b=document.createElement('button');b.className='dev';b.title=d.name;
+  b.innerHTML=`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DEVIC[k]}</svg><span class="lb">${escH(d.name)}</span>`;
+  b.onclick=e=>{e.stopPropagation();reefOpen(d.url)};
+  if(i<3)mb.parentNode.insertBefore(b,mb);else $('#more').appendChild(b)});$('nav#tabs').classList.toggle('many',list.length>0)}
+function devList(){try{if(RA&&RA.devices){const a=JSON.parse(RA.devices()),kc={};((reefLast&&reefLast.devices)||[]).forEach(d=>kc[d.url]=d.kind);a.forEach(d=>{if(!d.kind||d.kind=='web')d.kind=kc[d.url]||d.kind||'web'});devNav(a)}}catch(e){}}
 function reefOpen(u){if(RA&&RA.openUrl)RA.openUrl(u)}
-if(RA){try{reefUpdate(JSON.parse(RA.reef()))}catch(e){}RA.reefRefresh();setInterval(()=>{if(!document.hidden)RA.reefRefresh()},60000)}
+if(RA){$('#rangeCard').style.display='';try{reefUpdate(JSON.parse(RA.reef()))}catch(e){}devList();RA.reefRefresh();setInterval(()=>{if(!document.hidden)RA.reefRefresh()},60000)}
 
 if(window.FrostfutterApp&&FrostfutterApp.fwVersion&&FrostfutterApp.fwVersion()){$('#fwApp').style.display='';$('#fwAppTxt').innerHTML=`In der App enthalten: Firmware <b>${FrostfutterApp.fwVersion()}</b>`}
 

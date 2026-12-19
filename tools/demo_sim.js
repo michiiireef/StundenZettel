@@ -11,7 +11,8 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  cool:{enabled:true,pin:16,mode:2,sensor:0,set:0,hyst:2,band:3,minPwr:30,maxPwr:100,freq:20000,invert:false,hotSensor:1,hotMax:60,kp:30,ki:0.05,kd:0,minCycle:60},
  fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:60,base:60,tachoPin:-1,pulses:2,minRpm:200,curve:[{t:30,p:60},{t:40,p:70},{t:50,p:85},{t:60,p:100}]},
  aux:{pin:4,mode:2,pct:80,freq:1000,onMin:480,offMin:1320},
- led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320}};
+ led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320},
+ range:{khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:0.01,poL:0.03,poH:0.08,poRH:0.15}};
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
 const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};
@@ -118,7 +119,8 @@ const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const 
 
 // Demo: Weitere Geräte (in der echten App kommen die Werte von den ReefManager-Geräten)
 window.ffReefDemo={reef:()=>JSON.stringify({time:Date.now(),devices:[
- {name:'KHFicker',url:'http://192.168.178.92',ok:true,kind:'multimate',items:[{l:'KH',v:'8,12 dKH'},{l:'pH',v:'8,21'},{l:'PO₄',v:'0,042 mg/l'},{l:'Reagenz',v:'18 %',warn:true}]},
+ {name:'KHFicker',url:'http://192.168.178.92',ok:true,kind:'multimate',items:[{l:'KH',k:'kh',n:7.45,v:'7,45 dKH'},{l:'pH',v:'8,21'},{l:'PO₄',k:'po4',n:0.11,v:'0,110 mg/l'},{l:'Reagenz',v:'18 %',warn:true}]},
  {name:'ReefManager',url:'http://192.168.178.91',ok:true,kind:'reefmanager',items:[{l:'Becken',v:'25,4 °C'},{l:'pH',v:'8,18'}]},
  {name:'LED',url:'http://192.168.178.93',ok:true,kind:'web',items:[]}]}),
+ devices:()=>JSON.stringify([{name:'KHFicker',url:'http://192.168.178.92',kind:'multimate'},{name:'ReefManager',url:'http://192.168.178.91',kind:'reefmanager'},{name:'LED',url:'http://192.168.178.93',kind:'web'}]),
  reefRefresh(){},openUrl(){toast('Demo: öffnet die Weboberfläche des Geräts')}};

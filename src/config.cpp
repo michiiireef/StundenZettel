@@ -114,6 +114,14 @@ void configDefaults(Config& c) {
   c.ledColor = 0x0060FF;
   c.ledSpeed = 5;
   c.ledDensity = 5;
+  c.khRL = 6.3f;
+  c.khL = 7.3f;
+  c.khH = 7.6f;
+  c.khRH = 8.6f;
+  c.poRL = 0.01f;
+  c.poL = 0.03f;
+  c.poH = 0.08f;
+  c.poRH = 0.15f;
   c.ledOrder = 0;
   c.ledDoseFx = true;
   c.ledAlarmFx = true;
@@ -259,6 +267,15 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   l["mode"] = c.ledMode;
   l["speed"] = c.ledSpeed;
   l["density"] = c.ledDensity;
+  JsonObject rg = o["range"].to<JsonObject>();
+  rg["khRL"] = c.khRL;
+  rg["khL"] = c.khL;
+  rg["khH"] = c.khH;
+  rg["khRH"] = c.khRH;
+  rg["poRL"] = c.poRL;
+  rg["poL"] = c.poL;
+  rg["poH"] = c.poH;
+  rg["poRH"] = c.poRH;
   l["color"] = c.ledColor;
   l["order"] = c.ledOrder;
   l["doseFx"] = c.ledDoseFx;
@@ -453,6 +470,18 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(a["pct"], c.auxPct, 0, 100);
     rdClamp(a["onMin"], c.auxOnMin, 0, 1439);
     rdClamp(a["offMin"], c.auxOffMin, 0, 1439);
+  }
+
+  JsonObjectConst rg = o["range"].as<JsonObjectConst>();
+  if (!rg.isNull()) {
+    rdClamp(rg["khRL"], c.khRL, 0, 30);
+    rdClamp(rg["khL"], c.khL, 0, 30);
+    rdClamp(rg["khH"], c.khH, 0, 30);
+    rdClamp(rg["khRH"], c.khRH, 0, 30);
+    rdClamp(rg["poRL"], c.poRL, 0, 5);
+    rdClamp(rg["poL"], c.poL, 0, 5);
+    rdClamp(rg["poH"], c.poH, 0, 5);
+    rdClamp(rg["poRH"], c.poRH, 0, 5);
   }
 
   JsonObjectConst l = o["led"].as<JsonObjectConst>();

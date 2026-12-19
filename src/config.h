@@ -142,6 +142,11 @@ struct Config {
   bool     ledSched;      // Zeitsteuerung
   uint16_t ledOnMin;
   uint16_t ledOffMin;
+
+  // --- Farbbereiche für Messwerte anderer Geräte (MultiMate) in der Übersicht
+  // rot unter RL, orange bis L, grün L..H, orange bis RH, rot darüber
+  float khRL, khL, khH, khRH;
+  float poRL, poL, poH, poRH;
 };
 
 extern Config cfg;
