@@ -28,7 +28,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);

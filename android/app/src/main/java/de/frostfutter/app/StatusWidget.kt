@@ -58,6 +58,7 @@ class StatusWidget : AppWidgetProvider() {
                 p.widgetTime = System.currentTimeMillis()
                 p.widgetOk = true
             } else if (url != null) p.widgetOk = false
+            if ("reef" in p.widgetItems) runCatching { Reef.readAll(ctx) }
             p.widgetBusy = false
             renderAll(ctx)
             // Während einer Dosierung öfter aktualisieren
@@ -105,6 +106,7 @@ class StatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.feed, if ("feed" in on && p.url != null) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.runBar, View.GONE)
             for ((_, r) in ROWS) v.setViewVisibility(r.first, View.GONE)
+            fillReef(p, v)
 
             val json = p.widgetJson
             if (p.url == null || json == null) {
@@ -191,6 +193,26 @@ class StatusWidget : AppWidgetProvider() {
                 else -> Color.parseColor("#7CF0B5")
             }
             v.setInt(R.id.dot, "setColorFilter", dot)
+        }
+
+        private val REEF_ROWS = listOf(
+            Triple(R.id.rowR1, R.id.labR1, R.id.valR1),
+            Triple(R.id.rowR2, R.id.labR2, R.id.valR2),
+            Triple(R.id.rowR3, R.id.labR3, R.id.valR3),
+        )
+
+        private fun fillReef(p: Prefs, v: RemoteViews) {
+            val devs = if ("reef" in p.widgetItems) p.reefJson?.let {
+                runCatching { JSONObject(it).optJSONArray("devices") }.getOrNull()
+            } else null
+            for ((k, ids) in REEF_ROWS.withIndex()) {
+                val d = devs?.optJSONObject(k)
+                if (d == null) { v.setViewVisibility(ids.first, View.GONE); continue }
+                val sum = Reef.summary(d)
+                v.setViewVisibility(ids.first, View.VISIBLE)
+                v.setTextViewText(ids.second, d.optString("name"))
+                v.setTextViewText(ids.third, if (!d.optBoolean("ok")) "offline" else sum.ifEmpty { "–" })
+            }
         }
 
         private fun fmtMl(ml: Double) =

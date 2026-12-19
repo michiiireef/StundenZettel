@@ -115,3 +115,10 @@ window.fetch=async(url,opt={})=>{const u=String(url);await new Promise(r=>setTim
 window.prompt=(q,def)=>String(def);window.confirm=()=>true;
 const RX=XMLHttpRequest.prototype;RX.open=function(){};RX.send=function(){const x=this;let p=0;const iv=setInterval(()=>{p+=20;x.upload.onprogress&&x.upload.onprogress({loaded:p,total:100});if(p>=100){clearInterval(iv);Object.defineProperty(x,'responseText',{value:'Demo: Firmware-Update simuliert'});Object.defineProperty(x,'status',{value:200});x.onload&&x.onload()}},150)};
 }
+
+// Demo: Weitere Geräte (in der echten App kommen die Werte von den ReefManager-Geräten)
+window.ffReefDemo={reef:()=>JSON.stringify({time:Date.now(),devices:[
+ {name:'KHFicker',url:'http://192.168.178.92',ok:true,kind:'multimate',items:[{l:'KH',v:'8,12 dKH'},{l:'pH',v:'8,21'},{l:'PO₄',v:'0,042 mg/l'},{l:'Reagenz',v:'18 %',warn:true}]},
+ {name:'ReefManager',url:'http://192.168.178.91',ok:true,kind:'reefmanager',items:[{l:'Becken',v:'25,4 °C'},{l:'pH',v:'8,18'}]},
+ {name:'LED',url:'http://192.168.178.93',ok:true,kind:'web',items:[]}]}),
+ reefRefresh(){},openUrl(){toast('Demo: öffnet die Weboberfläche des Geräts')}};

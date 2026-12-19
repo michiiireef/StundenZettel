@@ -13,6 +13,7 @@ object WidgetItems {
         "today" to "Heute gefüttert",
         "last" to "Letzte Fütterung",
         "total" to "Anzahl Fütterungen gesamt",
+        "reef" to "Werte der ReefManager-Geräte (KH, pH, Temperatur …)",
         "stamp" to "Uhrzeit der letzten Aktualisierung",
         "feed" to "Knopf „Jetzt füttern“ (mit Rückfrage)",
     )

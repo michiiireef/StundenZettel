@@ -1,0 +1,99 @@
+package de.frostfutter.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/**
+ * Liest Messwerte von ReefManager-DIY-Geräten über deren lokale /api/…-Schnittstelle
+ * (dieselbe, die z.B. die Home-Assistant-Karte „reefmanager-diy-card“ nutzt):
+ *  MultiMate:   /api/kh/status (last_kh, ph_enabled, last_ph), /api/po4/status (last_po4), /api/containers (reagent, waste)
+ *  ReefManager: /api/temperature/status (controls[].currentTemp), /api/ph/live (success, ph), /api/containers (containers[])
+ * Ergebnis je Gerät: {name, url, ok, kind, items:[{l, v, warn}]}
+ */
+object Reef {
+    private fun num(o: JSONObject?, k: String): Double? =
+        o?.optDouble(k, Double.NaN)?.takeIf { it.isFinite() && it > 0 }
+
+    private fun fmt(v: Double, d: Int) = String.format(Locale.GERMANY, "%.${d}f", v)
+
+    private fun item(a: JSONArray, label: String, value: String, warn: Boolean = false) {
+        a.put(JSONObject().put("l", label).put("v", value).put("warn", warn))
+    }
+
+    private fun container(a: JSONArray, label: String, c: JSONObject?, waste: Boolean) {
+        if (c == null) return
+        val cur = c.optDouble("current", Double.NaN)
+        val max = c.optDouble("max", Double.NaN)
+        if (!cur.isFinite() || !max.isFinite() || max <= 0) return
+        val pct = (cur / max * 100).coerceIn(0.0, 100.0)
+        item(a, label, "${pct.toInt()} %", if (waste) pct >= 75 else pct < 25)
+    }
+
+    /** Ein Gerät abfragen. Nicht auf dem Haupt-Thread aufrufen. */
+    fun read(name: String, url: String): JSONObject {
+        val out = JSONObject().put("name", name).put("url", url)
+        val items = JSONArray()
+        val kh = Net.getJson(url, "/api/kh/status", 3000)
+        if (kh != null && kh.has("last_kh")) {
+            out.put("kind", "multimate")
+            num(kh, "last_kh")?.let { item(items, "KH", "${fmt(it, 2)} dKH") }
+            if (kh.optBoolean("ph_enabled")) num(kh, "last_ph")?.let { item(items, "pH", fmt(it, 2)) }
+            num(Net.getJson(url, "/api/po4/status", 3000), "last_po4")?.let { item(items, "PO₄", "${fmt(it, 3)} mg/l") }
+            Net.getJson(url, "/api/containers", 3000)?.let {
+                container(items, "Reagenz", it.optJSONObject("reagent"), false)
+                container(items, "Abwasser", it.optJSONObject("waste"), true)
+            }
+        } else {
+            val t = Net.getJson(url, "/api/temperature/status", 3000)
+            val controls = t?.optJSONArray("controls")
+            if (controls != null) {
+                out.put("kind", "reefmanager")
+                for (i in 0 until controls.length()) {
+                    val c = controls.optJSONObject(i) ?: continue
+                    num(c, "currentTemp")?.let { item(items, c.optString("name").ifEmpty { "Temperatur" }, "${fmt(it, 1)} °C") }
+                }
+                Net.getJson(url, "/api/ph/live", 3000)?.let { p ->
+                    if (p.optBoolean("success")) num(p, "ph")?.let { item(items, "pH", fmt(it, 2)) }
+                }
+                Net.getJson(url, "/api/containers", 3000)?.optJSONArray("containers")?.let { a ->
+                    for (i in 0 until a.length()) {
+                        val c = a.optJSONObject(i) ?: continue
+                        container(items, c.optString("name").ifEmpty { "Behälter ${c.optInt("port")}" }, c, false)
+                    }
+                }
+            } else out.put("kind", "web")
+        }
+        // erreichbar, wenn eine API geantwortet hat, sonst Webserver prüfen
+        out.put("ok", out.optString("kind") != "web" || Net.probe(url, 2500))
+        out.put("items", items)
+        return out
+    }
+
+    /** Alle gespeicherten Nicht-Frostfutter-Geräte abfragen und das Ergebnis speichern. */
+    fun readAll(ctx: Context): String {
+        val p = Prefs(ctx)
+        val devs = p.savedDevices
+        val res = JSONArray()
+        for (i in 0 until devs.length()) {
+            val d = devs.getJSONObject(i)
+            if (d.optString("kind") == "ff") continue
+            res.put(read(d.optString("name"), d.optString("url")))
+        }
+        val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()
+        p.reefJson = s
+        return s
+    }
+
+    /** Kurztext für Liste/Widget, z.B. „KH 8,10 dKH · pH 8,21“. */
+    fun summary(d: JSONObject, max: Int = 3): String {
+        val a = d.optJSONArray("items") ?: return ""
+        val parts = (0 until minOf(a.length(), max)).map {
+            val o = a.getJSONObject(it)
+            val v = o.optString("v")
+            (if (o.optString("l").length <= 4) o.optString("l") + " " else "") + v + if (o.optBoolean("warn")) " ⚠" else ""
+        }
+        return parts.joinToString(" · ")
+    }
+}

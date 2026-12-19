@@ -83,6 +83,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
         findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
         findViewById<TextView>(R.id.addDevice).setOnClickListener { editDevice(-1, "", "") }
+        loadReefCache(prefs.reefJson)
         renderSaved()
 
         val notify = findViewById<Switch>(R.id.notify)
@@ -185,6 +186,22 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun fwInstall() {
                 ui.post { offerFirmware(force = true) }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun reef(): String = prefs.reefJson ?: "{}"
+
+            @android.webkit.JavascriptInterface
+            fun reefRefresh() {
+                io.execute {
+                    val j = runCatching { Reef.readAll(this@MainActivity) }.getOrNull() ?: return@execute
+                    ui.post { web.evaluateJavascript("window.reefUpdate&&reefUpdate($j)", null) }
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun openUrl(url: String) {
+                if (url.startsWith("http://") || url.startsWith("https://")) ui.post { web.loadUrl(url) }
             }
 
             @android.webkit.JavascriptInterface
@@ -324,6 +341,8 @@ class MainActivity : Activity() {
             message.visibility = View.VISIBLE
         } else message.visibility = View.GONE
         restartSearch()
+        renderSaved()
+        refreshReefList()
     }
 
     private fun restartSearch() {
@@ -398,6 +417,28 @@ class MainActivity : Activity() {
         renderSaved()
     }
 
+    private val reefCache = HashMap<String, org.json.JSONObject>()
+    private var reefLoading = false
+
+    private fun loadReefCache(j: String?) {
+        val a = j?.let { runCatching { org.json.JSONObject(it).optJSONArray("devices") }.getOrNull() } ?: return
+        for (i in 0 until a.length()) a.optJSONObject(i)?.let { reefCache[it.optString("url")] = it }
+    }
+
+    /** Messwerte der ReefManager-Geräte im Hintergrund holen und die Liste neu zeichnen. */
+    private fun refreshReefList() {
+        if (reefLoading || (0 until prefs.savedDevices.length()).none { prefs.savedDevices.getJSONObject(it).optString("kind") != "ff" }) return
+        reefLoading = true
+        io.execute {
+            val j = runCatching { Reef.readAll(this) }.getOrNull()
+            ui.post {
+                reefLoading = false
+                loadReefCache(j)
+                renderSaved()
+            }
+        }
+    }
+
     private fun renderSaved() {
         val box = findViewById<LinearLayout>(R.id.saved)
         box.removeAllViews()
@@ -409,7 +450,13 @@ class MainActivity : Activity() {
             val url = d.optString("url")
             val ff = d.optString("kind") == "ff"
             val active = ff && url == prefs.url
-            box.addView(deviceButton((if (ff) "🐟  " else "🪸  ") + name + (if (active) "  ✓" else "") + "\n" +
+            val vals = if (ff) null else reefCache[url]
+            val sub = when {
+                vals == null -> ""
+                !vals.optBoolean("ok") -> "\noffline"
+                else -> Reef.summary(vals, 4).let { if (it.isEmpty()) "" else "\n$it" }
+            }
+            box.addView(deviceButton((if (ff) "🐟  " else "🪸  ") + name + (if (active) "  ✓" else "") + sub + "\n" +
                 url.removePrefix("http://") + (if (ff) "  ·  Frostfutter" else "  ·  Weboberfläche"), ff).apply {
                 setOnClickListener {
                     Net.bindToWifi(this@MainActivity, false)
@@ -461,6 +508,7 @@ class MainActivity : Activity() {
                             if (index in 0 until a.length()) a.put(index, o) else a.put(o)
                             prefs.savedDevices = a
                             renderSaved()
+                            refreshReefList()
                         }
                         if (kind != null) {
                             save(kind)

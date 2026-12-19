@@ -53,4 +53,9 @@ class Prefs(ctx: Context) {
     var savedDevices: org.json.JSONArray
         get() = runCatching { org.json.JSONArray(p.getString("devs", "[]")) }.getOrDefault(org.json.JSONArray())
         set(v) = p.edit().putString("devs", v.toString()).apply()
+
+    /** Letzte Messwerte der ReefManager-/Web-Geräte (JSON von Reef.readAll) */
+    var reefJson: String?
+        get() = p.getString("reef", null)
+        set(v) = p.edit().putString("reef", v).apply()
 }
