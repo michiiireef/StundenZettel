@@ -771,11 +771,13 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 <div class="row"><label>Alarm unter</label><div class="in"><input type="number" data-k="${p}tMin" step="0.5"><span class="unit">°C</span></div></div>
 <div class="row"><label>Alarm über</label><div class="in"><input type="number" data-k="${p}tMax" step="0.5"><span class="unit">°C</span></div></div>
 <div class="btns"><button class="b p" data-save>Speichern</button></div>
+<div class="info" style="margin-top:12px">Reihenfolge: <b>zuerst</b> die 2-Punkt-Kalibrierung unten, danach – nur falls nötig – den Offset mit einem Punkt feinjustieren. Vor jedem Punkt warten, bis „stabil ✓“ erscheint.</div>
+<div class="kv" style="margin-top:8px"><span>Aktuell</span><b id="ptLive${i}">–</b></div>
 <h3>Kalibrieren (1 Punkt → Offset)</h3>
 <div class="row"><label>Referenztemperatur</label><div class="in"><input type="number" id="ref${i}" step="0.1" placeholder="z.B. 0,0 (Eiswasser)"><span class="unit">°C</span></div></div>
 <div class="btns"><button class="b" onclick="ntcCal(${i})">Offset übernehmen</button></div>
 <h3>Kalibrieren (2 Punkte → B-Wert &amp; R25)</h3>
-<div class="mut">Fühler nacheinander in zwei bekannte Temperaturen bringen (z.B. Eiswasser 0 °C und warmes Wasser mit Referenzthermometer), jeweils warten bis der Wert stabil ist und Punkt erfassen.</div>
+<div class="mut">Fühler nacheinander in zwei bekannte Temperaturen bringen (z.B. Eiswasser und warmes Wasser, beide mit Referenzthermometer messen), jeweils warten bis „stabil ✓“ erscheint, Temperatur eintragen und Punkt erfassen. Danach „Berechnen“ – das Ergebnis wird sofort gespeichert und der Offset auf 0 gesetzt.</div>
 <div class="row"><div class="in"><input type="number" id="p1t${i}" step="0.1" placeholder="T1 °C"><button class="b" onclick="ntcPt(${i},1)">Punkt 1</button></div></div>
 <div class="row"><div class="in"><input type="number" id="p2t${i}" step="0.1" placeholder="T2 °C"><button class="b" onclick="ntcPt(${i},2)">Punkt 2</button></div></div>
 <div class="mut" id="ptI${i}"></div>
@@ -841,13 +843,24 @@ function calInfo(){if(!C)return;const hb=$('#hoseB');if(hb){const on=C.pump.retr
  $(b).textContent=v>0?'kalibriert':'nicht kalibriert';$(b).className='badge '+(v>0?'ok':'warn')})}
 function refill(){const v=prompt('Aktueller Füllstand in ml:',C?C.dose.reservoirMl:250);if(v!==null)cmd({cmd:'refill',ml:+v.replace(',','.')})}
 function ntcCal(i){const v=$('#ref'+i).value;if(v===''){toast('Referenztemperatur eintragen');return}cmd({cmd:'ntcCal',idx:i,temp:+v});setTimeout(loadCfg,800)}
+// Verlauf des Widerstands je Fühler, um "stabil" zu erkennen (Glättung braucht einige Sekunden)
+const ntcHist=[[],[],[]];
+function ntcTrack(){if(!S||!S.ntc)return;const now=Date.now();S.ntc.forEach((n,i)=>{if(i>2)return;const h=ntcHist[i];if(n.r>0)h.push([now,n.r]);while(h.length&&now-h[0][0]>20000)h.shift();
+ const el=$('#ptLive'+i);if(!el)return;if(!n.enabled){el.textContent='deaktiviert';return}if(n.fault||!n.r){el.textContent='Fühlerfehler';return}
+ el.innerHTML=`${f(n.t,2)} °C · ${Math.round(n.r).toLocaleString('de-DE')} Ω · `+(ntcStable(i)?'<span style="color:var(--ok)">stabil ✓</span>':'<span style="color:var(--warn)">wird noch stabil …</span>')})}
+function ntcStable(i){const h=ntcHist[i];if(h.length<8||h[h.length-1][0]-h[0][0]<12000)return false;const v=h.filter(x=>x[0]>h[h.length-1][0]-12000).map(x=>x[1]),mn=Math.min(...v),mx=Math.max(...v);return (mx-mn)/mn<0.01}
 function ntcPt(i,p){const t=$(`#p${p}t${i}`).value,r=S&&S.ntc[i].r;if(t===''||!r){toast('Temperatur eintragen / Fühler prüfen');return}
+ if(!ntcStable(i)&&!confirm('Der Messwert ist noch nicht stabil (Fühler braucht nach dem Umsetzen etwa 30–60 s). Trotzdem übernehmen?'))return;
  ntcPts[i]=ntcPts[i]||{};ntcPts[i][p]={t:+t,r};const q=ntcPts[i];$('#ptI'+i).textContent=[1,2].filter(k=>q[k]).map(k=>`P${k}: ${q[k].t} °C ↔ ${q[k].r} Ω`).join('   ')}
 function ntcBeta(i){const q=ntcPts[i];if(!q||!q[1]||!q[2]){toast('Erst beide Punkte erfassen');return}
  const T1=q[1].t+273.15,T2=q[2].t+273.15;if(Math.abs(T1-T2)<5){toast('Temperaturen zu nah beieinander (min. 5 K)');return}
+ const cold=T1<T2?q[1]:q[2],warm=T1<T2?q[2]:q[1];
+ if(warm.r>=cold.r){alert('Beim warmen Punkt ist der Widerstand GRÖSSER als beim kalten – bei einem NTC muss er kleiner sein.\n\nFast immer ist die „Schaltung“ falsch eingestellt. Bei der Platine CTRL v2.2 muss dort „B: NTC gegen 3,3 V“ stehen.\n\nBitte Schaltung umstellen, speichern und beide Punkte neu erfassen.');return}
  const B=Math.log(q[1].r/q[2].r)/(1/T1-1/T2),R25=q[1].r/Math.exp(B*(1/T1-1/298.15));
+ if(B<2000||B>6000){alert(`Ergebnis unplausibel: B = ${Math.round(B)} K (üblich 3000–4500 K).\n\nMeist war der Fühler beim Erfassen noch nicht auf Temperatur, oder Festwiderstand/Schaltung stimmen nicht. Bitte Punkte erst bei „stabil ✓“ erfassen. Nichts gespeichert.`);return}
  const c=$('#ntc'+i);$(`[data-k="ntc.sensors.${i}.beta"]`,c).value=Math.round(B);$(`[data-k="ntc.sensors.${i}.r25"]`,c).value=Math.round(R25);$(`[data-k="ntc.sensors.${i}.offset"]`,c).value=0;
- toast(`B = ${Math.round(B)} K, R25 = ${Math.round(R25)} Ω – jetzt „Speichern“`)}
+ const arr=[];arr[i]={beta:Math.round(B),r25:Math.round(R25),offset:0};saveCfg({ntc:{sensors:arr}});ntcPts[i]={};$('#ptI'+i).textContent='';
+ toast(`Gespeichert: B = ${Math.round(B)} K, R25 = ${Math.round(R25)} Ω, Offset 0`)}
 function briInfo(){const e=$('[data-k="led.brightness"]');if(!e)return;const b=+e.value,n=C?C.led.count:128;$('#briV').textContent=Math.round(b/2.55)+' %';
  const lim=+(($('[data-k="led.maxMa"]')||{}).value||0),cap=lim?Math.min(255,Math.floor(lim*255/(n*60))):255,eb=Math.min(b,cap),a=n*0.06*eb/255;$('#briA').textContent=`Max. Strom bei Weiß ≈ ${f(a,2)} A (${n} LEDs)`+(b>cap?` – Helligkeit durch Strombegrenzung auf ${Math.round(cap/2.55)} % gedeckelt.`:'.')}
 function checkPins(){const used={};let w=[];$$('select.pin').forEach(s=>{const v=+s.value;if(v<0)return;(used[v]=used[v]||[]).push(s.closest('tr').firstChild.textContent)});
@@ -871,7 +884,7 @@ async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');r
 
 // ---------------------------------------------------------------- Status
 function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+'%';e.style.width=Math.abs(v)/2+'%'}
-function render(){const s=S;emergShow(s.emerg);$('#conn').classList.add('on');
+function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.add('on');
  $('#clock').textContent=s.timeValid?s.time.slice(11,16):'--:--';
  $('#phT').textContent=s.phaseText+(s.doseMl?` · ${f(s.doseMl)} ml`:'');$('#phB').textContent=s.phaseText;$('#phB').className='badge'+(s.phase!='idle'?' ok':'');
  $('#phBar').style.width=(s.progress*100)+'%';const busy=s.phase!='idle';ring('#feedRing',busy?s.progress:0);$('#feedBtn').classList.toggle('busy',busy);$('#feedLbl').textContent=busy?Math.round(s.progress*100)+' %':'Füttern';
