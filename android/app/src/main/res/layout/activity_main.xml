@@ -61,10 +61,16 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/aqName"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Meine Geräte"
+                    android:background="@drawable/bg_button"
+                    android:paddingStart="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="10dp"
+                    android:text="Mein Aquarium  ▾"
                     android:textColor="@color/text"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -76,7 +82,7 @@
                     android:gravity="center"
                     android:paddingStart="12dp"
                     android:paddingEnd="4dp"
-                    android:text="+ Hinzufügen"
+                    android:text="+ Gerät"
                     android:textColor="@color/accent"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -92,7 +98,7 @@
                 android:id="@+id/savedEmpty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Noch keine Geräte. Frostfutter-Automaten werden beim Verbinden automatisch gespeichert; ReefManager- und andere Geräte mit Weboberfläche über „+ Hinzufügen“ oder unten aus der Suche."
+                android:text="Noch keine Geräte in diesem Aquarium. Über „+ Gerät“ auswählen oder unten aus der Suche antippen."
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
 
@@ -276,7 +282,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="28dp"
-                android:text="Tipp: In der App führt die Zurück-Taste hierher zurück, z.B. um ein anderes Gerät zu wählen."
+                android:text="Tipp: Auf den Aquarium-Namen tippen, um ein Aquarium anzulegen oder zu wechseln. Lange auf eine Gerätekarte drücken zum Bearbeiten oder Entfernen. Die Zurück-Taste führt aus einem Gerät hierher zurück."
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
         </LinearLayout>

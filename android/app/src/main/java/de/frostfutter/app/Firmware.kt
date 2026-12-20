@@ -11,13 +11,21 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** In der App enthaltene Firmware (assets/firmware.bin) kabellos auf den Automaten spielen. */
+/**
+ * In der App enthaltene Firmware kabellos auf den Automaten spielen.
+ * Je Gerätetyp eine eigene Datei: assets/firmware.bin (Frostfutter), assets/firmware-plankton.bin (Plankton).
+ * Es wird immer nur die Firmware angeboten, die zum Typ passt, den das Gerät selbst meldet (status.type).
+ */
 object Firmware {
     private val ui = Handler(Looper.getMainLooper())
 
-    /** Version der mitgelieferten Firmware, "" wenn keine enthalten ist. */
-    fun bundledVersion(act: Activity): String = runCatching {
-        JSONObject(act.assets.open("firmware.json").bufferedReader().use { it.readText() }).optString("version")
+    private fun asset(type: String) = if (type == "plankton") "firmware-plankton" else "firmware"
+
+    fun label(type: String) = if (type == "plankton") "Plankton-Automat" else "Frostfutter-Automat"
+
+    /** Version der mitgelieferten Firmware für diesen Gerätetyp, "" wenn keine enthalten ist. */
+    fun bundledVersion(act: Activity, type: String = "frostfutter"): String = runCatching {
+        JSONObject(act.assets.open(asset(type) + ".json").bufferedReader().use { it.readText() }).optString("version")
     }.getOrDefault("")
 
     /** a > b ? (Versionsnummern wie 1.10.2) */
@@ -32,22 +40,22 @@ object Firmware {
     }
 
     /** Fragt nach, lädt hoch und zeigt den Fortschritt. [onDone] nach erfolgreichem Update. */
-    fun install(act: Activity, base: String, installed: String?, busy: Boolean, onDone: () -> Unit) {
-        val ver = bundledVersion(act)
+    fun install(act: Activity, base: String, installed: String?, busy: Boolean, type: String, onDone: () -> Unit) {
+        val ver = bundledVersion(act, type)
         if (ver.isEmpty()) return
         val theme = android.R.style.Theme_Material_Dialog_Alert
         val msg = buildString {
-            append("Firmware $ver auf den Automaten spielen")
+            append("${label(type)}-Firmware $ver auf dieses Gerät spielen")
             if (!installed.isNullOrEmpty()) append(" (installiert: $installed)")
             append("?\n\nEinstellungen und Kalibrierungen bleiben erhalten. Der Automat startet danach neu (ca. 15 s).")
             if (busy) append("\n\n⚠ Der Automat arbeitet gerade – Pumpe und Rührer werden gestoppt.")
         }
         AlertDialog.Builder(act, theme).setTitle("Firmware-Update").setMessage(msg)
-            .setPositiveButton("Installieren") { _, _ -> upload(act, base, ver, onDone) }
+            .setPositiveButton("Installieren") { _, _ -> upload(act, base, ver, type, onDone) }
             .setNegativeButton("Abbrechen", null).show()
     }
 
-    private fun upload(act: Activity, base: String, ver: String, onDone: () -> Unit) {
+    private fun upload(act: Activity, base: String, ver: String, type: String, onDone: () -> Unit) {
         val dp = act.resources.displayMetrics.density
         val bar = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
         val txt = TextView(act).apply { text = "Übertrage …"; textSize = 15f }
@@ -62,7 +70,7 @@ object Firmware {
         dlg.show()
         act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Thread {
-            val (ok, answer) = send(act, base) { pct ->
+            val (ok, answer) = send(act, base, type) { pct ->
                 ui.post {
                     bar.progress = pct
                     txt.text = if (pct < 100) "Übertrage … $pct %" else "Wird geprüft und gespeichert …"
@@ -84,8 +92,8 @@ object Firmware {
     }
 
     /** Multipart-Upload an /update wie das Formular der Weboberfläche. */
-    private fun send(act: Activity, base: String, progress: (Int) -> Unit): Pair<Boolean, String> = try {
-        val data = act.assets.open("firmware.bin").use { it.readBytes() }
+    private fun send(act: Activity, base: String, type: String, progress: (Int) -> Unit): Pair<Boolean, String> = try {
+        val data = act.assets.open(asset(type) + ".bin").use { it.readBytes() }
         val b = "----frostfutter" + System.currentTimeMillis()
         val head = "--$b\r\nContent-Disposition: form-data; name=\"firmware\"; filename=\"firmware.bin\"\r\n" +
             "Content-Type: application/octet-stream\r\n\r\n"

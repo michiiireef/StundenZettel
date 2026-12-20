@@ -143,11 +143,13 @@ class StatusWidget : AppWidgetProvider() {
 
         private fun fill(ctx: Context, v: RemoteViews, id: Int, keep: MutableSet<String>) {
             val p = Prefs(ctx)
-            val on = p.widgetItems
+            // Plankton-Automat: keine Kühlung/Fühler -> Temperatur-Anzeigen weglassen
+            val pl = p.widgetJson?.let { runCatching { JSONObject(it).optString("type") }.getOrNull() } == "plankton"
+            val on = if (pl) p.widgetItems - setOf("t1", "t2", "cool", "fan") else p.widgetItems
             val ringKeys = RING_KEYS.filter { it in on }.take(4)
             for (t in RING_IDS) v.setViewVisibility(t.first, View.GONE)
             v.setViewVisibility(R.id.rings, if (ringKeys.isEmpty()) View.GONE else View.VISIBLE)
-            v.setTextViewText(R.id.title, p.widgetTitle)
+            v.setTextViewText(R.id.title, if (pl && p.widgetTitle == "Frostfutter") "Plankton" else p.widgetTitle)
             v.setViewVisibility(R.id.phase, if ("phase" in on) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.rowRes, if ("res" in on && "res" !in ringKeys) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.stamp, if ("stamp" in on) View.VISIBLE else View.GONE)

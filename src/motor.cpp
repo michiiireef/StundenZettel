@@ -79,7 +79,16 @@ void HBridge::apply(float s) {
     digitalWrite(_c->in2, duty && !fwd ? HIGH : LOW);
     out(_c->en, _ch, duty);
   } else {
-    out(_c->in1, _ch, fwd ? duty : 0);
-    out(_c->in2, _ch + 1, fwd ? 0 : duty);
+    const uint32_t full = (1 << PWM_BITS) - 1;
+    if (_c->brake && duty) {
+      // Slow Decay: eine Seite dauerhaft HIGH, die andere invertiert takten (DRV8871: HIGH/HIGH = Bremse)
+      uint32_t inv = duty >= full ? 0 : full - duty;
+      out(_c->in1, _ch, fwd ? full : inv);
+      out(_c->in2, _ch + 1, fwd ? inv : full);
+    } else {
+      // Fast Decay: eine Seite PWM, die andere LOW (LOW/LOW = Freilauf bzw. Sleep)
+      out(_c->in1, _ch, fwd ? duty : 0);
+      out(_c->in2, _ch + 1, fwd ? 0 : duty);
+    }
   }
 }

@@ -69,6 +69,15 @@ class Prefs(ctx: Context) {
         get() = p.getString("range", null)
         set(v) = p.edit().putString("range", v).apply()
 
+    /** Aquarien: [{"id","name","devs":[url,…]}] */
+    var aquariums: org.json.JSONArray
+        get() = runCatching { org.json.JSONArray(p.getString("aqs", "[]")) }.getOrDefault(org.json.JSONArray())
+        set(v) = p.edit().putString("aqs", v.toString()).apply()
+
+    var curAq: String?
+        get() = p.getString("curAq", null)
+        set(v) = p.edit().putString("curAq", v).apply()
+
     var reefReported: Set<String>
         get() = p.getStringSet("reefRep", emptySet()) ?: emptySet()
         set(v) = p.edit().putStringSet("reefRep", v).apply()

@@ -29,7 +29,10 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.6.4"
+#define FW_VERSION "1.7.0"
+
+// Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
+__attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -1077,6 +1080,7 @@ static void buildStatus() {
   d["uptime"] = millis() / 1000;
   d["heap"] = ESP.getFreeHeap();
   d["fw"] = FW_VERSION;
+  d["type"] = DEV_TYPE;
   d["reset"] = resetText;
   d["boots"] = bootCount;
   d["brownouts"] = brownoutCount;
@@ -1183,7 +1187,7 @@ static void buildConfigCache() {
 static void startAP() {
   if (apMode) return;
   char name[32];
-  snprintf(name, sizeof name, "Frostfutter-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
+  snprintf(name, sizeof name, DEV_SHORT "-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
   WiFi.mode(cfg.ssid.length() ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(name, cfg.apPass.c_str());
   dns.start(53, "*", WiFi.softAPIP());
@@ -1238,7 +1242,7 @@ static void wifiUpdate() {
 // ======================================================================= Bluetooth
 static String deviceName() {
   char name[32];
-  snprintf(name, sizeof name, "Frostfutter-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
+  snprintf(name, sizeof name, DEV_SHORT "-%04X", (uint16_t)(ESP.getEfuseMac() >> 32));
   return name;
 }
 
@@ -1332,6 +1336,7 @@ static void bleUpdate(uint32_t now) {
   i["ssid"] = sta ? WiFi.SSID() : cfg.ssid;
   i["ap"] = apMode;
   i["fw"] = FW_VERSION;
+  i["type"] = DEV_TYPE;
   i["left"] = bleLeft;
   i["wifi"] = bleWifiState;
   String js;
@@ -1340,6 +1345,36 @@ static void bleUpdate(uint32_t now) {
 }
 
 // ======================================================================= Webserver
+// Gerätekennung "@@DEVTYPE=<typ>@@" im hochgeladenen Firmware-Abbild suchen (über Blockgrenzen hinweg)
+static uint8_t otaType = 0;        // 0 = keine Kennung gefunden, 1 = passt, 2 = anderer Gerätetyp
+static char otaFound[17];
+static uint8_t otaSt = 0, otaN = 0;
+static void otaScanReset() { otaType = 0; otaSt = 0; otaN = 0; otaFound[0] = 0; }
+static void otaScan(const uint8_t* d, size_t n) {
+  static const char P[] = {'@', '@', 'D', 'E', 'V', 'T', 'Y', 'P', 'E', '='};
+  static char buf[17];
+  for (size_t k = 0; k < n && otaType != 2; k++) {
+    char ch = (char)d[k];
+    if (otaSt < sizeof P) {                       // Präfix suchen
+      if (ch == P[otaSt]) otaSt++;
+      else if (otaSt == 2 && ch == '@') {}        // "@@@..." -> weiter bei "@@"
+      else otaSt = ch == '@' ? 1 : 0;
+      if (otaSt == sizeof P) otaN = 0;
+    } else if (otaSt == sizeof P) {               // Typname a-z
+      if (ch >= 'a' && ch <= 'z' && otaN < 16) buf[otaN++] = ch;
+      else if (ch == '@' && otaN >= 2) otaSt++;
+      else otaSt = ch == '@' ? 1 : 0;
+    } else {                                      // zweites '@' am Ende
+      if (ch == '@') {
+        buf[otaN] = 0;
+        if (strcmp(buf, DEV_TYPE) == 0) { if (otaType == 0) otaType = 1; }
+        else { strcpy(otaFound, buf); otaType = 2; }
+      }
+      otaSt = 0;
+    }
+  }
+}
+
 static void collectBody(AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t index, size_t total) {
   if (total > 32768) return;
   if (index == 0) {
@@ -1395,6 +1430,12 @@ static void setupServer() {
 
   // Firmware-Update (OTA) über die Weboberfläche
   server.on("/update", HTTP_POST, [](AsyncWebServerRequest* r) {
+    if (otaType != 1) {
+      String m = otaType == 2 ? String("Falsche Firmware: Die Datei ist für den ") + otaFound + "-Automaten, dieses Gerät ist ein " DEV_NAME "."
+                              : String("Falsche Firmware: Die Datei ist keine " DEV_NAME "-Firmware.");
+      r->send(400, "text/plain", m);
+      return;
+    }
     bool ok = !Update.hasError();
     r->send(ok ? 200 : 500, "text/plain", ok ? "OK – Neustart..." : "Update fehlgeschlagen");
     if (ok) rebootAt = millis() + 1000;
@@ -1402,11 +1443,28 @@ static void setupServer() {
     if (index == 0) {
       pumpM.stopNow();
       stirM.stopNow();
+      otaScanReset();
       Serial.printf("[ota] Start: %s\n", fn.c_str());
       if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
     }
+    if (otaType == 2) return;  // falscher Gerätetyp erkannt -> Rest verwerfen
+    otaScan(data, len);
+    if (otaType == 2) {
+      Update.abort();
+      Serial.printf("[ota] abgelehnt: Firmware für %s\n", otaFound);
+      return;
+    }
     if (len && Update.write(data, len) != len) Update.printError(Serial);
     if (final) {
+      if (otaType == 0) {
+#if DEVICE_PLANKTON
+        Update.abort();  // ohne Kennung: keine Plankton-Firmware
+        Serial.println("[ota] abgelehnt: keine Geraetekennung");
+        return;
+#else
+        otaType = 1;     // ältere Frostfutter-Firmware (vor 1.7.0) hat noch keine Kennung
+#endif
+      }
       if (Update.end(true)) Serial.printf("[ota] Fertig: %u Bytes\n", (unsigned)(index + len));
       else Update.printError(Serial);
     }
@@ -1423,7 +1481,8 @@ static void setupServer() {
 void setup() {
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== Frostfutter-Automat " FW_VERSION " ===");
+  Serial.println("\n=== " DEV_NAME " " FW_VERSION " ===");
+  Serial.println(DEV_MARK);
   mtx = xSemaphoreCreateMutex();
 
   if (!LittleFS.begin(true)) Serial.println("[fs] LittleFS-Fehler");

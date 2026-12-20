@@ -8,8 +8,8 @@ static const char* CFG_FILE = "/config.json";
 void configDefaults(Config& c) {
   c.ssid = "";
   c.pass = "";
-  c.hostname = "frostfutter";
-  c.apPass = "frostfutter";
+  c.hostname = DEV_HOST;
+  c.apPass = DEV_HOST;
   c.bleEnabled = true;
   c.bleWifiSec = 10;
   c.bleNoWifiSec = 60;
@@ -140,6 +140,42 @@ void configDefaults(Config& c) {
   c.ledSched = false;
   c.ledOnMin = 8 * 60;
   c.ledOffMin = 22 * 60;
+
+#if DEVICE_PLANKTON
+  // Plankton-Automat: 2x DRV8871 (IN1/IN2 als PWM, kein EN), Slow Decay für langsames, gleichmäßiges Rühren
+  c.stir = {25, 26, -1, false, 20000, 10, 800, true};
+  c.pump = {18, 19, -1, false, 20000, 15, 0, true};
+  c.stirMode = 2;      // Intervall: hält das Plankton in Schwebe
+  c.stirSpeed = 30;
+  c.stirOnSec = 30;
+  c.stirOffSec = 300;
+  c.preStirSpeed = 40;
+  c.preStirSec = 15;
+  c.defaultMl = 5;
+  c.reservoirMl = 500;
+  c.warnMl = 50;
+  c.maxDoseMl = 100;
+  for (int i = 0; i < MAX_NTC; i++) { c.ntc[i].enabled = false; c.ntc[i].alarm = false; c.ntc[i].pin = -1; }
+  c.coolEnabled = false; c.coolPin = -1;
+  c.fanEnabled = false;  c.fanPin = -1; c.fanTachoPin = -1;
+  c.auxPin = -1; c.auxMode = 0;
+  c.emergEnabled = false;
+  c.ledPin = 23;
+#endif
+}
+
+// Plankton: Hardware ohne Kühlung/Fühler – egal was gespeichert oder importiert wurde
+static void enforceDevice(Config& c) {
+#if DEVICE_PLANKTON
+  for (int i = 0; i < MAX_NTC; i++) { c.ntc[i].enabled = false; c.ntc[i].alarm = false; c.ntc[i].pin = -1; }
+  c.coolEnabled = false; c.coolPin = -1;
+  c.fanEnabled = false;  c.fanPin = -1; c.fanTachoPin = -1;
+  c.auxPin = -1; c.auxMode = 0;
+  c.emergEnabled = false;
+  c.ledPin = 23;  // LED fest an GPIO 23
+#else
+  (void)c;
+#endif
 }
 
 // ---------------------------------------------------------------- JSON
@@ -151,6 +187,7 @@ static void motorToJson(const MotorCfg& m, JsonObject o) {
   o["freq"] = m.pwmFreq;
   o["minDuty"] = m.minDuty;
   o["rampMs"] = m.rampMs;
+  o["brake"] = m.brake;
 }
 
 void configToJson(const Config& c, JsonObject o, bool withSecrets) {
@@ -350,6 +387,7 @@ static void motorFromJson(MotorCfg& m, JsonObjectConst o, bool& reboot) {
   if (f != m.pwmFreq) reboot = true;
   rdClamp(o["minDuty"], m.minDuty, 0, 99);
   rdClamp(o["rampMs"], m.rampMs, 0, 10000);
+  rd(o["brake"], m.brake);
 }
 
 bool configFromJson(Config& c, JsonObjectConst o) {
@@ -560,6 +598,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(l["onMin"], c.ledOnMin, 0, 1439);
     rdClamp(l["offMin"], c.ledOffMin, 0, 1439);
   }
+  enforceDevice(c);
   return reboot;
 }
 
@@ -576,6 +615,7 @@ bool configLoad() {
     return false;
   }
   configFromJson(cfg, doc.as<JsonObjectConst>());
+  enforceDevice(cfg);
   return true;
 }
 

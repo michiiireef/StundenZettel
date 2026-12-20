@@ -14,6 +14,14 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320},
  range:{khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:0.01,poL:0.03,poH:0.08,poRH:0.15,phRL:7.8,phL:8.0,phH:8.3,phRH:8.5},
  emerg:{enabled:true,temp:8,failMin:20,pin:-1}};
+// Demo-Gerät umschaltbar: Frostfutter- oder Plankton-Automat
+const DEMO_PL=(()=>{try{return localStorage.getItem('ffDemoType')==='plankton'}catch(e){return false}})();
+window.demoSetType=t=>{try{localStorage.setItem('ffDemoType',t)}catch(e){}location.reload()};
+cfg.stir.brake=false;cfg.pump.brake=false;
+if(DEMO_PL){Object.assign(cfg.wifi,{hostname:'plankton'});cfg.cool.enabled=false;cfg.cool.pin=-1;cfg.fan.enabled=false;cfg.fan.pin=-1;cfg.aux.pin=-1;cfg.aux.mode=0;cfg.emerg.enabled=false;
+ cfg.ntc.sensors.forEach(n=>{n.enabled=false;n.alarm=false;n.pin=-1});
+ Object.assign(cfg.stir,{freq:20000,minDuty:10,brake:true,speed:30,offSec:300});Object.assign(cfg.pump,{freq:20000,minDuty:15,brake:true,maxDoseMl:100});
+ Object.assign(cfg.dose,{preStirSpeed:40,preStirSec:15,defaultMl:5,reservoirMl:500,warnMl:50})}
 const TXT={idle:'Bereit',prestir:'Rühren vor Dosierung',settle:'Beruhigen',pump:'Dosieren',retract:'Rücksaugen',manual:'Pumpe manuell',cal:'Kalibrierlauf'};
 const st={ph:'idle',t0:0,dur:0,ml:0,dir:1,speed:100,pending:0,stir:0,pump:0,mstir:null,remaining:183,retracted:3,today:4,total:57,last:Date.now()-5*3600e3,lastMl:2,cal:{done:false,dir:0,sec:0},msg:'',msgId:0,reboot:false,trueT:[6,24,20],coolOn:false,coolPwr:0,hotTrip:false,fan:0,fanTest:0};
 const note=m=>{st.msg=m;st.msgId++};
@@ -73,7 +81,7 @@ function nextDose(){const d=new Date(),nm=d.getHours()*60+d.getMinutes(),today=(
   if(best)return`${k==0?'Heute':k==1?'Morgen':WD[wd]} ${p2(best.min/60|0)}:${p2(best.min%60)} – ${best.ml.toFixed(1)} ml`}return'keine geplant'}
 let lastKey=-1;setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),k=m;if(k==lastKey)return;lastKey=k;const b=1<<((d.getDay()+6)%7);cfg.sched.forEach((s,i)=>{if(s.enabled&&s.min==m&&(s.days&b))startDose(s.ml,'Zeitplan '+(i+1))})},1000);
 function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idle',dosing=['prestir','settle','pump','retract'].includes(st.ph);
- return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',reset:'Strom eingeschaltet',boots:7,brownouts:0,
+ return{time:fmt(new Date(),1),timeValid:true,uptime:(now()-T0)/1000+86400|0,heap:187000,fw:'1.0.0 (Demo)',type:DEMO_PL?'plankton':'frostfutter',reset:'Strom eingeschaltet',boots:7,brownouts:0,
  ble:(()=>{const up=(Date.now()-T0)/1000,l=Math.round(cfg.ble.wifiSec-up);return {on:cfg.ble.enabled&&l>0,left:Math.max(0,l),client:false}})(),
  wifi:{ap:false,sta:true,ip:'192.168.1.50',apIp:'0.0.0.0',rssi:-58,ssid:cfg.wifi.ssid||'–'},
  phase:st.ph,phaseText:TXT[st.ph],progress:busy&&st.dur?Math.min(1,el/st.dur):0,remainSec:busy&&st.dur?Math.max(0,(st.dur-el)/1000):0,elapsedSec:busy?el/1000:0,

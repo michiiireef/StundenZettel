@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private val found = HashSet<String>()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var currentBase: String? = null
+    private var currentType: String = "frostfutter"
+    private val devStatus = HashMap<String, org.json.JSONObject?>()
     private lateinit var bleSetup: BleSetup
 
     /** Sprungziel aus dem Widget (z.B. "res" = Futtervorrat-Einstellungen) */
@@ -101,7 +103,9 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
         findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
-        findViewById<TextView>(R.id.addDevice).setOnClickListener { editDevice(-1, "", "") }
+        findViewById<TextView>(R.id.addDevice).setOnClickListener { pickDevices() }
+        findViewById<TextView>(R.id.aqName).setOnClickListener { aquariumMenu() }
+        Aquariums.migrate(prefs)
         loadReefCache(prefs.reefJson)
         renderSaved()
 
@@ -123,7 +127,7 @@ class MainActivity : Activity() {
         }
 
         val saved = prefs.url
-        if (saved != null) {
+        if (saved != null && pendingGoto != null) {
             address.setText(saved.removePrefix("http://"))
             loading.visibility = View.VISIBLE
             setup.visibility = View.GONE
@@ -136,6 +140,7 @@ class MainActivity : Activity() {
             }
         } else {
             showSetup(null)
+            if (Aquariums.current(prefs) == null) ui.postDelayed({ newAquarium(first = true) }, 400)
         }
     }
 
@@ -201,7 +206,7 @@ class MainActivity : Activity() {
         // Export der Einstellungen (Blob-Download) über Teilen-Dialog anbieten
         web.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
-            fun fwVersion(): String = Firmware.bundledVersion(this@MainActivity)
+            fun fwVersion(): String = Firmware.bundledVersion(this@MainActivity, currentType)
 
             @android.webkit.JavascriptInterface
             fun fwInstall() {
@@ -297,11 +302,17 @@ class MainActivity : Activity() {
             val s = Net.status(base, 4000)
             val fw = s?.optString("fw") ?: ""
             val busy = s != null && s.optString("phase", "idle") != "idle"
-            val bundled = Firmware.bundledVersion(this)
+            val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
+            val bundled = Firmware.bundledVersion(this, type)
             ui.post {
                 if (s == null || currentBase != base) return@post
+                currentType = type
+                if (bundled.isEmpty()) {
+                    if (force) android.widget.Toast.makeText(this, "Für dieses Gerät ist keine Firmware in der App enthalten", android.widget.Toast.LENGTH_LONG).show()
+                    return@post
+                }
                 if (force || Firmware.newer(bundled, fw)) {
-                    Firmware.install(this, base, fw, busy) {
+                    Firmware.install(this, base, fw, busy, type) {
                         ui.postDelayed({ if (currentBase == base) web.reload() }, 15000)
                     }
                 }
@@ -329,20 +340,23 @@ class MainActivity : Activity() {
         message.visibility = View.GONE
         io.execute {
             val net = if (ap) Net.wifiNetwork(this) else null
-            val ok = Net.status(url, 4000, net) != null
+            val st = Net.status(url, 4000, net)
+            val ok = st != null
+            val type = st?.optString("type")?.ifEmpty { null } ?: "frostfutter"
             ui.post {
                 loading.visibility = View.GONE
                 if (ok) {
+                    currentType = type
                     if (remember) {
                         prefs.url = url
-                        rememberDevice("Frostfutter", url, "ff")
+                        rememberDevice(if (type == "plankton") "Plankton" else "Frostfutter", url, "ff", type)
                     }
                     openDevice(url)
                 } else {
                     if (ap) Net.bindToWifi(this, false)
                     showSetup(
                         if (ap) "Setup-WLAN nicht erreichbar. Verbinde das Handy zuerst in den WLAN-Einstellungen mit „Frostfutter-XXXX“ (Passwort frostfutter). Android fragt evtl., ob du ohne Internet verbunden bleiben willst – „Ja“ wählen."
-                        else "Unter $url antwortet kein Frostfutter-Automat."
+                        else "Unter $url antwortet kein Frostfutter- oder Plankton-Automat."
                     )
                 }
             }
@@ -352,6 +366,7 @@ class MainActivity : Activity() {
     private fun openDevice(url: String) {
         stopSearch()
         currentBase = url
+        savedType(url)?.let { currentType = it }
         loading.visibility = View.VISIBLE
         web.clearHistory()
         web.loadUrl("$url/")
@@ -383,6 +398,7 @@ class MainActivity : Activity() {
         restartSearch()
         renderSaved()
         refreshReefList()
+        refreshDeviceStatus()
     }
 
     private fun restartSearch() {
@@ -433,15 +449,14 @@ class MainActivity : Activity() {
 
     private fun addDevice(name: String, url: String, ff: Boolean) {
         if (discovery == null || !found.add(url)) return
-        val saved = (0 until prefs.savedDevices.length()).any { prefs.savedDevices.getJSONObject(it).optString("url") == url }
-        if (saved) return  // steht schon unter „Meine Geräte“
+        val saved = url in Aquariums.urls(Aquariums.current(prefs))
+        if (saved) return  // steht schon in diesem Aquarium
         newFound++
-        val b = if (ff) deviceButton("🐟  $name\n$url", true).apply {
+        val b = if (ff) deviceButton("🐟  $name\n$url  ·  Automat", true).apply {
             setOnClickListener {
                 prefs.url = url
                 Net.bindToWifi(this@MainActivity, false)
-                rememberDevice(name, url, "ff")
-                openDevice(url)
+                tryConnect(url, remember = true, ap = false)
             }
         } else deviceButton("＋  $name\n$url  ·  Weboberfläche" + if (saved) " (gespeichert)" else "", false).apply {
             setOnClickListener { editDevice(-1, name, url) }
@@ -451,17 +466,145 @@ class MainActivity : Activity() {
     }
 
     /** Gerät in "Meine Geräte" aufnehmen bzw. aktualisieren (gleiche Adresse = gleiches Gerät). */
-    private fun rememberDevice(name: String, url: String, kind: String) {
+    private fun rememberDevice(name: String, url: String, kind: String, type: String? = null) {
+        Aquariums.addDevice(prefs, url)
         val a = prefs.savedDevices
         for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) {
             a.getJSONObject(i).put("kind", kind)
+            if (type != null) a.getJSONObject(i).put("type", type)
             prefs.savedDevices = a
             renderSaved()
             return
         }
-        a.put(org.json.JSONObject().put("name", name).put("url", url).put("kind", kind))
+        a.put(org.json.JSONObject().put("name", name).put("url", url).put("kind", kind).apply { if (type != null) put("type", type) })
         prefs.savedDevices = a
         renderSaved()
+    }
+
+    private fun savedType(url: String): String? {
+        val a = prefs.savedDevices
+        for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url)
+            return a.getJSONObject(i).optString("type").ifEmpty { if (a.getJSONObject(i).optString("kind") == "ff") "frostfutter" else null }
+        return null
+    }
+
+    // ------------------------------------------------------------------ Aquarien
+    private fun dialog() = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+
+    /** Neues Aquarium anlegen; danach gleich die Geräte auswählen. */
+    private fun newAquarium(first: Boolean = false) {
+        val e = EditText(this).apply { hint = "z.B. Wohnzimmer 400 l"; isSingleLine = true }
+        val box = LinearLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
+        dialog().setTitle(if (first) "Aquarium anlegen" else "Neues Aquarium")
+            .setMessage(if (first) "Lege dein erstes Aquarium an. Danach wählst du die Geräte aus, die dazugehören." else null)
+            .setView(box)
+            .setPositiveButton("Anlegen") { _, _ ->
+                Aquariums.create(prefs, e.text.toString().trim().ifEmpty { "Mein Aquarium" })
+                renderSaved()
+                ui.postDelayed({ pickDevices() }, 250)
+            }
+            .setNegativeButton("Abbrechen", null).show()
+    }
+
+    /** Aquarium wechseln, anlegen, umbenennen oder löschen. */
+    private fun aquariumMenu() {
+        val a = prefs.aquariums
+        val cur = Aquariums.current(prefs)
+        val names = (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            (if (o.optString("id") == cur?.optString("id")) "✓  " else "     ") + o.optString("name") + "  (" + Aquariums.urls(o).size + " Geräte)"
+        }
+        val items = names + listOf("＋  Neues Aquarium") + (if (cur != null) listOf("✎  „${cur.optString("name")}“ umbenennen", "🗑  „${cur.optString("name")}“ löschen") else emptyList())
+        dialog().setTitle("Aquarien").setItems(items.toTypedArray()) { _, w ->
+            when {
+                w < a.length() -> { prefs.curAq = a.getJSONObject(w).optString("id"); renderSaved(); refreshDeviceStatus() }
+                w == a.length() -> newAquarium()
+                w == a.length() + 1 && cur != null -> {
+                    val e = EditText(this).apply { setText(cur.optString("name")); isSingleLine = true }
+                    val box = LinearLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
+                    dialog().setTitle("Umbenennen").setView(box)
+                        .setPositiveButton("Speichern") { _, _ -> Aquariums.rename(prefs, cur.optString("id"), e.text.toString().trim().ifEmpty { cur.optString("name") }); renderSaved() }
+                        .setNegativeButton("Abbrechen", null).show()
+                }
+                cur != null -> dialog().setTitle("Aquarium löschen?")
+                    .setMessage("„${cur.optString("name")}“ wird gelöscht. Die Geräte selbst bleiben unverändert und können einem anderen Aquarium zugeordnet werden.")
+                    .setPositiveButton("Löschen") { _, _ -> Aquariums.delete(prefs, cur.optString("id")); renderSaved() }
+                    .setNegativeButton("Abbrechen", null).show()
+            }
+        }.show()
+    }
+
+    /** Geräte für das aktuelle Aquarium auswählen: gespeicherte Geräte ankreuzen oder ein neues per Adresse anlegen. */
+    private fun pickDevices() {
+        val aq = Aquariums.current(prefs) ?: run { newAquarium(first = true); return }
+        val inAq = Aquariums.urls(aq)
+        val all = prefs.savedDevices
+        val cand = (0 until all.length()).map { all.getJSONObject(it) }.filter { it.optString("url") !in inAq }
+        val b = dialog().setTitle("Geräte für „${aq.optString("name")}“")
+        if (cand.isEmpty()) {
+            b.setMessage("Alle gespeicherten Geräte sind schon in diesem Aquarium.\n\nNeue Automaten und ReefManager-Geräte erscheinen unten unter der WLAN-Suche – antippen zum Hinzufügen. Oder die Adresse von Hand eingeben.")
+        } else {
+            val chk = BooleanArray(cand.size)
+            b.setMultiChoiceItems(cand.map { icon(it) + "  " + it.optString("name") + "  ·  " + it.optString("url").removePrefix("http://") }.toTypedArray(), chk) { _, i, on -> chk[i] = on }
+            b.setPositiveButton("Übernehmen") { _, _ ->
+                cand.forEachIndexed { i, o -> if (chk[i]) Aquariums.addDevice(prefs, o.optString("url")) }
+                renderSaved(); refreshDeviceStatus(); refreshReefList()
+            }
+        }
+        b.setNeutralButton("Adresse eingeben") { _, _ -> editDevice(-1, "", "") }
+        b.setNegativeButton("Schließen", null).show()
+    }
+
+    private fun icon(d: org.json.JSONObject) = when {
+        d.optString("kind") != "ff" -> "🪸"
+        d.optString("type") == "plankton" -> "🦐"
+        else -> "🐟"
+    }
+
+    /** Kurzstatus der eigenen Automaten im aktuellen Aquarium holen (Vorrat, Phase, Firmware). */
+    private var statusLoading = false
+    private fun refreshDeviceStatus() {
+        if (statusLoading) return
+        val all = prefs.savedDevices
+        val urls = Aquariums.urls(Aquariums.current(prefs)).filter { u ->
+            (0 until all.length()).any { all.getJSONObject(it).optString("url") == u && all.getJSONObject(it).optString("kind") == "ff" }
+        }
+        if (urls.isEmpty()) return
+        statusLoading = true
+        io.execute {
+            val res = urls.associateWith { Net.status(it, 2500) }
+            ui.post {
+                statusLoading = false
+                devStatus.putAll(res)
+                // Gerätetyp nachtragen (ältere Einträge haben noch keinen)
+                val a = prefs.savedDevices
+                var ch = false
+                for (i in 0 until a.length()) {
+                    val o = a.getJSONObject(i)
+                    val t = res[o.optString("url")]?.optString("type")?.ifEmpty { "frostfutter" } ?: continue
+                    if (o.optString("type") != t) { o.put("type", t); ch = true }
+                }
+                if (ch) prefs.savedDevices = a
+                renderSaved()
+            }
+        }
+    }
+
+    private fun statusLine(s: org.json.JSONObject?): String {
+        if (s == null) return "offline"
+        val parts = ArrayList<String>()
+        s.optJSONObject("res")?.let { r ->
+            val cap = r.optDouble("capacity", 0.0)
+            val rem = r.optDouble("remaining", -1.0)
+            if (cap > 0 && rem >= 0) parts.add("Vorrat ${(rem / cap * 100).toInt().coerceIn(0, 100)} %" + if (r.optBoolean("low")) " ⚠" else "")
+        }
+        parts.add(if (s.optString("phase", "idle") == "idle") "Bereit" else (s.optString("phaseText").ifEmpty { "arbeitet" }))
+        s.optString("fw").takeIf { it.isNotEmpty() }?.let { fw ->
+            val t = s.optString("type").ifEmpty { "frostfutter" }
+            val b = Firmware.bundledVersion(this, t)
+            parts.add("FW $fw" + if (b.isNotEmpty() && Firmware.newer(b, fw)) " → $b verfügbar" else "")
+        }
+        return parts.joinToString(" · ")
     }
 
     private val reefCache = HashMap<String, org.json.JSONObject>()
@@ -489,9 +632,13 @@ class MainActivity : Activity() {
     private fun renderSaved() {
         val box = findViewById<LinearLayout>(R.id.saved)
         box.removeAllViews()
+        val aq = Aquariums.current(prefs)
+        findViewById<TextView>(R.id.aqName).text = "🐠  " + (aq?.optString("name") ?: "Aquarium anlegen") + "  ▾"
+        val inAq = Aquariums.urls(aq)
         val a = prefs.savedDevices
-        findViewById<View>(R.id.savedEmpty).visibility = if (a.length() == 0) View.VISIBLE else View.GONE
-        for (i in 0 until a.length()) {
+        val shown = (0 until a.length()).filter { a.getJSONObject(it).optString("url") in inAq }
+        findViewById<View>(R.id.savedEmpty).visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        for (i in shown) {
             val d = a.getJSONObject(i)
             val name = d.optString("name")
             val url = d.optString("url")
@@ -499,12 +646,14 @@ class MainActivity : Activity() {
             val active = ff && url == prefs.url
             val vals = if (ff) null else reefCache[url]
             val sub = when {
+                ff -> if (devStatus.containsKey(url)) "\n" + statusLine(devStatus[url]) else ""
                 vals == null -> ""
                 !vals.optBoolean("ok") -> "\noffline"
                 else -> Reef.summary(vals, 4).let { if (it.isEmpty()) "" else "\n$it" }
             }
-            box.addView(deviceButton((if (ff) "🐟  " else "🪸  ") + name + (if (active) "  ✓" else "") + sub + "\n" +
-                url.removePrefix("http://") + (if (ff) "  ·  Frostfutter" else "  ·  Weboberfläche"), ff).apply {
+            val kindTxt = if (!ff) "Weboberfläche" else if (d.optString("type") == "plankton") "Plankton-Automat" else "Frostfutter-Automat"
+            box.addView(deviceButton(icon(d) + "  " + name + (if (active) "  ✓" else "") + sub + "\n" +
+                url.removePrefix("http://") + "  ·  " + kindTxt, ff).apply {
                 setOnClickListener {
                     Net.bindToWifi(this@MainActivity, false)
                     if (ff) {
@@ -533,7 +682,7 @@ class MainActivity : Activity() {
         }
         val b = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(if (index < 0) "Gerät hinzufügen" else "Gerät bearbeiten")
-            .setMessage(if (index < 0) "Frostfutter-Automat, ReefManager (ReefManager, MultiMate, FlowManager, LED) oder ein anderes Gerät mit Weboberfläche im WLAN." else null)
+            .setMessage(if (index < 0) "Frostfutter- oder Plankton-Automat, ReefManager (ReefManager, MultiMate, FlowManager, LED) oder ein anderes Gerät mit Weboberfläche im WLAN. Es wird dem aktuellen Aquarium zugeordnet." else null)
             .setView(box)
             .setNegativeButton("Abbrechen", null)
             .setPositiveButton(if (index < 0) "Hinzufügen" else "Speichern") { _, _ ->
@@ -542,24 +691,31 @@ class MainActivity : Activity() {
                 if (urlE.text.isBlank()) return@setPositiveButton
                 loading.visibility = View.VISIBLE
                 io.execute {
+                    val st = Net.status(url, 3000)
                     val kind = when {
-                        Net.status(url, 3000) != null -> "ff"
+                        st != null -> "ff"
                         Net.probe(url, 3000) -> "web"
                         else -> null
                     }
+                    val type = st?.optString("type")?.ifEmpty { "frostfutter" }
                     ui.post {
                         loading.visibility = View.GONE
                         val save = { k: String ->
                             val a = prefs.savedDevices
                             val o = org.json.JSONObject().put("name", name).put("url", url).put("kind", k)
+                            if (type != null) o.put("type", type)
+                            val old = if (index in 0 until a.length()) a.getJSONObject(index).optString("url") else null
                             if (index in 0 until a.length()) a.put(index, o) else a.put(o)
                             prefs.savedDevices = a
+                            if (old != null && old != url) Aquariums.removeDevice(prefs, old)
+                            Aquariums.addDevice(prefs, url)
+                            refreshDeviceStatus()
                             renderSaved()
                             refreshReefList()
                         }
                         if (kind != null) {
                             save(kind)
-                            android.widget.Toast.makeText(this, if (kind == "ff") "Frostfutter-Automat gespeichert" else "Gerät gespeichert", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(this, if (kind == "ff") Firmware.label(type ?: "frostfutter") + " gespeichert" else "Gerät gespeichert", android.widget.Toast.LENGTH_SHORT).show()
                         } else android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                             .setTitle("Nicht erreichbar")
                             .setMessage("Unter $url antwortet gerade nichts. Trotzdem speichern?")
@@ -568,10 +724,13 @@ class MainActivity : Activity() {
                     }
                 }
             }
-        if (index >= 0) b.setNeutralButton("Entfernen") { _, _ ->
-            val a = prefs.savedDevices
-            a.remove(index)
-            prefs.savedDevices = a
+        if (index >= 0) b.setNeutralButton("Aus Aquarium entfernen") { _, _ ->
+            Aquariums.removeDevice(prefs, url0)
+            if (!Aquariums.inAny(prefs, url0)) {
+                val a = prefs.savedDevices
+                a.remove(index)
+                prefs.savedDevices = a
+            }
             renderSaved()
         }
         b.show()

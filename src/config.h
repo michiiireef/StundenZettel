@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "device.h"
 #include <ArduinoJson.h>
 
 #define MAX_NTC   3
@@ -19,6 +20,7 @@ struct MotorCfg {
   uint32_t pwmFreq;  // PWM-Frequenz in Hz
   uint8_t  minDuty;  // Anlauf-Schwelle in % (unterhalb dreht der Motor nicht)
   uint16_t rampMs;   // Rampe 0 -> 100 % in ms (0 = sofort)
+  bool     brake;    // Slow Decay (DRV8871): PWM-Pause bremst statt Freilauf -> ruhiger und linearer bei kleiner Drehzahl
 };
 
 struct NtcCfg {

@@ -41,6 +41,7 @@ class Discovery(private val ctx: Context, private val onFound: (name: String, ur
         }
         // Zusätzlich den Standardnamen direkt probieren
         io.execute { check("frostfutter", "http://frostfutter.local") }
+        io.execute { check("plankton", "http://plankton.local") }
     }
 
     fun stop() {

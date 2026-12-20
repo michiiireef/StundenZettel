@@ -1,6 +1,7 @@
 #pragma once
 // Weboberfläche des Frostfutter-Automaten (wird direkt aus dem Flash ausgeliefert)
 
+#if !DEVICE_PLANKTON
 static const char MANIFEST_JSON[] = R"JSON({
  "name":"Frostfutter-Automat","short_name":"Frostfutter","start_url":"/","display":"standalone",
  "background_color":"#0f1720","theme_color":"#0f1720",
@@ -8,6 +9,15 @@ static const char MANIFEST_JSON[] = R"JSON({
 })JSON";
 
 static const char ICON_SVG[] = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B5A80"/><stop offset="1" stop-color="#06223A"/></linearGradient></defs><rect x="18" y="18" width="72" height="72" rx="16" fill="url(#g)"/><g transform="translate(54 57) scale(0.86) translate(-54 -54)"><path d="M54,45 L54,18 M54,45 L30.62,31.5 M54,45 L30.62,58.5 M54,45 L54,72 M54,45 L77.38,58.5 M54,45 L77.38,31.5" fill="none" stroke="#9FE3FF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M54,32.85 L59.66,27.19 M54,32.85 L48.34,27.19 M54,25.56 L58.6,20.96 M54,25.56 L49.4,20.96 M43.48,38.92 L41.41,31.2 M43.48,38.92 L35.75,41 M37.16,35.28 L35.48,29 M37.16,35.28 L30.89,36.96 M43.48,51.08 L35.75,49 M43.48,51.08 L41.41,58.8 M37.16,54.72 L30.89,53.04 M37.16,54.72 L35.48,61 M54,57.15 L48.34,62.81 M54,57.15 L59.66,62.81 M54,64.44 L49.4,69.04 M54,64.44 L58.6,69.04 M64.52,51.08 L66.59,58.8 M64.52,51.08 L72.25,49 M70.84,54.72 L72.52,61 M70.84,54.72 L77.11,53.04 M64.52,38.92 L72.25,41 M64.52,38.92 L66.59,31.2 M70.84,35.28 L77.11,36.96 M70.84,35.28 L72.52,29" fill="none" stroke="#9FE3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M57.64,42.9 L54,40.8 L50.36,42.9 L50.36,47.1 L54,49.2 L57.64,47.1 Z" fill="#0B2A40" stroke="#9FE3FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27,60 L33,54 L52,54 L46,60 Z" fill="#E4F7FF" opacity="0.95"/><path d="M46,60 L52,54 L52,73 L46,79 Z" fill="#7FCFF0" opacity="0.95"/><path d="M27,60 L46,60 L46,79 L27,79 Z" fill="#B9ECFF" opacity="0.95"/><path d="M32.09,65.65 C32.4,63.42 35.45,62.86 37.1,64.82" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37.1,64.82 L38.09,63.81 M37.1,64.82 L38.37,65.33 M32.09,65.65 L30.56,64.55 M32.09,65.65 L30.62,65.92" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M31.47,65.65 a0.62,0.62 0 1,0 1.24,0 a0.62,0.62 0 1,0 -1.24,0 Z" fill="#2B1B17"/><path d="M39.27,68.28 C40.66,66.69 43.34,67.81 43.63,70.19" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M43.63,70.19 L44.92,69.89 M43.63,70.19 L44.36,71.23 M39.27,68.28 L38.63,66.64 M39.27,68.28 L37.99,67.75" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.69,68.28 a0.58,0.58 0 1,0 1.16,0 a0.58,0.58 0 1,0 -1.16,0 Z" fill="#2B1B17"/><path d="M30.6,72.17 C31.73,70.3 34.66,70.96 35.39,73.33" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M35.39,73.33 L36.65,72.79 M35.39,73.33 L36.32,74.26 M30.6,72.17 L29.66,70.61 M30.6,72.17 L29.2,71.85" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M30,72.17 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" fill="#2B1B17"/><path d="M43.12,75.35 C42.91,77.34 40.22,77.92 38.7,76.24" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.7,76.24 L37.86,77.17 M38.7,76.24 L37.56,75.82 M43.12,75.35 L44.51,76.27 M43.12,75.35 L44.41,75.06" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M42.57,75.35 a0.55,0.55 0 1,0 1.1,0 a0.55,0.55 0 1,0 -1.1,0 Z" fill="#2B1B17"/><path d="M33.03,78.42 C33.37,76.64 35.86,76.32 37.11,77.97" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37.11,77.97 L37.94,77.19 M37.11,77.97 L38.1,78.43 M33.03,78.42 L31.84,77.47 M33.03,78.42 L31.84,78.58" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.53,78.42 a0.5,0.5 0 1,0 1,0 a0.5,0.5 0 1,0 -1,0 Z" fill="#2B1B17"/><path d="M44.01,63.6 C43.22,65.24 40.74,64.9 39.96,62.99" fill="none" stroke="#F2A08A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M39.96,62.99 L38.95,63.52 M39.96,62.99 L39.12,62.28 M44.01,63.6 L44.91,64.83 M44.01,63.6 L45.2,63.76" fill="none" stroke="#F2A08A" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M43.51,63.6 a0.5,0.5 0 1,0 1,0 a0.5,0.5 0 1,0 -1,0 Z" fill="#2B1B17"/><path d="M27,60 L46,60 L46,79 L27,79 Z" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/><path d="M29.5,76 L29.5,63 L33,63" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/><path d="M79.5,63.5 L87,56.5 C85.6,61 85.6,66 87,70.5 Z" fill="#FF7A2F"/><path d="M62,54.5 C65,49.5 71,49 75,52 L72,54.5 C69,53.5 65,53.6 62,54.5 Z" fill="#FF7A2F"/><path d="M53,64 C55,55.5 64,52 72,54.5 C77,56 80,59.5 81,63.5 C80,67.5 77,71 72,72.5 C64,75 55,72.5 53,64 Z" fill="#FF9A3D"/><path d="M60.5,56.6 C62.5,60 62.5,68 60.5,71.4 L63.8,72.6 C66,68 66,60 63.8,55.2 Z" fill="#FFFFFF"/><path d="M71,54.4 C72.6,58 72.6,69 71,72.7 L73.6,71.9 C75.2,68 75.2,59 73.6,55.2 Z" fill="#FFFFFF"/><path d="M66,65.5 C68.5,64 72,64.5 73.5,67 C71,68.5 68,68.3 66,65.5 Z" fill="#FF7A2F"/><path d="M53,64 C55,55.5 64,52 72,54.5 C77,56 80,59.5 81,63.5 C80,67.5 77,71 72,72.5 C64,75 55,72.5 53,64 Z" fill="none" stroke="#7A2E0C" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/><path d="M52.8,64.6 a1.5,1.9 0 1,0 3,0 a1.5,1.9 0 1,0 -3,0 Z" fill="#7A2E0C"/><path d="M55.6,60.4 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" fill="#FFFFFF"/><path d="M57.1,60.6 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z" fill="#14202A"/><path d="M57.45,60 a0.55,0.55 0 1,0 1.1,0 a0.55,0.55 0 1,0 -1.1,0 Z" fill="#FFFFFF"/><path d="M49.3,61.2 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" fill="#E4F7FF"/><path d="M50.5,68.2 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" fill="#E4F7FF"/><path d="M50.4,52.5 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" fill="none" stroke="#BFEFFF" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/><path d="M48.2,48.3 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z" fill="none" stroke="#BFEFFF" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/></g></svg>)SVG";
+#else
+static const char MANIFEST_JSON[] = R"JSON({
+ "name":"Plankton-Automat","short_name":"Plankton","start_url":"/","display":"standalone",
+ "background_color":"#0f1720","theme_color":"#0f1720",
+ "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+})JSON";
+
+static const char ICON_SVG[] = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11806F"/><stop offset="1" stop-color="#05283A"/></linearGradient><radialGradient id="c" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#C9FFE9"/><stop offset=".55" stop-color="#5FE0B8"/><stop offset="1" stop-color="#1A9C86"/></radialGradient></defs><rect x="18" y="18" width="72" height="72" rx="16" fill="url(#g)"/><circle cx="44" cy="46" r="15" fill="url(#c)" opacity=".95"/><circle cx="44" cy="46" r="15" fill="none" stroke="#E6FFF6" stroke-width="1.6"/><circle cx="44" cy="46" r="10" fill="none" stroke="#0E6F62" stroke-width="1.2" stroke-dasharray="2.2 2.2"/><circle cx="44" cy="46" r="4.2" fill="#0E6F62" opacity=".75"/><path d="M44 31v30M29 46h30M33.4 35.4l21.2 21.2M54.6 35.4L33.4 56.6" stroke="#0E6F62" stroke-width=".9" opacity=".45"/><g transform="rotate(-28 67 66)"><path d="M67 54c4.6 0 7 4.6 7 10s-3 10-7 13c-4-3-7-7.6-7-13s2.4-10 7-10z" fill="#FFB36B"/><path d="M61 59.5h12M60.6 64h12.8M61.4 68.5h11.2" stroke="#C9651C" stroke-width="1" opacity=".7"/><path d="M67 77v7M67 84l-3 3M67 84l3 3" stroke="#FFB36B" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M62 56C56 50 50 49 44 50M72 56c6-6 12-7 18-6" stroke="#FFD2A3" stroke-width="1.5" stroke-linecap="round" fill="none"/><circle cx="67" cy="57.5" r="1.6" fill="#B3261E"/></g><circle cx="28" cy="72" r="2.2" fill="#9FF5D6"/><circle cx="36" cy="78" r="1.4" fill="#9FF5D6" opacity=".8"/><circle cx="78" cy="30" r="2" fill="#9FF5D6" opacity=".85"/><circle cx="70" cy="38" r="1.3" fill="#9FF5D6" opacity=".7"/><circle cx="26" cy="28" r="1.5" fill="#9FF5D6" opacity=".6"/><circle cx="83" cy="80" r="1.6" fill="#9FF5D6" opacity=".6"/></svg>)SVG";
+#endif
 
 static const char INDEX_HTML[] = R"HTML(<!DOCTYPE html>
 <html lang="de"><head>
@@ -188,10 +198,11 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 .hero{position:relative}.kbh{position:absolute;top:10px;right:10px}
 #kbm{position:fixed;z-index:60;min-width:220px;background:rgba(6,28,42,.97);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.55);display:none}
 #kbm.open{display:block}#kbm button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--txt);padding:11px 12px;border-radius:10px;font-size:14px;cursor:pointer}#kbm button:hover,#kbm button:active{background:rgba(53,214,255,.12)}
+body.pl .ffonly{display:none!important}body:not(.pl) .plonly{display:none!important}
 #kbm .kbt{color:var(--mut);font-size:12px;padding:6px 12px 4px}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
-<header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
+<header><h1><img src="/icon.svg" alt="" id="devIcon"><span id="devName">Frostfutter</span></h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
 <main>
 <div id="emerg" class="emerg" style="display:none"><div><b>⚠ NOTFALL</b><span id="emergT"></span></div><button class="b" id="emergBtn" onclick="emergMute()">Ton aus</button></div>
 <div class="alert" id="alarm"></div>
@@ -223,7 +234,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
    <div class="kv" style="margin-top:12px"><span>Letzte Fütterung</span><b id="last">–</b><span>Nächste</span><b id="next">–</b></div>
    <div class="btns"><button class="b" onclick="refill()">Nachgefüllt</button></div>
   </div>
-  <div class="card">
+  <div class="card ffonly">
    <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperaturen<button class="kb" onclick="kbOpen(event,'temp')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
    <div class="temps" id="temps"></div>
    <div class="mut" id="thermoS" style="margin-top:8px"></div>
@@ -319,6 +330,8 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
  <div class="card">
   <h2>Motor-Einstellungen Rührer</h2>
   <div class="row"><label>Drehrichtung umkehren</label><input type="checkbox" data-k="stir.invert"></div>
+  <div class="row"><label>Bremsmodus (Slow Decay)</label><input type="checkbox" data-k="stir.brake"></div>
+  <div class="mut">Nur bei PWM direkt auf IN1/IN2 (kein EN-Pin, z.B. DRV8871, DRV8833). Langsame Drehzahlen werden damit ruhiger und gleichmäßiger.</div>
   <div class="row"><label>Anlaufschwelle (min. PWM)</label><div class="in"><input type="number" data-k="stir.minDuty" min="0" max="99"><span class="unit">%</span></div></div>
   <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="stir.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="stir.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
@@ -380,6 +393,8 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
   <div class="row"><label>Max. Menge pro Dosierung</label><div class="in"><input type="number" data-k="pump.maxDoseMl" min="0.1" step="0.1"><span class="unit">ml</span></div></div>
   <h3>Motor</h3>
   <div class="row"><label>Drehrichtung umkehren</label><input type="checkbox" data-k="pump.invert"></div>
+  <div class="row"><label>Bremsmodus (Slow Decay)</label><input type="checkbox" data-k="pump.brake"></div>
+  <div class="mut">Nur bei PWM direkt auf IN1/IN2 (kein EN-Pin, z.B. DRV8871, DRV8833). Langsame Drehzahlen werden damit ruhiger und gleichmäßiger.</div>
   <div class="row"><label>Anlaufschwelle (min. PWM)</label><div class="in"><input type="number" data-k="pump.minDuty" min="0" max="99"><span class="unit">%</span></div></div>
   <div class="row"><label>Sanftanlauf 0→100 %</label><div class="in"><input type="number" data-k="pump.rampMs" min="0" max="10000" step="50"><span class="unit">ms</span></div></div>
   <div class="row"><label>PWM-Frequenz</label><div class="in"><input type="number" data-k="pump.freq" min="100" max="40000"><span class="unit">Hz</span></div></div>
@@ -390,7 +405,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 </section>
 
 <!-- ============================================================ TEMPERATUR -->
-<section id="t-cool">
+<section id="t-cool" class="ffonly">
 <div class="ptitle">Kühlung</div>
 <div class="grid">
 <div class="card" id="coolCard">
@@ -453,7 +468,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 </div>
 </section>
 
-<section id="t-ntc">
+<section id="t-ntc" class="ffonly">
 <div class="ptitle">Fühler</div>
 <div class="grid">
 <div class="card">
@@ -511,7 +526,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
  </div>
 </div>
-<div class="card">
+<div class="card ffonly">
  <h2>Ausgang L+/L− (S_LED)</h2>
  <div class="mut">Geschalteter 12-V-Ausgang über Q3, z.B. für eine LED-Leiste. Er ist dimmbar.</div>
  <div class="row"><label>Betrieb</label><select data-k="aux.mode" data-n><option value="0">Aus</option><option value="1">Dauernd an</option><option value="2">Nach Zeitplan</option></select></div>
@@ -531,32 +546,36 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
  <div class="info">Alle Pins frei wählbar. Nach dem Speichern ist ein Neustart nötig. Nicht verfügbare Pins (Flash 6–11) werden nicht angeboten. GPIO 34–39 sind nur Eingänge.</div>
  <table class="pins">
   <tr><td colspan="2"><b>LED-Panels</b></td></tr>
-  <tr><td>WS2812B Daten (J3, R12)</td><td><select class="pin" data-kind="out" data-k="led.pin"></select></td></tr>
-  <tr><td colspan="2"><b>H-Brücke – Rührer</b></td></tr>
-  <tr><td>IN1 (J10-6 S_R1)</td><td><select class="pin" data-kind="out" data-k="stir.in1"></select></td></tr>
-  <tr><td>IN2 (J10-7 S_R2)</td><td><select class="pin" data-kind="out" data-k="stir.in2"></select></td></tr>
-  <tr><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="stir.en"></select></td></tr>
-  <tr><td colspan="2"><b>H-Brücke – Dosierpumpe</b></td></tr>
-  <tr><td>IN1 (J10-4 S_P1)</td><td><select class="pin" data-kind="out" data-k="pump.in1"></select></td></tr>
-  <tr><td>IN2 (J10-5 S_P2)</td><td><select class="pin" data-kind="out" data-k="pump.in2"></select></td></tr>
-  <tr><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="pump.en"></select></td></tr>
-  <tr><td colspan="2"><b>NTC-Fühler (ADC1)</b></td></tr>
-  <tr><td>NTC 1 (J10-8)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.0.pin"></select></td></tr>
-  <tr><td>NTC 2 (J10-9)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
-  <tr><td>NTC 3</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.2.pin"></select></td></tr>
+  <tr><td>WS2812B Daten <span class="ffonly">(J3, R12)</span><span class="plonly">(fest GPIO 23)</span></td><td><select class="pin" data-kind="out" data-k="led.pin"></select></td></tr>
+  <tr><td colspan="2"><b>H-Brücke – Rührer</b><span class="plonly"> (DRV8871)</span></td></tr>
+  <tr><td>IN1 <span class="ffonly">(J10-6 S_R1)</span></td><td><select class="pin" data-kind="out" data-k="stir.in1"></select></td></tr>
+  <tr><td>IN2 <span class="ffonly">(J10-7 S_R2)</span></td><td><select class="pin" data-kind="out" data-k="stir.in2"></select></td></tr>
+  <tr class="ffonly"><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="stir.en"></select></td></tr>
+  <tr><td colspan="2"><b>H-Brücke – Dosierpumpe</b><span class="plonly"> (DRV8871)</span></td></tr>
+  <tr><td>IN1 <span class="ffonly">(J10-4 S_P1)</span></td><td><select class="pin" data-kind="out" data-k="pump.in1"></select></td></tr>
+  <tr><td>IN2 <span class="ffonly">(J10-5 S_P2)</span></td><td><select class="pin" data-kind="out" data-k="pump.in2"></select></td></tr>
+  <tr class="ffonly"><td>EN / PWM (bei CTRL v2.2: keiner)</td><td><select class="pin" data-kind="out" data-k="pump.en"></select></td></tr>
+  <tr class="ffonly"><td colspan="2"><b>NTC-Fühler (ADC1)</b></td></tr>
+  <tr class="ffonly"><td>NTC 1 (J10-8)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.0.pin"></select></td></tr>
+  <tr class="ffonly"><td>NTC 2 (J10-9)</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.1.pin"></select></td></tr>
+  <tr class="ffonly"><td>NTC 3</td><td><select class="pin" data-kind="adc" data-k="ntc.sensors.2.pin"></select></td></tr>
   <tr><td colspan="2"><b>Sonstiges</b></td></tr>
-  <tr><td>Peltier (J10-1 S_PELT)</td><td><select class="pin" data-kind="out" data-k="cool.pin"></select></td></tr>
-  <tr><td>Lüfter PWM (J10-2 S_FAN)</td><td><select class="pin" data-kind="out" data-k="fan.pin"></select></td></tr>
-  <tr><td>Lüfter Tacho (optional)</td><td><select class="pin" data-kind="in" data-k="fan.tachoPin"></select></td></tr>
-  <tr><td>Ausgang L+/L− (J10-3 S_LED)</td><td><select class="pin" data-kind="out" data-k="aux.pin"></select></td></tr>
+  <tr class="ffonly"><td>Peltier (J10-1 S_PELT)</td><td><select class="pin" data-kind="out" data-k="cool.pin"></select></td></tr>
+  <tr class="ffonly"><td>Lüfter PWM (J10-2 S_FAN)</td><td><select class="pin" data-kind="out" data-k="fan.pin"></select></td></tr>
+  <tr class="ffonly"><td>Lüfter Tacho (optional)</td><td><select class="pin" data-kind="in" data-k="fan.tachoPin"></select></td></tr>
+  <tr class="ffonly"><td>Ausgang L+/L− (J10-3 S_LED)</td><td><select class="pin" data-kind="out" data-k="aux.pin"></select></td></tr>
   <tr><td>Taster „Dosieren/Stopp“ (gegen GND)</td><td><select class="pin" data-kind="in" data-k="dose.buttonPin"></select></td></tr>
-  <tr><td>Summer Notfall (aktiver Buzzer)</td><td><select class="pin" data-kind="out" data-k="emerg.pin"></select></td></tr>
+  <tr class="ffonly"><td>Summer Notfall (aktiver Buzzer)</td><td><select class="pin" data-kind="out" data-k="emerg.pin"></select></td></tr>
  </table>
  <div class="info">Jeder GPIO kann nur einmal vergeben werden. Belegte GPIOs sind in den anderen Feldern ausgegraut („belegt: …“). Um einen GPIO neu zu vergeben, stell ihn zuerst bei der alten Funktion auf „– nicht verwendet –“ oder einen anderen GPIO.</div>
  <div class="pinwarn" id="pinWarn"></div>
  <div class="btns"><button class="b p" onclick="savePins()">Speichern &amp; neu starten</button></div>
 </div>
-<div class="card">
+<div class="card plonly">
+ <h2>Verdrahtung DRV8871</h2>
+ <div class="info"><b>Plankton-Automat:</b> je ein DRV8871 für Dosierpumpe und Rührer. Der DRV8871 hat keinen EN-Pin: die PWM läuft direkt auf IN1/IN2 (Standard 20 kHz, unhörbar).<br><br><b>Anschluss je Modul:</b> IN1/IN2 → die GPIOs oben, GND → GND vom ESP32, VM → Motorspannung (6,5–45 V), OUT1/OUT2 → Motor. Der Strom wird über den ILIM-Widerstand begrenzt (z.B. 30 kΩ ≈ 2,2 A).<br><br><b>Bremsmodus (Slow Decay)</b> in den Motor-Einstellungen ist beim DRV8871 empfohlen: In der PWM-Pause wird der Motor kurzgeschlossen statt frei zu laufen. Die Drehzahl folgt dann fast linear der eingestellten Geschwindigkeit, und der Rührer läuft auch bei 10–20 % ruhig und langsam.<br><br>Masse (GND) von ESP32, DRV8871 und Motorversorgung verbinden!</div>
+</div>
+<div class="card ffonly">
  <h2>Verdrahtung H-Brücke</h2>
  <div class="info"><b>Platine Frostfutter CTRL v2.2:</b> Beim L293D (U2) liegen die EN-Pins fest auf 5 V, deshalb EN überall „nicht verwendet“. Die PWM läuft direkt auf S_P1/S_P2 bzw. S_R1/S_R2, empfohlen sind 1–5 kHz.<br><br><b>EN leer lassen</b> (–) bei DRV8833, MX1508, BTS7960 (R_EN/L_EN fest auf 3,3 V; RPWM/LPWM = IN1/IN2) oder L298N mit gestecktem ENA/ENB-Jumper: dann wird PWM direkt auf IN1/IN2 ausgegeben.<br><br><b>EN belegen</b> bei einem L293D mit herausgeführten EN-Pins (Pin 1 = EN1,2 / Pin 9 = EN3,4), TB6612FNG (PWMA/PWMB) oder L298N ohne Jumper (ENA/ENB): IN1/IN2 geben die Richtung vor, EN die Geschwindigkeit.<br><br>Masse (GND) von ESP32, H-Brücke und Motorversorgung verbinden!</div>
 </div>
@@ -666,7 +685,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 
 </main>
 <nav id="tabs"><button data-tab="home" class="act"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Übersicht</button><button data-tab="dose"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg>Füttern</button><button data-tab="stir"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Rührer</button><button data-tab="pump"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Pumpe</button><button data-tab="more"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mehr</button></nav>
-<div id="more"><div class="msearch"><input type="search" id="mSearch" placeholder="Einstellung suchen …" oninput="mFind(this.value)" autocomplete="off"></div><div id="mRes" class="mres"></div><div class="mh">Gerät</div><button data-tab="cool"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.9 6l14.2 12M19.1 6L4.9 18M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>Kühlung</button><button data-tab="ntc"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Fühler</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><div class="mh">Einstellungen</div><button data-tab="net"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>WLAN</button><button data-tab="view"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Ansicht</button><button data-tab="range"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Messwerte</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
+<div id="more"><div class="msearch"><input type="search" id="mSearch" placeholder="Einstellung suchen …" oninput="mFind(this.value)" autocomplete="off"></div><div id="mRes" class="mres"></div><div class="mh">Gerät</div><button data-tab="cool" class="ffonly"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.9 6l14.2 12M19.1 6L4.9 18M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>Kühlung</button><button data-tab="ntc" class="ffonly"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Fühler</button><button data-tab="led"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>LEDs</button><button data-tab="gpio"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>GPIO</button><div class="mh">Einstellungen</div><button data-tab="net"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>WLAN</button><button data-tab="view"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Ansicht</button><button data-tab="range"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Messwerte</button><button data-tab="sys"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>System</button></div>
 <div id="toast"></div>
 
 <script>
@@ -685,7 +704,15 @@ const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
 
 // ---------------------------------------------------------------- Tabs
 const MAIN=['home','dose','stir','pump'];
-function show(t){if(!$('#t-'+t))t='home';$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$$('[data-tab]').forEach(x=>x.classList.toggle('act',x.dataset.tab==t||(x.dataset.tab=='more'&&!MAIN.includes(t))));$('#more').classList.remove('open');history.replaceState(null,'','#'+t);scrollTo(0,0)}
+let devType='frostfutter';
+const isPl=()=>devType=='plankton';
+const DEVN={frostfutter:['Frostfutter','Frostfutter-Automat'],plankton:['Plankton','Plankton-Automat']};
+function applyType(t){if(!DEVN[t]||t==devType)return;devType=t;document.body.classList.toggle('pl',isPl());const n=DEVN[t];
+ $('#devName').textContent=n[0];document.title=document.title.replace(/Frostfutter-Automat|Plankton-Automat/,n[1]);
+ if(window.DEMO_ICONS&&DEMO_ICONS[t])$('#devIcon').src=DEMO_ICONS[t];
+ const lp=$('[data-k="led.pin"]');if(lp)lp.disabled=isPl();mIdx=null;
+ if(isPl()&&$('section.act.ffonly'))show('home')}
+function show(t){if(!$('#t-'+t)||(isPl()&&$('#t-'+t).classList.contains('ffonly')))t='home';$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$$('[data-tab]').forEach(x=>x.classList.toggle('act',x.dataset.tab==t||(x.dataset.tab=='more'&&!MAIN.includes(t))));$('#more').classList.remove('open');history.replaceState(null,'','#'+t);scrollTo(0,0)}
 $$('[data-tab]').forEach(b=>b.onclick=e=>{e.stopPropagation();b.dataset.tab=='more'?$('#more').classList.toggle('open'):show(b.dataset.tab)});
 document.addEventListener('click',e=>{if(!e.target.closest('#more'))$('#more').classList.remove('open')});
 if(location.hash)show(location.hash.slice(1));
@@ -829,8 +856,12 @@ function importCfg(inp){const fl=inp.files[0];if(!fl)return;fl.text().then(t=>{c
 async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');return}
  // Prüfen: echte App-Firmware beginnt mit 0xE9 (nicht die "merged"-, Bootloader- oder Partitions-Datei)
  const h=new Uint8Array(await fl.slice(0,1).arrayBuffer());
- if(h[0]!==0xE9||/merged|bootloader|partitions/i.test(fl.name)){toast('Falsche Datei: bitte „Frostfutter.ino.bin“ bzw. „Frostfutter-Firmware-….bin“ wählen');return}
+ if(h[0]!==0xE9||/merged|bootloader|partitions/i.test(fl.name)){toast(`Falsche Datei: bitte „${DEVN[devType][0]}.ino.bin“ bzw. „${DEVN[devType][0]}-Firmware-….bin“ wählen`);return}
  if(fl.size>1966080){toast('Datei zu groß für die App-Partition (Minimal SPIFFS)');return}
+ {const txt=new TextDecoder('latin1').decode(await fl.arrayBuffer()),m=txt.match(/@@DEVTYPE=([a-z]{2,16})@@/),want=devType;
+  const nm=t=>(DEVN[t]||[t])[0];
+  if(m&&m[1]!==want){toast(`Falsche Firmware: Die Datei ist für den ${nm(m[1])}-Automaten, das Gerät ist ein ${nm(want)}-Automat.`);$('#fwMsg').textContent='✗ Falsche Firmware für dieses Gerät – nichts übertragen.';return}
+  if(!m&&want!=='frostfutter'){toast(`Das ist keine ${nm(want)}-Firmware.`);$('#fwMsg').textContent='✗ Falsche Firmware für dieses Gerät – nichts übertragen.';return}}
  if(S&&S.phase&&S.phase!=='idle'&&!confirm('Der Automat arbeitet gerade. Trotzdem jetzt aktualisieren?'))return;
  const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);$('#fwMsg').textContent='Übertrage …';
  x.upload.onprogress=e=>{const p=e.loaded/e.total*100;$('#fwBar').style.width=p+'%';$('#fwMsg').textContent=p<100?`Übertrage … ${Math.round(p)} %`:'Wird geprüft und gespeichert …'};
@@ -839,7 +870,7 @@ async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');r
 
 // ---------------------------------------------------------------- Status
 function mbar(id,v){const e=$(id);if(!e)return;e.style.left=v>=0?'50%':(50+v/2)+'%';e.style.width=Math.abs(v)/2+'%'}
-function render(){const s=S;emergShow(s.emerg);ntcTrack();$('#conn').classList.add('on');
+function render(){const s=S;applyType(s.type||'frostfutter');emergShow(s.emerg);ntcTrack();$('#conn').classList.add('on');
  $('#clock').textContent=s.timeValid?s.time.slice(11,16):'--:--';
  $('#phT').textContent=s.phaseText+(s.doseMl?` · ${f(s.doseMl)} ml`:'');$('#phB').textContent=s.phaseText;$('#phB').className='badge'+(s.phase!='idle'?' ok':'');
  $('#phBar').style.width=(s.progress*100)+'%';const busy=s.phase!='idle';ring('#feedRing',busy?s.progress:0);$('#feedBtn').classList.toggle('busy',busy);$('#feedLbl').textContent=busy?Math.round(s.progress*100)+' %':'Füttern';
@@ -918,8 +949,8 @@ addNeg();
 
 // ---------- Suche im Mehr-Menü: findet Karten und Einstellungen und springt hin
 let mIdx=null;
-function mBuild(){mIdx=[];$$('main section').forEach(sec=>{const t=sec.id.slice(2);if(t=='home')return;const pt=($('.ptitle',sec)||{}).textContent||'';
- $$('.card',sec).forEach(c=>{const h=$('h2',c);if(!h||c.offsetParent===null&&c.style.display=='none')return;const ht=[...h.childNodes].filter(n=>n.nodeType==3).map(n=>n.textContent).join('').trim();mIdx.push({t:ht,s:pt,tab:t,el:c});
+function mBuild(){mIdx=[];$$('main section').forEach(sec=>{const t=sec.id.slice(2);if(t=='home'||(isPl()&&sec.classList.contains('ffonly')))return;const pt=($('.ptitle',sec)||{}).textContent||'';
+ $$('.card',sec).forEach(c=>{const h=$('h2',c);if(!h||c.offsetParent===null&&c.style.display=='none'||(isPl()?c.classList.contains('ffonly'):c.classList.contains('plonly')))return;const ht=[...h.childNodes].filter(n=>n.nodeType==3).map(n=>n.textContent).join('').trim();mIdx.push({t:ht,s:pt,tab:t,el:c});
   $$('.row>label,h3,summary',c).forEach(l=>{const x=l.textContent.trim();if(x)mIdx.push({t:x,s:pt+' › '+ht,tab:t,el:l.closest('.row')||l})})})})}
 function mFind(q){const r=$('#mRes');q=q.trim().toLowerCase();if(!q){r.innerHTML='';$('#more').classList.remove('searching');return}if(!mIdx)mBuild();$('#more').classList.add('searching');
  const hits=mIdx.filter(e=>e.t.toLowerCase().includes(q)).slice(0,8);
