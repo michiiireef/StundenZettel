@@ -43,7 +43,7 @@ class WidgetConfigActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         box.addView(TextView(this).apply {
-            text = "Wähle aus, was auf dem Startbildschirm angezeigt wird. Bei kleinen Widgets lieber wenige Punkte wählen."
+            text = "Wähle aus, was auf dem Startbildschirm angezeigt wird. Bei kleinen Widgets lieber wenige Punkte wählen.\n\nZiehst du das Widget groß (ca. 4 Reihen hoch), zeigt es zusätzlich den zweiten Automaten und die Werte der ReefManager-Geräte als Kreise."
             textSize = 14f
             setTextColor(Color.parseColor("#9FC3D9"))
             setPadding(0, (6 * dp).toInt(), 0, (14 * dp).toInt())

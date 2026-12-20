@@ -62,6 +62,17 @@ class StatusWidget : AppWidgetProvider() {
                 p.widgetTime = System.currentTimeMillis()
                 p.widgetOk = true
             } else if (url != null) p.widgetOk = false
+            // Großes Widget: zweiten Automaten und die Farbbereiche (KH/PO4/pH) mit abfragen
+            if (anyBig(ctx)) {
+                val u2 = p.widgetDevice2
+                if (u2 != null) {
+                    val s2 = Net.statusRobust(ctx, u2, network)
+                    if (s2 != null) { p.widget2Json = s2.toString(); p.widget2Url = u2; p.widget2Ok = true }
+                    else { if (p.widget2Url != u2) p.widget2Json = null; p.widget2Url = u2; p.widget2Ok = false }
+                }
+                if (s != null && url != null && "reef" in p.widgetItems)
+                    runCatching { Net.getJson(url, "/api/config", 5000)?.optJSONObject("range")?.let { p.rangeJson = it.toString() } }
+            }
             if ("reef" in p.widgetItems) runCatching { Reef.readAll(ctx) }
             p.widgetBusy = false
             renderAll(ctx)
@@ -77,7 +88,10 @@ class StatusWidget : AppWidgetProvider() {
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val v = RemoteViews(ctx.packageName, R.layout.widget)
             val keep = HashSet<String>()
-            fill(ctx, v, id, keep)
+            val big = isBig(mgr, id)
+            fill(ctx, v, id, keep, big)
+            // ab ca. 470 dp Höhe passen zwei Reihen Aquarium-Werte (8 Kreise), sonst eine (4)
+            if (big) runCatching { fillBig(ctx, v, id, keep, if (heightDp(mgr, id) >= 470) 8 else 4) }
             // Hintergrund in Widget-Größe (Hochformat: min. Breite, max. Höhe), in voller Auflösung über WidgetImages
             runCatching {
                 val o = mgr.getAppWidgetOptions(id)
@@ -114,22 +128,46 @@ class StatusWidget : AppWidgetProvider() {
             "last" to (R.id.rowLast to R.id.valLast), "total" to (R.id.rowTotal to R.id.valTotal),
         )
 
+        /** Ab dieser Höhe (dp, Hochformat) gilt das Widget als „groß“: zweiter Automat und Aquarium-Werte als Kreise. */
+        private const val BIG_DP = 340
+
+        private fun heightDp(mgr: AppWidgetManager, id: Int): Int = runCatching {
+            mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        }.getOrDefault(0)
+
+        private fun isBig(mgr: AppWidgetManager, id: Int) = heightDp(mgr, id) >= BIG_DP
+
+        private fun anyBig(ctx: Context): Boolean {
+            val mgr = AppWidgetManager.getInstance(ctx)
+            return mgr.getAppWidgetIds(ComponentName(ctx, StatusWidget::class.java)).any { isBig(mgr, it) }
+        }
+
+        // Slots 0-3: Hauptautomat, 4-7: zweiter Automat, 8-15: Aquarium-Werte
         private val RING_IDS = listOf(
             Triple(R.id.ring0, R.id.ringImg0, R.id.ringLab0), Triple(R.id.ring1, R.id.ringImg1, R.id.ringLab1),
             Triple(R.id.ring2, R.id.ringImg2, R.id.ringLab2), Triple(R.id.ring3, R.id.ringImg3, R.id.ringLab3),
+            Triple(R.id.ring4, R.id.ringImg4, R.id.ringLab4), Triple(R.id.ring5, R.id.ringImg5, R.id.ringLab5),
+            Triple(R.id.ring6, R.id.ringImg6, R.id.ringLab6), Triple(R.id.ring7, R.id.ringImg7, R.id.ringLab7),
+            Triple(R.id.ring8, R.id.ringImg8, R.id.ringLab8), Triple(R.id.ring9, R.id.ringImg9, R.id.ringLab9),
+            Triple(R.id.ring10, R.id.ringImg10, R.id.ringLab10), Triple(R.id.ring11, R.id.ringImg11, R.id.ringLab11),
+            Triple(R.id.ring12, R.id.ringImg12, R.id.ringLab12), Triple(R.id.ring13, R.id.ringImg13, R.id.ringLab13),
+            Triple(R.id.ring14, R.id.ringImg14, R.id.ringLab14), Triple(R.id.ring15, R.id.ringImg15, R.id.ringLab15),
         )
         private val RING_KEYS = listOf("res", "t1", "t2", "cool", "fan")
 
         /** Kreis in Slot i setzen (als Bild in voller Auflösung). */
-        private fun setRing(ctx: Context, v: RemoteViews, id: Int, i: Int, rkey: String, label: String, ring: WidgetRings.Ring, keep: MutableSet<String>) {
+        private fun setRing(ctx: Context, v: RemoteViews, id: Int, i: Int, rkey: String, label: String, ring: WidgetRings.Ring, keep: MutableSet<String>,
+                            dev: String? = Prefs(ctx).widgetDevice) {
             val (box, img, lab) = RING_IDS[i]
             v.setViewVisibility(box, View.VISIBLE)
             // Antippen: App öffnen und zu den passenden Einstellungen springen
             val key = rkey
             run {
-                val open = Intent(ctx, MainActivity::class.java).putExtra("goto", key)
+                val open = Intent(ctx, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                v.setOnClickPendingIntent(box, PendingIntent.getActivity(ctx, 20 + RING_KEYS.indexOf(key), open,
+                if (key.isNotEmpty()) open.putExtra("goto", key)
+                if (dev != null) open.putExtra("dev", dev)
+                v.setOnClickPendingIntent(box, PendingIntent.getActivity(ctx, 1000 + (id % 100000) * 16 + i, open,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
             v.setTextViewText(lab, label)
@@ -141,13 +179,13 @@ class StatusWidget : AppWidgetProvider() {
             else v.setImageViewBitmap(img, WidgetRings.render(ctx, ring, 56))
         }
 
-        private fun fill(ctx: Context, v: RemoteViews, id: Int, keep: MutableSet<String>) {
+        private fun fill(ctx: Context, v: RemoteViews, id: Int, keep: MutableSet<String>, big: Boolean = false) {
             val p = Prefs(ctx)
             // Plankton-Automat: keine Kühlung/Fühler -> Temperatur-Anzeigen weglassen
             val pl = p.widgetJson?.let { runCatching { JSONObject(it).optString("type") }.getOrNull() } == "plankton"
             val on = if (pl) p.widgetItems - setOf("t1", "t2", "cool", "fan") else p.widgetItems
             val ringKeys = RING_KEYS.filter { it in on }.take(4)
-            for (t in RING_IDS) v.setViewVisibility(t.first, View.GONE)
+            for (t in RING_IDS.take(4)) v.setViewVisibility(t.first, View.GONE)
             v.setViewVisibility(R.id.rings, if (ringKeys.isEmpty()) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.title, if (pl && p.widgetTitle == "Frostfutter") "Plankton" else p.widgetTitle)
             v.setViewVisibility(R.id.phase, if ("phase" in on) View.VISIBLE else View.GONE)
@@ -156,8 +194,11 @@ class StatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.feed, if ("feed" in on && p.widgetDevice != null) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.runBar, View.GONE)
             for ((_, r) in ROWS) v.setViewVisibility(r.first, View.GONE)
-            fillReef(p, v)
-            val panelKeys = setOf("res", "t1", "t2", "cool", "fan", "next", "today", "last", "total", "reef") - ringKeys.toSet()
+            // Groß: Aquarium-Werte als Kreise statt als Textzeilen
+            val reefRings = big && "reef" in on && reefDevs(p) != null
+            if (reefRings) for (t in REEF_ROWS) v.setViewVisibility(t.first, View.GONE) else fillReef(p, v)
+            val panelKeys = setOf("res", "t1", "t2", "cool", "fan", "next", "today", "last", "total") +
+                (if (reefRings) emptySet() else setOf("reef")) - ringKeys.toSet()
             v.setViewVisibility(R.id.panel, if (on.any { it in panelKeys }) View.VISIBLE else View.GONE)
 
             val json = p.widgetJson
@@ -233,16 +274,52 @@ class StatusWidget : AppWidgetProvider() {
             row("total", s.optInt("total", 0).toString())
 
             // Kreise
+            ringKeys.forEachIndexed { i, k ->
+                val (label, ring) = feederRing(s, k)
+                setRing(ctx, v, id, i, k, label, ring, keep)
+            }
+
+            // Zeitstempel und Statuspunkt
+            val time = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(p.widgetTime))
+            // "offline" nur, wenn die letzte Abfrage wirklich fehlgeschlagen ist. Ist der Stand nur älter
+            // (Android lässt Hintergrund-Abfragen oft seltener zu), steht dort "Stand hh:mm".
+            val stale = !p.widgetOk
+            val old = System.currentTimeMillis() - p.widgetTime > 45 * 60_000L
+            v.setTextViewText(R.id.stamp, when {
+                p.widgetBusy -> "…"
+                stale -> "offline · $time"
+                old -> "Stand $time"
+                else -> time
+            })
+            v.setTextColor(R.id.stamp, if (stale) Color.parseColor("#FFB347") else Color.parseColor("#9FC3D9"))
+            val dot = when {
+                stale -> Color.GRAY
+                alarm -> Color.parseColor("#FF5C6C")
+                low -> Color.parseColor("#FFB347")
+                phase != "idle" -> Color.parseColor("#35D6FF")
+                else -> Color.parseColor("#7CF0B5")
+            }
+            v.setInt(R.id.dot, "setColorFilter", dot)
+        }
+
+        /** Kreis für einen Wert eines Futterautomaten (Status-JSON s). Ergebnis: Beschriftung und Kreis. */
+        private fun feederRing(s: JSONObject, k: String): Pair<String, WidgetRings.Ring> {
             val de = Locale.GERMANY
             val cool = s.optJSONObject("cool") ?: JSONObject()
             val ntc = s.optJSONArray("ntc")
-            ringKeys.forEachIndexed { i, k ->
-                when (k) {
+            val res = s.optJSONObject("res") ?: JSONObject()
+            val low = res.optBoolean("low")
+            val rem = res.optDouble("remaining", 0.0)
+            val cap = res.optDouble("capacity", 0.0)
+            val pct = if (cap > 0) (rem / cap * 100).roundToInt().coerceIn(0, 100) else -1
+            val fp = s.optDouble("fan", -1.0)
+            val rpm = s.optInt("fanRpm", -1)
+            return when (k) {
                     "res" -> {
                         val ring = if (pct >= 0) WidgetRings.Ring(pct / 100f,
                             if (low) WidgetRings.CORAL else WidgetRings.CYAN, if (low) WidgetRings.ORANGE else WidgetRings.TEAL, "$pct%", fmtMl(rem))
                         else WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, fmtMl(rem), "")
-                        setRing(ctx, v, id, i, k, if (low) "Vorrat ⚠" else "Vorrat", ring, keep)
+                        (if (low) "Vorrat ⚠" else "Vorrat") to ring
                     }
                     "t1", "t2" -> {
                         val idx = sensIdx(s, k)
@@ -270,7 +347,7 @@ class StatusWidget : AppWidgetProvider() {
                                 WidgetRings.Ring(((t - 20f) / (hot - 10f)), a, b, String.format(de, "%.1f", t), "°C")
                             }
                         }
-                        setRing(ctx, v, id, i, k, name, ring, keep)
+                        name to ring
                     }
                     "cool" -> {
                         val ring = if (!cool.optBoolean("enabled")) WidgetRings.Ring(0f, WidgetRings.GREY, WidgetRings.GREY, "aus", "")
@@ -279,38 +356,134 @@ class StatusWidget : AppWidgetProvider() {
                             val pw = cool.optDouble("pwr", 0.0).roundToInt()
                             WidgetRings.Ring(pw / 100f, WidgetRings.BLUE, WidgetRings.ICE, "$pw%", "Leistung")
                         }
-                        setRing(ctx, v, id, i, k, "Kühlung", ring, keep)
+                        "Kühlung" to ring
                     }
                     "fan" -> {
                         val ring = if (fp < 0) WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", "")
                         else WidgetRings.Ring(fp.toFloat() / 100f, WidgetRings.TEAL, WidgetRings.CYAN, "${fp.roundToInt()}%",
                             if (rpm >= 0) "$rpm U/min" else "")
-                        setRing(ctx, v, id, i, k, "Lüfter", ring, keep)
+                        "Lüfter" to ring
                     }
+                    else -> k to WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", "")
+                }
+        }
+
+        private val GREEN = Color.parseColor("#4CE38A")
+
+        /** Großes Widget: zweiten Automaten und die Aquarium-Werte als Kreise zeigen. */
+        private fun fillBig(ctx: Context, v: RemoteViews, id: Int, keep: MutableSet<String>, maxReef: Int) {
+            val p = Prefs(ctx)
+            // --- zweiter Automat ---
+            val u2 = p.widgetDevice2
+            val j2 = if (u2 != null && p.widget2Url == u2) p.widget2Json else null
+            if (u2 != null) {
+                v.setViewVisibility(R.id.dev2, View.VISIBLE)
+                val a = p.savedDevices
+                val name = (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("url") == u2 }
+                    ?.optString("name")?.ifEmpty { null } ?: u2.removePrefix("http://")
+                v.setTextViewText(R.id.title2, name)
+                val s2 = j2?.let { runCatching { JSONObject(it) }.getOrNull() }
+                if (s2 == null) {
+                    v.setTextViewText(R.id.phase2, if (p.widget2Ok) "Lade …" else "offline")
+                    v.setInt(R.id.dot2, "setColorFilter", Color.GRAY)
+                } else {
+                    val ph = s2.optString("phase", "idle")
+                    val al = s2.optBoolean("alarm")
+                    val low = s2.optJSONObject("res")?.optBoolean("low") == true
+                    val prog = (s2.optDouble("progress", 0.0) * 100).roundToInt().coerceIn(0, 100)
+                    var t = s2.optString("phaseText", "Bereit")
+                    if (ph != "idle" && prog > 0) t += " · $prog %"
+                    if (ph == "idle" && al) t = "⚠ Alarm"
+                    if (!p.widget2Ok) t = "offline · $t"
+                    v.setTextViewText(R.id.phase2, t)
+                    v.setInt(R.id.dot2, "setColorFilter", when {
+                        !p.widget2Ok -> Color.GRAY
+                        al -> Color.parseColor("#FF5C6C")
+                        low -> Color.parseColor("#FFB347")
+                        ph != "idle" -> Color.parseColor("#35D6FF")
+                        else -> Color.parseColor("#7CF0B5")
+                    })
+                    // dieselben Kreise wie oben ausgewählt; Plankton hat keine Temperaturen
+                    val pl = s2.optString("type") == "plankton"
+                    var keys = RING_KEYS.filter { it in p.widgetItems && !(pl && it != "res") }.take(4)
+                    if (keys.isEmpty()) keys = listOf("res")
+                    v.setViewVisibility(R.id.rings2, View.VISIBLE)
+                    keys.forEachIndexed { i, k ->
+                        val (label, ring) = feederRing(s2, k)
+                        setRing(ctx, v, id, 4 + i, k, label, ring, keep, u2)
+                    }
+                    for (i in keys.size until 4) v.setViewVisibility(RING_IDS[4 + i].first, View.INVISIBLE)
                 }
             }
 
-            // Zeitstempel und Statuspunkt
-            val time = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(p.widgetTime))
-            // "offline" nur, wenn die letzte Abfrage wirklich fehlgeschlagen ist. Ist der Stand nur älter
-            // (Android lässt Hintergrund-Abfragen oft seltener zu), steht dort "Stand hh:mm".
-            val stale = !p.widgetOk
-            val old = System.currentTimeMillis() - p.widgetTime > 45 * 60_000L
-            v.setTextViewText(R.id.stamp, when {
-                p.widgetBusy -> "…"
-                stale -> "offline · $time"
-                old -> "Stand $time"
-                else -> time
-            })
-            v.setTextColor(R.id.stamp, if (stale) Color.parseColor("#FFB347") else Color.parseColor("#9FC3D9"))
-            val dot = when {
-                stale -> Color.GRAY
-                alarm -> Color.parseColor("#FF5C6C")
-                low -> Color.parseColor("#FFB347")
-                phase != "idle" -> Color.parseColor("#35D6FF")
-                else -> Color.parseColor("#7CF0B5")
+            // --- Aquarium-Werte (ReefManager, KHFicker …) ---
+            if ("reef" !in p.widgetItems) return
+            val devs = reefDevs(p) ?: return
+            val range = p.rangeJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+            val rings = ArrayList<Triple<String, WidgetRings.Ring, String>>()
+            for (k in 0 until devs.length()) {
+                val d = devs.optJSONObject(k) ?: continue
+                val url = d.optString("url")
+                if (!d.optBoolean("ok")) {
+                    rings += Triple(d.optString("name"), WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "off", "line"), url)
+                    continue
+                }
+                val items = d.optJSONArray("items") ?: continue
+                for (j in 0 until items.length()) {
+                    val it = items.optJSONObject(j) ?: continue
+                    rings += Triple(it.optString("l"), reefRing(it, range), url)
+                }
             }
-            v.setInt(R.id.dot, "setColorFilter", dot)
+            if (rings.isEmpty()) return
+            v.setViewVisibility(R.id.reefBox, View.VISIBLE)
+            v.setViewVisibility(R.id.reefRow0, View.VISIBLE)
+            if (rings.size > 4 && maxReef > 4) v.setViewVisibility(R.id.reefRow1, View.VISIBLE)
+            rings.take(maxReef).forEachIndexed { i, (label, ring, url) ->
+                setRing(ctx, v, id, 8 + i, "", label, ring, keep, url)
+            }
+        }
+
+        private fun reefDevs(p: Prefs) = p.reefJson?.let { runCatching { JSONObject(it).optJSONArray("devices") }.getOrNull() }
+            ?.takeIf { it.length() > 0 }
+
+        // Standardbereiche wie in der Firmware (falls die App sie noch nicht vom Automaten hat)
+        private val RANGE_DEF = mapOf(
+            "kh" to doubleArrayOf(6.3, 7.3, 7.6, 8.6),
+            "po" to doubleArrayOf(0.01, 0.03, 0.08, 0.15),
+            "ph" to doubleArrayOf(7.8, 8.0, 8.3, 8.5),
+        )
+
+        /** Kreis für einen Messwert eines ReefManager-Geräts: grün im optimalen, orange im erlaubten, rot außerhalb. */
+        private fun reefRing(it: JSONObject, range: JSONObject): WidgetRings.Ring {
+            val de = Locale.GERMANY
+            val k = it.optString("k")
+            val n = it.optDouble("n", Double.NaN)
+            if (!it.has("n") || !n.isFinite()) return WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, it.optString("v"), "")
+            return when (k) {
+                "kh", "po4", "ph" -> {
+                    val pre = if (k == "po4") "po" else k
+                    val d = RANGE_DEF.getValue(pre)
+                    val rl = range.optDouble(pre + "RL", d[0]); val l = range.optDouble(pre + "L", d[1])
+                    val h = range.optDouble(pre + "H", d[2]); val rh = range.optDouble(pre + "RH", d[3])
+                    val span = (rh - rl).coerceAtLeast(1e-6)
+                    val lo = rl - span * 0.2; val hi = rh + span * 0.2
+                    val (c1, c2) = when {
+                        n in l..h -> WidgetRings.TEAL to GREEN
+                        n in rl..rh -> WidgetRings.ORANGE to WidgetRings.ORANGE
+                        else -> WidgetRings.RED to WidgetRings.RED
+                    }
+                    val txt = when (k) { "kh" -> String.format(de, "%.2f", n); "po4" -> String.format(de, "%.3f", n); else -> String.format(de, "%.2f", n) }
+                    val unit = when (k) { "kh" -> "dKH"; "po4" -> "mg/l"; else -> "pH" }
+                    WidgetRings.Ring(((n - lo) / (hi - lo)).toFloat(), c1, c2, txt, unit)
+                }
+                "temp" -> WidgetRings.Ring(((n - 20) / 10).toFloat(), WidgetRings.CYAN, WidgetRings.TEAL, String.format(de, "%.1f", n), "°C")
+                "cont", "waste" -> {
+                    val warn = it.optBoolean("warn")
+                    WidgetRings.Ring((n / 100).toFloat(), if (warn) WidgetRings.CORAL else WidgetRings.CYAN,
+                        if (warn) WidgetRings.ORANGE else WidgetRings.TEAL, "${n.roundToInt()}%", if (k == "waste") "voll" else "")
+                }
+                else -> WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, it.optString("v"), "")
+            }
         }
 
         private val REEF_ROWS = listOf(

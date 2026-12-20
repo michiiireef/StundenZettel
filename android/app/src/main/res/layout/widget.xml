@@ -68,6 +68,134 @@
         </LinearLayout>
     </LinearLayout>
 
+
+    <!-- Großes Widget: zweiter Automat -->
+    <LinearLayout android:id="@+id/dev2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/dot2" android:layout_width="8dp" android:layout_height="8dp"
+                android:layout_marginEnd="6dp" android:src="@drawable/widget_dot" android:contentDescription="@null" />
+            <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/title2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:textColor="#CFE6F5" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:id="@+id/phase2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="8dp" android:maxLines="1" android:ellipsize="end" android:gravity="end"
+                android:textColor="#FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+    <LinearLayout android:id="@+id/rings2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:baselineAligned="false" android:orientation="horizontal" android:visibility="gone">
+        <LinearLayout android:id="@+id/ring4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg4" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg5" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab5" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg6" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab6" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg7" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab7" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+    </LinearLayout>
+    </LinearLayout>
+
+    <!-- Großes Widget: Werte der ReefManager-Geräte als Kreise -->
+    <LinearLayout android:id="@+id/reefBox" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="vertical" android:visibility="gone">
+        <TextView android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Aquarium-Werte" android:textColor="#CFE6F5" android:textSize="12sp" android:textStyle="bold" />
+    <LinearLayout android:id="@+id/reefRow0" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:baselineAligned="false" android:orientation="horizontal" android:visibility="gone">
+        <LinearLayout android:id="@+id/ring8" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg8" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab8" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring9" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg9" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab9" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring10" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg10" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab10" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring11" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg11" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab11" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/reefRow1" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:baselineAligned="false" android:orientation="horizontal" android:visibility="gone">
+        <LinearLayout android:id="@+id/ring12" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg12" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab12" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring13" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg13" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab13" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring14" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg14" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab14" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ring15" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_horizontal" android:orientation="vertical" android:visibility="invisible">
+            <ImageView android:id="@+id/ringImg15" android:layout_width="58dp" android:layout_height="58dp"
+                android:scaleType="fitCenter" android:contentDescription="@null" />
+            <TextView android:id="@+id/ringLab15" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" android:maxLines="1" android:ellipsize="end" android:textColor="#CFE6F5" android:textSize="10sp"
+                android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+        </LinearLayout>
+    </LinearLayout>
+    </LinearLayout>
+
     <LinearLayout android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:background="@drawable/widget_panel" android:orientation="vertical"
         android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="4dp" android:paddingBottom="7dp">

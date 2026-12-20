@@ -44,6 +44,27 @@ class Prefs(ctx: Context) {
         set(v) = p.edit().putInt("fails", v).apply()
 
     // Letzter Status für das Widget
+    /** Großes Widget: der zweite Futterautomat (der andere als widgetDevice) */
+    val widgetDevice2: String?
+        get() {
+            val a = savedDevices
+            val main = widgetDevice
+            return (0 until a.length()).map { a.getJSONObject(it) }
+                .firstOrNull { it.optString("kind") == "ff" && it.optString("url") != main }?.optString("url")
+        }
+
+    var widget2Json: String?
+        get() = p.getString("w2json", null)
+        set(v) = p.edit().putString("w2json", v).apply()
+
+    var widget2Url: String?
+        get() = p.getString("w2url", null)
+        set(v) = p.edit().putString("w2url", v).apply()
+
+    var widget2Ok: Boolean
+        get() = p.getBoolean("w2ok", true)
+        set(v) = p.edit().putBoolean("w2ok", v).apply()
+
     var widgetJson: String?
         get() = p.getString("wjson", null)
         set(v) = p.edit().putString("wjson", v).apply()

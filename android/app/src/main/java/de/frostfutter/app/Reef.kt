@@ -30,7 +30,7 @@ object Reef {
         val max = c.optDouble("max", Double.NaN)
         if (!cur.isFinite() || !max.isFinite() || max <= 0) return
         val pct = (cur / max * 100).coerceIn(0.0, 100.0)
-        item(a, label, "${pct.toInt()} %", if (waste) pct >= 75 else pct < 25)
+        item(a, label, "${pct.toInt()} %", if (waste) pct >= 75 else pct < 25, if (waste) "waste" else "cont", pct)
     }
 
     /** Ein Gerät abfragen. Nicht auf dem Haupt-Thread aufrufen. */
@@ -54,7 +54,7 @@ object Reef {
                 out.put("kind", "reefmanager")
                 for (i in 0 until controls.length()) {
                     val c = controls.optJSONObject(i) ?: continue
-                    num(c, "currentTemp")?.let { item(items, c.optString("name").ifEmpty { "Temperatur" }, "${fmt(it, 1)} °C") }
+                    num(c, "currentTemp")?.let { item(items, c.optString("name").ifEmpty { "Temperatur" }, "${fmt(it, 1)} °C", key = "temp", n = it) }
                 }
                 Net.getJson(url, "/api/ph/live", 3000)?.let { p ->
                     if (p.optBoolean("success")) num(p, "ph")?.let { item(items, "pH", fmt(it, 2), key = "ph", n = it) }

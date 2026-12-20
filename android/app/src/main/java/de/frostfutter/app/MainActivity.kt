@@ -66,7 +66,22 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra("goto")?.let { pendingGoto = it; runGoto() }
+        val dev = intent.getStringExtra("dev")?.takeIf { savedKind(it) != null }
+        val g = intent.getStringExtra("goto")
+        if (dev != null && (savedKind(dev) != "ff" || dev != prefs.url || web.visibility != View.VISIBLE)) {
+            // Kreis eines anderen Geräts im Widget angetippt: dieses Gerät öffnen
+            pendingGoto = g
+            openFromWidget(dev)
+            return
+        }
+        g?.let { pendingGoto = it; runGoto() }
+    }
+
+    /** Aus dem Widget: Futterautomat (mit Sprung zur Einstellung) bzw. ReefManager-Gerät öffnen. */
+    private fun openFromWidget(dev: String) {
+        Net.bindToWifi(this, false)
+        if (savedKind(dev) == "ff") { prefs.url = dev; tryConnect(dev, remember = true, ap = false) }
+        else openWeb(dev)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,6 +140,10 @@ class MainActivity : Activity() {
             return
         }
 
+        intent?.getStringExtra("dev")?.takeIf { savedKind(it) != null }?.let { dev ->
+            if (savedKind(dev) == "ff") prefs.url = dev
+            else { showHub(null); openFromWidget(dev); return }
+        }
         val saved = prefs.url
         if (saved != null && pendingGoto != null) {
             address.setText(saved.removePrefix("http://"))
