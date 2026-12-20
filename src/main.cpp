@@ -31,7 +31,7 @@
 #include "ble.h"
 #include "plugs.h"
 
-#define FW_VERSION "1.9.0"
+#define FW_VERSION "1.9.1"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -955,6 +955,10 @@ static void handleCommand(const String& body) {
     startDose(d["ml"] | cfg.defaultMl, "manuell");
   } else if (c == "abort") {
     abortAll();
+  } else if (c == "maint") {
+    uint16_t m = d["min"].isNull() ? cfg.maintMin : (uint16_t)constrain(d["min"].as<int>(), 0, 1440);
+    plugsMaint(m);
+    notify(m ? "Wartung: Pumpen " + String(m) + " min aus" : String("Wartung beendet – Pumpen wieder an"));
   } else if (c == "plug") {
     plugsCmd(d["i"] | -1, d["a"] | -1);
   } else if (c == "stir") {
@@ -1139,6 +1143,7 @@ static void buildStatus() {
   d["pumpReady"] = pumpM.ready();
 
   plugsStatus(d["plugs"].to<JsonArray>());
+  d["maint"] = plugsMaintLeft();
 
   JsonArray na = d["ntc"].to<JsonArray>();
   for (int i = 0; i < MAX_NTC; i++) {

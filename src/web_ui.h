@@ -203,7 +203,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 #kbm.open{display:block}#kbm button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--txt);padding:11px 12px;border-radius:10px;font-size:14px;cursor:pointer}#kbm button:hover,#kbm button:active{background:rgba(53,214,255,.12)}
 body.pl .ffonly{display:none!important}body:not(.pl) .plonly{display:none!important}
 #kbm .kbt{color:var(--mut);font-size:12px;padding:6px 12px 4px}
-.plug h2{display:flex;align-items:center;gap:10px}.pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}.pst{font-weight:600;margin:-4px 0 10px}.pbt{margin-bottom:12px}
+#mtCard.mton{border-color:var(--warn)}#mtCard.mton .pst{color:var(--warn)}.plug h2{display:flex;align-items:center;gap:10px}.pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}.pst{font-weight:600;margin:-4px 0 10px}.pbt{margin-bottom:12px}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><button id="back" onclick="goBack()" aria-label="Zurück" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1><img src="/icon.svg" alt="" id="devIcon"><span id="devName">Frostfutter</span></h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -644,6 +644,12 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 <section id="t-plug">
 <div class="ptitle">Steckdosen</div>
 <div class="mut" style="margin:-4px 2px 12px">WLAN-Steckdosen mit <b>Tasmota</b> oder <b>Shelly</b> schalten. Mit „Beim Füttern ausschalten“ geht z.B. der Abschäumer bei jeder Fütterung aus und nach der eingestellten Zeit automatisch wieder an. Das macht der Automat selbst, das Handy muss dafür nicht an sein.</div>
+<div class="grid"><div class="card" id="mtCard">
+ <h2>Wartung – Aquarium sauber machen</h2>
+ <div class="pst" id="mtSt">Alle Steckdosen mit „Bei Wartung ausschalten“ gehen aus und nach der eingestellten Zeit automatisch wieder an.</div>
+ <div class="row"><label>Wieder an nach</label><div class="in"><input type="number" id="mtMin" data-k="maint.min" min="1" max="1440"><span class="unit">min</span></div></div>
+ <div class="btns"><button class="b p" id="mtGo" onclick="maintGo()">Wartung starten</button><button class="b" id="mtEnd" onclick="maintStop()" style="display:none">Wartung beenden</button></div>
+</div></div>
 <div class="grid" id="plugList"></div>
 </section>
 
@@ -802,8 +808,11 @@ function buildPlugs(){let h='';for(let i=0;i<4;i++){const k=`plugs.${i}`;h+=`<di
  <div class="row ptas"><label>Passwort</label><input type="password" data-k="${k}.pass" placeholder="nur falls in Tasmota gesetzt" autocomplete="off"></div>
  <div class="row"><label>Beim Füttern ausschalten</label><input type="checkbox" data-k="${k}.feedPause"></div>
  <div class="row"><label>Wieder an nach</label><div class="in"><input type="number" data-k="${k}.pauseMin" min="1" max="720"><span class="unit">min</span></div></div>
+ <div class="row"><label>Bei Wartung ausschalten</label><input type="checkbox" data-k="${k}.maint"></div>
  <div class="mut">Die Zeit zählt ab dem Ende der Fütterung. Relais: bei Steckdosen mit nur einem Ausgang 1. <span class="pshe">Shelly schaltet sich zusätzlich nach Pause + 15 min selbst wieder ein, falls der Automat ausfällt. Ein Shelly-Passwort darf nicht gesetzt sein.</span></div>
  <div class="btns"><button class="b p" data-save>Speichern</button></div></div>`}$('#plugList').innerHTML=h}
+function maintGo(){const m=Math.max(1,Math.min(1440,+$('#mtMin').value||60));saveCfg({maint:{min:m}});cmd({cmd:'maint',min:m});toast('Wartung: Pumpen '+m+' min aus')}
+function maintStop(){cmd({cmd:'maint',min:0});toast('Wartung beendet')}
 function plugType(i){const t=+$(`[data-k="plugs.${i}.type"]`).value;$(`#pl${i} .ptas`).style.display=t==0?'':'none';$(`#pl${i} .pshe`).style.display=t==0?'none':''}
 function plugCmd(i,a){if(C&&C.plugs&&!C.plugs[i].enabled){toast('Erst „Aktiv“ anhaken und speichern');return}cmd({cmd:'plug',i,a});toast(a==1?'Wird eingeschaltet …':a==0?'Wird ausgeschaltet …':a==2?'Pause gestartet':'Pause beendet')}
 function plugShow(){const s=S;if(!s||!s.plugs||!C||!C.plugs)return;let on=0,act=0,pz=0;
@@ -811,10 +820,12 @@ function plugShow(){const s=S;if(!s||!s.plugs||!C||!C.plugs)return;let on=0,act=
   const d=$('#pd'+i),b=$('#pp'+i);if(!c.enabled){e.textContent='nicht eingerichtet';d.className='pdot';b.dataset.a='';b.textContent='Pause testen';return}act++;
   if(p.on==1)on++;if(p.paused)pz++;
   let t=p.on==1?'An':p.on==0?'Aus':'nicht erreichbar';if(p.w!=null&&p.on>=0)t+=' · '+f(p.w,1)+' W';
-  if(p.paused)t+=p.left<0?' · Pause, Fütterung läuft':` · wieder an in ${Math.floor(p.left/60)}:${pad(p.left%60)} min`;
+  if(p.maint)t+=' · Wartung';
+  else if(p.paused)t+=p.left<0?' · Pause, Fütterung läuft':` · wieder an in ${Math.floor(p.left/60)}:${pad(p.left%60)} min`;
   else if(c.feedPause)t+=` · beim Füttern ${c.pauseMin} min aus`;
   e.textContent=t;d.className='pdot '+(p.on==1?'on':p.on==0?'off':'bad');b.dataset.a=p.paused?3:2;b.textContent=p.paused?'Pause beenden':'Pause testen'});
- cst('plug',!act?'keine eingerichtet':pz?pz+' pausiert':`${on} von ${act} an`,pz?'warn':'')}
+ const ml=s.maint||0,mt=$('#mtSt');if(mt){mt.textContent=ml>0?`Wartung läuft – Pumpen wieder an in ${Math.floor(ml/60)}:${pad(ml%60)} min`:'Alle Steckdosen mit „Bei Wartung ausschalten“ gehen aus und nach der eingestellten Zeit automatisch wieder an.';$('#mtGo').textContent=ml>0?'Neu starten':'Wartung starten';$('#mtEnd').style.display=ml>0?'':'none';$('#mtCard').classList.toggle('mton',ml>0)}
+ cst('plug',ml>0?`Wartung · noch ${Math.ceil(ml/60)} min`:!act?'keine eingerichtet':pz?pz+' pausiert':`${on} von ${act} an`,ml>0||pz?'warn':'')}
 buildSched();buildStirSched();buildNtc();buildPins();buildPlugs();
 
 // ---------------------------------------------------------------- Formular <-> Konfiguration

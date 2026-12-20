@@ -177,7 +177,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 #kbm.open{display:block}#kbm button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--txt);padding:11px 12px;border-radius:10px;font-size:14px;cursor:pointer}#kbm button:hover,#kbm button:active{background:rgba(53,214,255,.12)}
 body.pl .ffonly{display:none!important}body:not(.pl) .plonly{display:none!important}
 #kbm .kbt{color:var(--mut);font-size:12px;padding:6px 12px 4px}
-.plug h2{display:flex;align-items:center;gap:10px}.pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}.pst{font-weight:600;margin:-4px 0 10px}.pbt{margin-bottom:12px}
+#mtCard.mton{border-color:var(--warn)}#mtCard.mton .pst{color:var(--warn)}.plug h2{display:flex;align-items:center;gap:10px}.pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}.pst{font-weight:600;margin:-4px 0 10px}.pbt{margin-bottom:12px}
 /* ---- Aquarien ---- */
 .aq{position:relative;width:100%;max-width:620px;margin:0 auto;background:var(--glass);border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 .aqpic{position:relative;height:clamp(210px,56vw,300px);cursor:pointer;background:center/cover no-repeat}.aqsvg{position:absolute;inset:0;width:100%;height:100%}.aqpic.own .aqsvg{display:none}
@@ -212,6 +212,9 @@ body.pl .ffonly{display:none!important}body:not(.pl) .plonly{display:none!import
 #menu.open{display:block}#menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;background:none;color:var(--txt);font:inherit;font-size:16px;text-align:left;border-radius:12px;cursor:pointer}
 #menu button:active,#menu button:hover{background:var(--glass2)}#menu svg{width:22px;height:22px;color:var(--acc);flex:0 0 auto}#menu .row{padding:6px 12px;margin:4px 0 0;border-top:1px solid var(--line)}#menu .row label{font-size:15px}
 #mShade{position:fixed;inset:0;z-index:19;display:none}#mShade.open{display:block}
+.aqbtns{display:flex;gap:10px;margin:6px 14px 16px}.aqbtns .aqctl{margin:0;flex:1;width:auto}.aqmt{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 16px;font-size:15px}.aqmt .ic{width:19px;height:19px}
+.mtask,.mtrun{margin:4px 14px 6px;padding:14px;border-radius:16px;background:rgba(255,179,71,.08);border:1px solid rgba(255,179,71,.35)}.mtask small,.mtrun small{display:block;color:var(--mut);margin-top:4px;line-height:1.35}.mtrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.mtrow .in{max-width:140px}.mtq{display:flex;gap:6px;margin-top:10px}.mtq .b{flex:1;min-height:38px;padding:0 4px;font-size:14px}.mtrow2{display:flex;gap:10px;margin-top:12px}.mtrow2 .b{flex:1}
+.mtrun{display:flex;align-items:center;gap:12px}.mtrun div{flex:1}.mtrun b{color:var(--warn)}.aq.mting{border-color:rgba(255,179,71,.55)}
 .aqctl{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 28px);margin:6px 14px 16px;min-height:52px;font-size:17px}.aqctl .ic{width:20px;height:20px}
 .aqhint{color:var(--mut);font-size:14px;text-align:center;padding:14px 12px 0}
 main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
@@ -300,6 +303,26 @@ const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)}
 window.hubToast=toast;
+const MTI='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12 7l5 5"/></svg>';
+// Wartung (Aquarium sauber machen): alle Pumpen des Aquariums aus, nach x min automatisch wieder an
+let mtAsk=null;
+function mtLeft(id){const m=D.maint&&D.maint[id];return m?Math.max(0,Math.round((m.end-Date.now())/1000)):0}
+function mtOpen(id){mtAsk=mtAsk==id?null:id;mtDraw()}
+function mtDraw(){D.aqs.forEach(a=>{const e=$('#mt-'+a.id);if(!e)return;const l=mtLeft(a.id),card=e.closest('.aq');
+  card.classList.toggle('mting',l>0);const b=card.querySelector('.aqmt');if(b)b.style.display=l>0?'none':'';
+  if(l>0){e.innerHTML=`<div class="mtrun"><div><b>Wartung läuft</b><small>Pumpen wieder an in <span id="mtl-${a.id}">${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}</span> min</small></div><button class="b" onclick="mtEnd('${a.id}')">Beenden</button></div>`;return}
+  if(mtAsk!=a.id){e.innerHTML='';return}
+  const v=lsg('ffMaint_'+a.id)||60,hasDev=a.devs.map(dev).some(d=>d&&(isFF(d)||isJB(d)));
+  e.innerHTML=`<div class="mtask"><b>Aquarium sauber machen</b><small>${hasDev?'Alle Strömungspumpen und die Steckdosen mit „Bei Wartung ausschalten“ gehen aus und danach automatisch wieder an.':'Diesem Aquarium sind noch keine Pumpen oder Automaten mit Steckdosen zugeordnet.'}</small>
+   <div class="mtrow"><label>Wieder an nach</label><div class="in"><input type="number" id="mti-${a.id}" min="1" max="1440" value="${v}"><span class="unit">min</span></div></div>
+   <div class="mtq">${[15,30,60,120].map(m=>`<button class="b" onclick="$('#mti-${a.id}').value=${m}">${m<60?m+' min':m/60+' h'}</button>`).join('')}</div>
+   <div class="mtrow2"><button class="b" onclick="mtOpen('${a.id}')">Abbrechen</button><button class="b p" onclick="mtStart('${a.id}')">Pumpen aus</button></div></div>`})}
+function mtStart(id){const m=Math.max(1,Math.min(1440,+$('#mti-'+id).value||60));lss('ffMaint_'+id,m);mtAsk=null;
+ D.maint=D.maint||{};D.maint[id]={end:Date.now()+m*60000,min:m};mtDraw();toast('Pumpen werden ausgeschaltet …');A.hubMaint(id,m)}
+function mtEnd(id){if(D.maint)delete D.maint[id];mtDraw();toast('Pumpen werden eingeschaltet …');A.hubMaint(id,0)}
+window.maintDone=r=>{if(r.st)D.maint=r.st;mtDraw();const f=(r.fail||[]);
+ toast(f.length?'Nicht erreicht: '+f.join(', '):r.min?(r.n?'Wartung: Pumpen '+r.min+' min aus':'Keine Pumpen in diesem Aquarium'):'Wartung beendet – Pumpen wieder an')};
+setInterval(()=>{(D.aqs||[]).forEach(a=>{const l=mtLeft(a.id),e=$('#mtl-'+a.id);if(e&&l>0)e.textContent=Math.floor(l/60)+':'+String(l%60).padStart(2,'0');else if(e&&l<=0){if(D.maint)delete D.maint[a.id];mtDraw()}})},1000);
 const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
 
 // Brücke zur App (im Browser-Test durch window.FAKE_APP ersetzt)
@@ -346,9 +369,10 @@ const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
 function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
  return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
  <button class="kb aqkb" onclick="aqEdit('${a.id}')" title="Bearbeiten" aria-label="${escH(a.name)} bearbeiten">⋮</button><div class="aqvals">${aqVals(a)}</div>${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
- <button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button>
+ <div class="mtbox" id="mt-${a.id}"></div>
+ <div class="aqbtns"><button class="b aqmt" onclick="mtOpen('${a.id}')" aria-label="Wartung">${MTI}Wartung</button><button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button></div>
 </div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe oben rechts auf ☰ → „Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';
- D.aqs.forEach(a=>{const im=lsg('ffAqImg_'+a.id);if(im)$(`.aqpic[data-a="${a.id}"]`).style.backgroundImage=`url(${im})`});hubLive();jbLive()}
+ D.aqs.forEach(a=>{const im=lsg('ffAqImg_'+a.id);if(im)$(`.aqpic[data-a="${a.id}"]`).style.backgroundImage=`url(${im})`});hubLive();jbLive();mtDraw()}
 // Aquarium antippen: mit nur einem Automaten direkt dessen Steuerung, sonst bearbeiten
 function aqOpen(id){aqCtl(id)}
 function aqCtl(id){aqC=id;A.hubCur(id);show('ctl')}

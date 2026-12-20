@@ -21,6 +21,7 @@ struct PlugRt {
   volatile int8_t on = -1;        // -1 unbekannt / nicht erreichbar
   volatile float watt = NAN;
   volatile bool paused = false;   // durch Fütterung ausgeschaltet
+  volatile bool maint = false;    // durch Wartung ausgeschaltet
   volatile uint32_t resumeAt = 0; // millis(), 0 = Fütterung läuft noch
   volatile uint32_t lastOk = 0;
   volatile uint8_t fails = 0;
@@ -30,6 +31,7 @@ PlugRt rt[MAX_PLUG];
 QueueHandle_t q = nullptr;
 Preferences nvs;
 uint8_t bootResume = 0;  // Bitmaske: nach Neustart wieder einschalten
+uint32_t maintUntil = 0; // millis(), 0 = keine Wartung
 
 String urlEnc(const char* s) {
   String o;
@@ -177,7 +179,7 @@ void enqueue(int i, uint8_t action, uint32_t secs = 0) {
 
 void saveMask() {
   uint8_t m = 0;
-  for (int i = 0; i < MAX_PLUG; i++) if (rt[i].paused) m |= 1 << i;
+  for (int i = 0; i < MAX_PLUG; i++) if (rt[i].paused || rt[i].maint) m |= 1 << i;
   nvs.putUChar("pause", m);
 }
 
@@ -185,17 +187,28 @@ void pause(int i) {
   const PlugCfg& p = cfg.plugs[i];
   // Shelly schaltet sich zur Sicherheit selbst wieder ein (Pause + 15 min), falls der Automat ausfällt
   uint32_t safety = p.type != 0 ? (uint32_t)p.pauseMin * 60 + 900 : 0;
+  bool wasOff = rt[i].maint;
   rt[i].paused = true;
   rt[i].resumeAt = 0;
   saveMask();
-  enqueue(i, 0, safety);
+  if (!wasOff) enqueue(i, 0, safety);
 }
 
 void resume(int i) {
   rt[i].paused = false;
   rt[i].resumeAt = 0;
   saveMask();
-  enqueue(i, 1);
+  if (!rt[i].maint) enqueue(i, 1);  // während der Wartung bleibt sie aus
+}
+
+void maintEnd() {
+  maintUntil = 0;
+  for (int i = 0; i < MAX_PLUG; i++) {
+    if (!rt[i].maint) continue;
+    rt[i].maint = false;
+    if (!rt[i].paused) enqueue(i, 1);
+  }
+  saveMask();
 }
 
 }  // namespace
@@ -222,6 +235,7 @@ void plugsCmd(int i, int action) {
   if (action == 3 || action == 1) { if (rt[i].paused) { resume(i); return; } }
   if (action == 0 || action == 1) {
     rt[i].paused = false;
+    rt[i].maint = false;
     rt[i].resumeAt = 0;
     saveMask();
     enqueue(i, action);
@@ -236,8 +250,10 @@ void plugsLoop(bool feeding) {
     bootResume = 0;
     saveMask();
   }
+  if (maintUntil && (int32_t)(now - maintUntil) >= 0) maintEnd();
   for (int i = 0; i < MAX_PLUG; i++) {
     PlugRt& r = rt[i];
+    if (r.maint && !cfg.plugs[i].enabled) { r.maint = false; saveMask(); }
     if (!r.paused) continue;
     if (!cfg.plugs[i].enabled) { r.paused = false; saveMask(); continue; }
     if (feeding) { r.resumeAt = 0; continue; }
@@ -252,6 +268,25 @@ void plugsLoop(bool feeding) {
   }
 }
 
+void plugsMaint(uint16_t minutes) {
+  if (!minutes) { maintEnd(); return; }
+  maintUntil = millis() + (uint32_t)minutes * 60000UL;
+  if (!maintUntil) maintUntil = 1;
+  for (int i = 0; i < MAX_PLUG; i++) {
+    const PlugCfg& p = cfg.plugs[i];
+    if (!p.enabled || !p.maint) continue;
+    bool wasOff = rt[i].maint || rt[i].paused;
+    rt[i].maint = true;
+    // Shelly schaltet sich zur Sicherheit selbst wieder ein (Wartung + 15 min)
+    if (!wasOff || p.type != 0) enqueue(i, 0, p.type != 0 ? (uint32_t)minutes * 60 + 900 : 0);
+  }
+  saveMask();
+}
+
+int32_t plugsMaintLeft() {
+  return maintUntil ? max<int32_t>(0, (int32_t)(maintUntil - millis())) / 1000 : 0;
+}
+
 void plugsStatus(JsonArray a) {
   uint32_t now = millis();
   for (int i = 0; i < MAX_PLUG; i++) {
@@ -261,6 +296,7 @@ void plugsStatus(JsonArray a) {
     o["on"] = rt[i].on;
     if (!isnan(rt[i].watt)) o["w"] = roundf(rt[i].watt * 10) / 10;
     o["paused"] = rt[i].paused;
+    o["maint"] = rt[i].maint;
     if (rt[i].paused) o["left"] = rt[i].resumeAt ? max<int32_t>(0, (int32_t)(rt[i].resumeAt - now)) / 1000 : -1;
   }
 }

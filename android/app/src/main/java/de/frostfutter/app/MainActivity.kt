@@ -282,7 +282,19 @@ class MainActivity : Activity() {
                     .put("reef", prefs.reefJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject.NULL)
                     .put("range", prefs.rangeJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject.NULL)
                     .put("notify", prefs.notify)
+                    .put("maint", Maint.state(this@MainActivity))
                     .toString()
+            }
+
+            /** Wartung für ein Aquarium starten (min > 0) oder beenden (0). */
+            @android.webkit.JavascriptInterface
+            fun hubMaint(aq: String, min: Int) {
+                io.execute {
+                    val r = runCatching { Maint.run(this@MainActivity, aq, min) }.getOrElse { org.json.JSONObject().put("ok", false).put("fail", org.json.JSONArray()) }
+                    r.put("aq", aq).put("min", min).put("st", Maint.state(this@MainActivity))
+                    jsCall("maintDone", r.toString())
+                    refreshDeviceStatus()
+                }
             }
 
             @android.webkit.JavascriptInterface

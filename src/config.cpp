@@ -130,7 +130,8 @@ void configDefaults(Config& c) {
   c.phL = 8.0f;
   c.phH = 8.3f;
   c.phRH = 8.5f;
-  for (int i = 0; i < MAX_PLUG; i++) c.plugs[i] = {false, i == 0 ? String("Abschäumer") : String("Steckdose ") + (i + 1), 0, "", 1, "", i == 0, 30};
+  for (int i = 0; i < MAX_PLUG; i++) c.plugs[i] = {false, i == 0 ? String("Abschäumer") : String("Steckdose ") + (i + 1), 0, "", 1, "", i == 0, 30, true};
+  c.maintMin = 60;
   c.emergEnabled = true;
   c.emergTemp = 8.0f;
   c.coolFailMin = 20;
@@ -356,7 +357,9 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
     e["hasPass"] = p.pass.length() > 0;
     e["feedPause"] = p.feedPause;
     e["pauseMin"] = p.pauseMin;
+    e["maint"] = p.maint;
   }
+  o["maint"].to<JsonObject>()["min"] = c.maintMin;
   JsonObject em = o["emerg"].to<JsonObject>();
   em["enabled"] = c.emergEnabled;
   em["temp"] = c.emergTemp;
@@ -610,7 +613,9 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     if (e["clearPass"] | false) p.pass = "";
     rd(e["feedPause"], p.feedPause);
     rdClamp(e["pauseMin"], p.pauseMin, 1, 720);
+    rd(e["maint"], p.maint);
   }
+  rdClamp(o["maint"]["min"], c.maintMin, 1, 1440);
   JsonObjectConst em = o["emerg"].as<JsonObjectConst>();
   if (!em.isNull()) {
     rd(em["enabled"], c.emergEnabled);

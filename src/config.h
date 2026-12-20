@@ -48,6 +48,7 @@ struct PlugCfg {
   String   pass;      // Tasmota-Webpasswort (Benutzer admin), leer = keins
   bool     feedPause; // beim Füttern ausschalten
   uint16_t pauseMin;  // wieder an x Minuten nach dem Ende der Fütterung
+  bool     maint;     // bei Wartung (Aquarium sauber machen) ausschalten
 };
 
 struct SchedCfg {
@@ -186,6 +187,7 @@ struct Config {
 
   // --- WLAN-Steckdosen
   PlugCfg  plugs[MAX_PLUG];
+  uint16_t maintMin;      // Wartung: nach x Minuten automatisch wieder an
 };
 
 extern Config cfg;

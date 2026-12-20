@@ -14,10 +14,12 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  led:{pin:23,count:128,type:0,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320},
  range:{khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:0.01,poL:0.03,poH:0.08,poRH:0.15,phRL:7.8,phL:8.0,phH:8.3,phRH:8.5},
  emerg:{enabled:true,temp:8,failMin:20,pin:-1},
- plugs:[{enabled:true,name:'Abschäumer',type:1,host:'192.168.1.70',ch:1,pass:'',hasPass:false,feedPause:true,pauseMin:30},{enabled:false,name:'Steckdose 2',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30},{enabled:false,name:'Steckdose 3',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30},{enabled:false,name:'Steckdose 4',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30}]};
+ plugs:[{enabled:true,name:'Abschäumer',type:1,host:'192.168.1.70',ch:1,pass:'',hasPass:false,feedPause:true,pauseMin:30,maint:true},{enabled:false,name:'Steckdose 2',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30,maint:true},{enabled:false,name:'Steckdose 3',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30,maint:true},{enabled:false,name:'Steckdose 4',type:0,host:'',ch:1,pass:'',hasPass:false,feedPause:false,pauseMin:30,maint:true}],
+ maint:{min:60}};
+let MT=0;
 // Demo-Steckdosen: Zustand und Pause (wie plugs.cpp)
 const PL=[0,1,2,3].map(()=>({on:1,paused:false,at:0}));
-function plugTick(){const feeding=st.ph!='idle'||st.pending>0;PL.forEach((p,i)=>{if(!p.paused)return;if(feeding){p.at=0;return}if(!p.at)p.at=now()+cfg.plugs[i].pauseMin*60000;else if(now()>=p.at){p.paused=false;p.on=1}})}
+function plugTick(){if(MT&&now()>=MT){MT=0;PL.forEach(p=>{if(p.m){p.m=false;if(!p.paused)p.on=1}})}const feeding=st.ph!='idle'||st.pending>0;PL.forEach((p,i)=>{if(!p.paused)return;if(feeding){p.at=0;return}if(!p.at)p.at=now()+cfg.plugs[i].pauseMin*60000;else if(now()>=p.at){p.paused=false;if(!p.m)p.on=1}})}
 function plugFeed(){PL.forEach((p,i)=>{const c=cfg.plugs[i];if(!c.enabled||!c.feedPause)return;p.paused=true;p.at=0;p.on=0})}
 // Demo-Gerät umschaltbar: Frostfutter- oder Plankton-Automat
 const DEMO_PL=(()=>{try{return localStorage.getItem('ffDemoType')==='plankton'}catch(e){return false}})();
@@ -93,7 +95,8 @@ function status(){const ntc=[0,1,2].map(ntcRead),el=now()-st.t0,busy=st.ph!='idl
  doseMl:dosing?st.ml:0,pendingMl:st.pending,stir:Math.round(st.stir),stirReady:true,stirManual:!!st.mstir,stirSched:-1,pump:st.pump,pumpReady:true,
  ntc,cool:{enabled:cfg.cool.enabled,pwr:st.coolPwr,state:st.coolState||'aus',hotTrip:st.hotTrip,pidI:Math.round((st.pidI||0)*10)/10},fan:st.fan,fanRpm:-1,aux:(()=>{const a=cfg.aux,d=new Date(),m=d.getHours()*60+d.getMinutes(),w=a.onMin<=a.offMin?m>=a.onMin&&m<a.offMin:m>=a.onMin||m<a.offMin;return a.mode==1||(a.mode==2&&w)?a.pct:0})(),res:{remaining:Math.round(st.remaining*10)/10,capacity:cfg.dose.reservoirMl,low:cfg.dose.reservoirMl>0&&st.remaining<cfg.dose.warnMl,retracted:st.retracted},
  todayMl:Math.round(st.today*10)/10,total:st.total,lastDose:fmt(new Date(st.last)),lastMl:st.lastMl,nextDose:nextDose(),cal:st.cal,
- plugs:(plugTick(),PL.map((p,i)=>({name:cfg.plugs[i].name,enabled:cfg.plugs[i].enabled,on:cfg.plugs[i].enabled?p.on:-1,w:cfg.plugs[i].enabled&&cfg.plugs[i].type&&p.on?18.4:undefined,paused:p.paused,left:p.paused?(p.at?Math.max(0,Math.round((p.at-now())/1000)):-1):undefined}))),
+ plugs:(plugTick(),PL.map((p,i)=>({name:cfg.plugs[i].name,enabled:cfg.plugs[i].enabled,on:cfg.plugs[i].enabled?p.on:-1,w:cfg.plugs[i].enabled&&cfg.plugs[i].type&&p.on?18.4:undefined,paused:p.paused,maint:!!p.m,left:p.paused?(p.at?Math.max(0,Math.round((p.at-now())/1000)):-1):undefined}))),
+ maint:MT?Math.max(0,Math.round((MT-now())/1000)):0,
  alarm:ntc.some(n=>n.alarm)||st.hotTrip,msg:st.msg,msgId:st.msgId,rebootNeeded:st.reboot}}
 function merge(t,s){for(const k in s){const v=s[k];if(v===null)continue;if(typeof v=='object'){if(t[k]==null)t[k]=Array.isArray(v)?[]:{};merge(t[k],v)}else t[k]=v}}
 const PINKEYS=['in1','in2','en','pin','buttonPin','freq'];
@@ -102,6 +105,7 @@ function setCfg(o){const before=JSON.stringify(cfg);if(o.wifi){if(!o.wifi.pass)d
  note(st.reboot?'Gespeichert – Neustart nötig, damit Pins/WLAN übernommen werden':'Gespeichert')}
 function cmd(c){const d=cfg;switch(c.cmd){
  case'dose':startDose(c.ml??d.dose.defaultMl,'manuell');break;
+ case'maint':{const m=c.min??cfg.maint.min;if(!m){MT=0;PL.forEach(p=>{if(p.m){p.m=false;if(!p.paused)p.on=1}});note('Wartung beendet – Pumpen wieder an')}else{MT=now()+m*60000;PL.forEach((p,i)=>{if(cfg.plugs[i].enabled&&cfg.plugs[i].maint){p.m=true;p.on=0}});note('Wartung: Pumpen '+m+' min aus')}break}
  case'plug':{const p=PL[c.i];if(!p)break;if(c.a==2){p.paused=true;p.at=0;p.on=0}else if(c.a==3||(c.a==1&&p.paused)){p.paused=false;p.on=1}else{p.paused=false;p.on=c.a}break}
  case'abort':if(st.ph!='idle')note('Abgebrochen');st.ph='idle';st.pending=0;st.mstir=null;break;
  case'stir':st.mstir={speed:c.speed,dir:c.dir,until:c.sec>0?now()+c.sec*1000:0};break;

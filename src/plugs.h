@@ -9,3 +9,5 @@ void plugsLoop(bool feeding);      // in loop() aufrufen; feeding = gerade läuf
 void plugsFeedStart();             // Fütterung beginnt: Steckdosen mit "beim Füttern aus" ausschalten
 void plugsCmd(int i, int action);  // 0 = aus, 1 = an, 2 = Pause testen (wie beim Füttern), 3 = Pause beenden
 void plugsStatus(JsonArray a);     // Zustand für /api/status
+void plugsMaint(uint16_t minutes); // Wartung: Steckdosen mit "bei Wartung aus" für x min aus (0 = Wartung beenden)
+int32_t plugsMaintLeft();          // Restzeit der Wartung in s, 0 = keine
