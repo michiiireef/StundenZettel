@@ -24,7 +24,7 @@ class AlarmJob : JobService() {
             runCatching {
                 val net = if (android.os.Build.VERSION.SDK_INT >= 28) params.network else null
                 val url = Prefs(this).url
-                val s = url?.let { Net.status(it, 5000, net) }
+                val s = url?.let { Net.statusRobust(this, it, net) }
                 if (Prefs(this).notify) check(this, s, onWifi(this, net))
                 if (StatusWidget.hasWidgets(this)) StatusWidget.refresh(this, net, s)
                 if (Prefs(this).notify) checkReef(this, url)

@@ -56,7 +56,7 @@ class StatusWidget : AppWidgetProvider() {
         fun refresh(ctx: Context, network: android.net.Network?, status: JSONObject? = null) {
             val p = Prefs(ctx)
             val url = p.url
-            val s = status ?: url?.let { Net.status(it, 5000, network) }
+            val s = status ?: url?.let { Net.statusRobust(ctx, it, network) }
             if (s != null) {
                 p.widgetJson = s.toString()
                 p.widgetTime = System.currentTimeMillis()
@@ -290,13 +290,17 @@ class StatusWidget : AppWidgetProvider() {
 
             // Zeitstempel und Statuspunkt
             val time = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(p.widgetTime))
-            val stale = !p.widgetOk || System.currentTimeMillis() - p.widgetTime > 45 * 60_000L
+            // "offline" nur, wenn die letzte Abfrage wirklich fehlgeschlagen ist. Ist der Stand nur älter
+            // (Android lässt Hintergrund-Abfragen oft seltener zu), steht dort "Stand hh:mm".
+            val stale = !p.widgetOk
+            val old = System.currentTimeMillis() - p.widgetTime > 45 * 60_000L
             v.setTextViewText(R.id.stamp, when {
                 p.widgetBusy -> "…"
                 stale -> "offline · $time"
+                old -> "Stand $time"
                 else -> time
             })
-            v.setTextColor(R.id.stamp, if (stale) Color.parseColor("#FFB347") else Color.parseColor("#7FA3BA"))
+            v.setTextColor(R.id.stamp, if (stale) Color.parseColor("#FFB347") else Color.parseColor("#9FC3D9"))
             val dot = when {
                 stale -> Color.GRAY
                 alarm -> Color.parseColor("#FF5C6C")

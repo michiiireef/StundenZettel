@@ -33,6 +33,27 @@ object Net {
         null
     }
 
+    /**
+     * Status im Hintergrund möglichst zuverlässig holen: erst über das übergebene/Standard-Netz,
+     * dann ausdrücklich über das WLAN (lokale Adresse!), zuletzt über die zuletzt bekannte IP
+     * (falls z.B. "frostfutter.local" im Hintergrund nicht aufgelöst wird). Merkt sich die IP.
+     */
+    fun statusRobust(ctx: Context, base: String, network: Network? = null): JSONObject? {
+        val wifi = runCatching { wifiNetwork(ctx) }.getOrNull()
+        val p = Prefs(ctx)
+        val tries = buildList {
+            add(base to network)
+            if (wifi != null && wifi != network) add(base to wifi)
+            p.lastIp?.let { ip -> "http://$ip".takeIf { it != base }?.let { add(it to (wifi ?: network)) } }
+        }
+        for ((u, n) in tries) {
+            val s = status(u, 5000, n) ?: continue
+            s.optJSONObject("wifi")?.optString("ip")?.takeIf { it.isNotEmpty() && it != "0.0.0.0" }?.let { p.lastIp = it }
+            return s
+        }
+        return null
+    }
+
     /** Antwortet unter der Adresse überhaupt ein Webserver? (für ReefManager- und andere Geräte) */
     fun probe(base: String, timeoutMs: Int = 2500): Boolean = try {
         val c = URL("$base/").openConnection() as HttpURLConnection

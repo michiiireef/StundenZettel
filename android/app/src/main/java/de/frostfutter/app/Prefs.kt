@@ -19,6 +19,11 @@ class Prefs(ctx: Context) {
         get() = p.getStringSet("reported", emptySet()) ?: emptySet()
         set(v) = p.edit().putStringSet("reported", v).apply()
 
+    /** Zuletzt bekannte IP des Automaten (Rückfall, wenn der Name im Hintergrund nicht aufgelöst wird) */
+    var lastIp: String?
+        get() = p.getString("lastIp", null)
+        set(v) = p.edit().putString("lastIp", v).apply()
+
     var failCount: Int
         get() = p.getInt("fails", 0)
         set(v) = p.edit().putInt("fails", v).apply()
