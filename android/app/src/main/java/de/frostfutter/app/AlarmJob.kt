@@ -26,7 +26,10 @@ class AlarmJob : JobService() {
                 val url = Prefs(this).url
                 val s = url?.let { Net.statusRobust(this, it, net) }
                 if (Prefs(this).notify) check(this, s, onWifi(this, net))
-                if (StatusWidget.hasWidgets(this)) StatusWidget.refresh(this, net, s)
+                if (StatusWidget.hasWidgets(this)) {
+                    val w = Prefs(this).widgetDevice
+                    StatusWidget.refresh(this, net, if (w == url) s else null)
+                }
                 if (Prefs(this).notify) checkReef(this, url)
                 // Bei Notfall schneller erneut prüfen
                 if (s?.optJSONObject("emerg")?.optBoolean("on") == true) scheduleQuick(this)

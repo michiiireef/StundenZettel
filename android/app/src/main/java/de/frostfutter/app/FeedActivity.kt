@@ -16,7 +16,7 @@ class FeedActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val url = Prefs(this).url
+        val url = Prefs(this).widgetDevice
         if (url == null) {
             Toast.makeText(this, "Kein Automat verbunden – bitte die App öffnen", Toast.LENGTH_LONG).show()
             finish()

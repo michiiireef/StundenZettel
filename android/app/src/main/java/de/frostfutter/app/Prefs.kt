@@ -10,6 +10,21 @@ class Prefs(ctx: Context) {
         get() = p.getString("url", null)
         set(v) = p.edit().putString("url", v).apply()
 
+    /** Automat, den das Widget anzeigt (unabhängig davon, welcher zuletzt in der App geöffnet war) */
+    var widgetUrl: String?
+        get() = p.getString("wurl", null)
+        set(v) = p.edit().putString("wurl", v).apply()
+
+    /** Gewählter Widget-Automat; sonst der erste Frostfutter-Automat, sonst der erste Automat, sonst der zuletzt geöffnete */
+    val widgetDevice: String?
+        get() {
+            val a = savedDevices
+            val ff = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("kind") == "ff" }
+            widgetUrl?.let { w -> if (ff.any { it.optString("url") == w }) return w }
+            return ff.firstOrNull { it.optString("type", "frostfutter") != "plankton" }?.optString("url")
+                ?: ff.firstOrNull()?.optString("url") ?: url
+        }
+
     var notify: Boolean
         get() = p.getBoolean("notify", false)
         set(v) = p.edit().putBoolean("notify", v).apply()

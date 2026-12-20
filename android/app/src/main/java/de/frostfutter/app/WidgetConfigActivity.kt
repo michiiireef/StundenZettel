@@ -57,6 +57,27 @@ class WidgetConfigActivity : Activity() {
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
         }
         box.addView(title)
+        // Welcher Automat?
+        val devs = prefs.savedDevices.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("kind") == "ff" } }
+        val group = android.widget.RadioGroup(this)
+        if (devs.size > 1) {
+            box.addView(TextView(this).apply { text = "Automat"; setTextColor(Color.parseColor("#9FC3D9")); textSize = 13f; setPadding(0, (14 * dp).toInt(), 0, 0) })
+            val cur = prefs.widgetDevice
+            devs.forEachIndexed { i, d ->
+                group.addView(android.widget.RadioButton(this).apply {
+                    id = 1000 + i
+                    text = d.optString("name") + if (d.optString("type") == "plankton") "  (Plankton)" else ""
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#35D6FF"))
+                    isChecked = d.optString("url") == cur
+                    tag = d.optString("url")
+                    setPadding((8 * dp).toInt(), (10 * dp).toInt(), 0, (10 * dp).toInt())
+                })
+            }
+            box.addView(group)
+            box.addView(TextView(this).apply { text = "Anzeigen"; setTextColor(Color.parseColor("#9FC3D9")); textSize = 13f; setPadding(0, (14 * dp).toInt(), 0, 0) })
+        }
         val sel = prefs.widgetItems
         val checks = WidgetItems.ALL.map { (key, label) ->
             CheckBox(this).apply {
@@ -79,6 +100,11 @@ class WidgetConfigActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (54 * dp).toInt())
                 .apply { topMargin = pad }
             setOnClickListener {
+                group.findViewById<android.widget.RadioButton>(group.checkedRadioButtonId)?.let { rb ->
+                    val nu = rb.tag as String
+                    if (nu != prefs.widgetDevice) prefs.widgetJson = null  // alte Werte des anderen Automaten nicht zeigen
+                    prefs.widgetUrl = nu
+                }
                 prefs.widgetItems = checks.filter { it.isChecked }.map { it.tag as String }.toSet()
                 prefs.widgetTitle = title.text.toString().trim().ifEmpty { "Frostfutter" }
                 StatusWidget.renderAll(this@WidgetConfigActivity)

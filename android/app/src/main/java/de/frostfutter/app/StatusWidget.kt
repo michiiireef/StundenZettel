@@ -55,7 +55,7 @@ class StatusWidget : AppWidgetProvider() {
         /** Status holen, speichern und alle Widgets neu zeichnen. Nicht auf dem Haupt-Thread aufrufen. */
         fun refresh(ctx: Context, network: android.net.Network?, status: JSONObject? = null) {
             val p = Prefs(ctx)
-            val url = p.url
+            val url = p.widgetDevice
             val s = status ?: url?.let { Net.statusRobust(ctx, it, network) }
             if (s != null) {
                 p.widgetJson = s.toString()
@@ -153,7 +153,7 @@ class StatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.phase, if ("phase" in on) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.rowRes, if ("res" in on && "res" !in ringKeys) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.stamp, if ("stamp" in on) View.VISIBLE else View.GONE)
-            v.setViewVisibility(R.id.feed, if ("feed" in on && p.url != null) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.feed, if ("feed" in on && p.widgetDevice != null) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.runBar, View.GONE)
             for ((_, r) in ROWS) v.setViewVisibility(r.first, View.GONE)
             fillReef(p, v)
@@ -161,9 +161,9 @@ class StatusWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.panel, if (on.any { it in panelKeys }) View.VISIBLE else View.GONE)
 
             val json = p.widgetJson
-            if (p.url == null || json == null) {
+            if (p.widgetDevice == null || json == null) {
                 v.setViewVisibility(R.id.phase, View.VISIBLE)
-                v.setTextViewText(R.id.phase, if (p.url == null) "App öffnen" else "Lade …")
+                v.setTextViewText(R.id.phase, if (p.widgetDevice == null) "App öffnen" else "Lade …")
                 v.setTextViewText(R.id.res, "–")
                 v.setTextViewText(R.id.stamp, "")
                 v.setInt(R.id.dot, "setColorFilter", Color.GRAY)
