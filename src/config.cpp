@@ -112,6 +112,7 @@ void configDefaults(Config& c) {
 
   c.ledPin = 23;
   c.ledCount = 128;  // 2 x 8x8
+  c.ledType = 0;     // Panels
   c.ledBrightness = 40;
   c.ledMode = 4;
   c.ledColor = 0x0060FF;
@@ -323,6 +324,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   JsonObject l = o["led"].to<JsonObject>();
   l["pin"] = c.ledPin;
   l["count"] = c.ledCount;
+  l["type"] = c.ledType;
   l["brightness"] = c.ledBrightness;
   l["mode"] = c.ledMode;
   l["speed"] = c.ledSpeed;
@@ -585,6 +587,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
   if (!l.isNull()) {
     rdPin(l["pin"], c.ledPin, reboot);
     rdClamp(l["count"], c.ledCount, 0, 1024);
+    rdClamp(l["type"], c.ledType, 0, 1);
     rdClamp(l["brightness"], c.ledBrightness, 0, 255);
     rdClamp(l["mode"], c.ledMode, 0, 13);
     rdClamp(l["speed"], c.ledSpeed, 1, 10);

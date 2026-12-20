@@ -145,6 +145,7 @@ struct Config {
   // --- LEDs (WS2812B)
   int8_t   ledPin;
   uint16_t ledCount;
+  uint8_t  ledType;       // 0 = Panels 8x8 (64 LEDs je Panel), 1 = LED-Strip
   uint8_t  ledBrightness;
   uint8_t  ledMode;       // 0 aus, 1 Farbe, 2 Regenbogen, 3 Atmen, 4 Status, 5 Temperatur, 6 Welle, 7 Eisglitzern, 8 Farbwechsel
   uint8_t  ledSpeed;      // Animationstempo 1..10 (5 = normal)

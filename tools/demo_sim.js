@@ -11,7 +11,7 @@ const cfg={wifi:{ssid:'MeinWLAN',pass:'',hasPass:true,hostname:'frostfutter',apP
  cool:{enabled:true,pin:16,mode:2,sensor:0,set:0,hyst:2,band:3,minPwr:30,maxPwr:100,freq:20000,invert:false,hotSensor:1,hotMax:60,kp:30,ki:0.05,kd:0,minCycle:60},
  fan:{enabled:true,pin:17,freq:25000,invert:false,minCool:60,base:60,tachoPin:-1,pulses:2,minRpm:200,curve:[{t:30,p:60},{t:40,p:70},{t:50,p:85},{t:60,p:100}]},
  aux:{pin:4,mode:2,pct:80,freq:1000,onMin:480,offMin:1320},
- led:{pin:23,count:128,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320},
+ led:{pin:23,count:128,type:0,brightness:40,mode:4,color:0x0060FF,speed:5,density:5,order:0,doseFx:true,alarmFx:true,maxMa:1200,sched:false,onMin:480,offMin:1320},
  range:{khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:0.01,poL:0.03,poH:0.08,poRH:0.15,phRL:7.8,phL:8.0,phH:8.3,phRH:8.5},
  emerg:{enabled:true,temp:8,failMin:20,pin:-1}};
 // Demo-Gerät umschaltbar: Frostfutter- oder Plankton-Automat

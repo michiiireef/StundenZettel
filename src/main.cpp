@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.8.0"
+#define FW_VERSION "1.8.1"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -43,7 +43,9 @@ static uint32_t bootCount = 0, brownoutCount = 0;
 static uint32_t ledStartAt = 0;      // LEDs erst kurz nach dem Start, dann sanft hochfahren
 #define LED_START_DELAY 1500
 #define LED_RAMP_MS     2500
-static Adafruit_NeoPixel strip;
+// Wichtig: den Konstruktor mit Parametern nehmen. Nur er legt beim ESP32 (Core 3.x) den internen
+// Mutex an – mit dem leeren Konstruktor macht strip.show() stillschweigend gar nichts.
+static Adafruit_NeoPixel strip(0, -1, NEO_GRB + NEO_KHZ800);
 static HBridge stirM, pumpM;
 static SemaphoreHandle_t mtx;
 
@@ -688,6 +690,14 @@ static bool ledScheduleOn() {
   return m >= cfg.ledOnMin || m < cfg.ledOffMin;  // über Mitternacht
 }
 
+// Lage einer LED für die Muster: Zeile r (0..7) und Spalte x.
+// Panels 8x8: je Panel 8 Zeilen à 8 LEDs, Panels nebeneinander.
+// Strip: eine Linie – x = Position, r läuft über die Länge von 0 bis 7 (für Verläufe).
+static inline void ledRX(int i, int n, int& r, int& x) {
+  if (cfg.ledType == 1) { x = i; r = n > 1 ? (i * 8) / n : 0; }
+  else { r = (i % 64) / 8; x = (i / 64) * 8 + i % 8; }
+}
+
 static void ledsUpdate() {
   if (cfg.ledPin < 0 || cfg.ledCount == 0) return;
   // Strombegrenzung: bei Vollweiß ca. 60 mA je LED -> Helligkeit so deckeln, dass ledMaxMa nicht überschritten wird
@@ -715,7 +725,11 @@ static void ledsUpdate() {
       int i = el / 40;
       strip.setPixelColor(i, 0xFFFFFF);
     } else if (el < walk + 3000) {
-      for (int i = 0; i < n; i++) strip.setPixelColor(i, i < 64 ? 0xFF0000 : (i < 128 ? 0x00FF00 : 0x0000FF));
+      if (cfg.ledType == 1) {  // Strip: alle LEDs nacheinander rot, grün, blau
+        uint32_t ph = (el - walk) / 1000;
+        strip.fill(ph == 0 ? 0xFF0000 : (ph == 1 ? 0x00FF00 : 0x0000FF));
+      } else
+        for (int i = 0; i < n; i++) strip.setPixelColor(i, i < 64 ? 0xFF0000 : (i < 128 ? 0x00FF00 : 0x0000FF));
     } else {
       ledTestStart = 0;
     }
@@ -769,7 +783,9 @@ static void ledsUpdate() {
     }
     case 6:  // Welle: helle Bänder wandern schräg über die Panels
       for (int i = 0; i < n; i++) {
-        int r = (i % 64) / 8, c = i % 8;
+        int r, c;
+        ledRX(i, n, r, c);
+        if (cfg.ledType != 1) c = i % 8;
         float f = 0.1f + 0.9f * (0.5f + 0.5f * sinf((r * 0.9f + c * 0.35f) * dn - ts * 2.5f * sp));
         strip.setPixelColor(i, dimColor(cfg.ledColor, f * f));
       }
@@ -790,7 +806,8 @@ static void ledsUpdate() {
       break;
     case 9:  // Ozean: Lichtspiel (Kaustik) wie Sonnenlicht im Wasser
       for (int i = 0; i < n; i++) {
-        int r = (i % 64) / 8, x = (i / 64) * 8 + i % 8;
+        int r, x;
+        ledRX(i, n, r, x);
         float v = sinf(x * 0.55f * dn + ts * 1.3f * sp) + sinf(r * 0.7f * dn - ts * 1.1f * sp) + sinf((x + r) * 0.4f * dn + ts * 0.7f * sp);
         float f = (v + 3) / 6;
         f = f * f * f;
@@ -799,7 +816,8 @@ static void ledsUpdate() {
       break;
     case 10:  // Polarlicht: grün-violette Schleier ziehen über die Panels
       for (int i = 0; i < n; i++) {
-        int r = (i % 64) / 8, x = (i / 64) * 8 + i % 8;
+        int r, x;
+        ledRX(i, n, r, x);
         float b = 0.5f + 0.5f * sinf(r * 0.8f + x * 0.3f * dn + ts * 1.2f * sp + sinf(x * 0.4f + ts * sp));
         float hf = 0.5f + 0.5f * sinf(x * 0.15f * dn - ts * 0.4f * sp);
         uint16_t h = (uint16_t)(21845 + hf * 28000);
@@ -832,8 +850,10 @@ static void ledsUpdate() {
       break;
     case 13:  // Abendrot: warmer Verlauf von orange (unten) nach violett (oben), atmet sanft
       for (int i = 0; i < n; i++) {
-        int r = (i % 64) / 8;
-        float f = constrain(r / 7.0f + 0.25f * sinf(ts * 0.3f * sp + (i / 64) * 0.8f), 0.0f, 1.0f);
+        int r, x;
+        ledRX(i, n, r, x);
+        float rr = cfg.ledType == 1 ? (n > 1 ? i * 7.0f / (n - 1) : 0) : r;  // Strip: stufenloser Verlauf
+        float f = constrain(rr / 7.0f + 0.25f * sinf(ts * 0.3f * sp + (cfg.ledType == 1 ? 0 : (i / 64) * 0.8f)), 0.0f, 1.0f);
         strip.setPixelColor(i, mixColor(0xFF7814, 0x501478, f));
       }
       break;
