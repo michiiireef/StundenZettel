@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var currentBase: String? = null
     private var currentType: String = "frostfutter"
+    /** Geöffnetes Aquarium (id) oder null = Übersicht aller Aquarien */
+    private var aqView: String? = null
     private val devStatus = HashMap<String, org.json.JSONObject?>()
     private lateinit var bleSetup: BleSetup
 
@@ -104,7 +106,9 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.bleSetup).setOnClickListener { bleSetup.start() }
         findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
         findViewById<TextView>(R.id.addDevice).setOnClickListener { pickDevices() }
-        findViewById<TextView>(R.id.aqName).setOnClickListener { aquariumMenu() }
+        findViewById<TextView>(R.id.aqName).setOnClickListener { Aquariums.current(prefs)?.let { aqOptions(it) } }
+        findViewById<TextView>(R.id.aqBack).setOnClickListener { showAqHome() }
+        findViewById<TextView>(R.id.addAq).setOnClickListener { newAquarium() }
         Aquariums.migrate(prefs)
         loadReefCache(prefs.reefJson)
         renderSaved()
@@ -395,10 +399,10 @@ class MainActivity : Activity() {
             message.text = msg
             message.visibility = View.VISIBLE
         } else message.visibility = View.GONE
-        restartSearch()
-        renderSaved()
+        val v = aqView
+        if (v != null && (0 until prefs.aquariums.length()).any { prefs.aquariums.getJSONObject(it).optString("id") == v }) openAquarium(v)
+        else showAqHome()
         refreshReefList()
-        refreshDeviceStatus()
     }
 
     private fun restartSearch() {
@@ -499,39 +503,131 @@ class MainActivity : Activity() {
             .setMessage(if (first) "Lege dein erstes Aquarium an. Danach wählst du die Geräte aus, die dazugehören." else null)
             .setView(box)
             .setPositiveButton("Anlegen") { _, _ ->
-                Aquariums.create(prefs, e.text.toString().trim().ifEmpty { "Mein Aquarium" })
-                renderSaved()
+                val aq = Aquariums.create(prefs, e.text.toString().trim().ifEmpty { "Mein Aquarium" })
+                openAquarium(aq.optString("id"))
                 ui.postDelayed({ pickDevices() }, 250)
             }
             .setNegativeButton("Abbrechen", null).show()
     }
 
-    /** Aquarium wechseln, anlegen, umbenennen oder löschen. */
-    private fun aquariumMenu() {
-        val a = prefs.aquariums
-        val cur = Aquariums.current(prefs)
-        val names = (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            (if (o.optString("id") == cur?.optString("id")) "✓  " else "     ") + o.optString("name") + "  (" + Aquariums.urls(o).size + " Geräte)"
-        }
-        val items = names + listOf("＋  Neues Aquarium") + (if (cur != null) listOf("✎  „${cur.optString("name")}“ umbenennen", "🗑  „${cur.optString("name")}“ löschen") else emptyList())
-        dialog().setTitle("Aquarien").setItems(items.toTypedArray()) { _, w ->
-            when {
-                w < a.length() -> { prefs.curAq = a.getJSONObject(w).optString("id"); renderSaved(); refreshDeviceStatus() }
-                w == a.length() -> newAquarium()
-                w == a.length() + 1 && cur != null -> {
-                    val e = EditText(this).apply { setText(cur.optString("name")); isSingleLine = true }
+    /** Übersicht: alle Aquarien als Karten. */
+    private fun showAqHome() {
+        aqView = null
+        stopSearch()
+        findViewById<View>(R.id.aqHome).visibility = View.VISIBLE
+        findViewById<View>(R.id.aqDetail).visibility = View.GONE
+        findViewById<View>(R.id.aqGlobal).visibility = View.VISIBLE
+        renderAqCards()
+        refreshDeviceStatus()
+        findViewById<android.widget.ScrollView>(R.id.setup).scrollTo(0, 0)
+    }
+
+    /** Ein Aquarium öffnen: seine Geräte als Karten, dazu Suche und Hinzufügen. */
+    private fun openAquarium(id: String) {
+        prefs.curAq = id
+        aqView = id
+        findViewById<View>(R.id.aqHome).visibility = View.GONE
+        findViewById<View>(R.id.aqDetail).visibility = View.VISIBLE
+        findViewById<View>(R.id.aqGlobal).visibility = View.GONE
+        renderSaved()
+        restartSearch()
+        refreshDeviceStatus()
+        findViewById<android.widget.ScrollView>(R.id.setup).scrollTo(0, 0)
+    }
+
+    /** Umbenennen oder Löschen (lange auf die Karte drücken bzw. auf den Namen tippen). */
+    private fun aqOptions(aq: org.json.JSONObject) {
+        val id = aq.optString("id")
+        val name = aq.optString("name")
+        dialog().setTitle(name).setItems(arrayOf("Öffnen", "Geräte auswählen", "Umbenennen", "Löschen")) { _, w ->
+            when (w) {
+                0 -> openAquarium(id)
+                1 -> { openAquarium(id); pickDevices() }
+                2 -> {
+                    val e = EditText(this).apply { setText(name); isSingleLine = true }
                     val box = LinearLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
                     dialog().setTitle("Umbenennen").setView(box)
-                        .setPositiveButton("Speichern") { _, _ -> Aquariums.rename(prefs, cur.optString("id"), e.text.toString().trim().ifEmpty { cur.optString("name") }); renderSaved() }
+                        .setPositiveButton("Speichern") { _, _ -> Aquariums.rename(prefs, id, e.text.toString().trim().ifEmpty { name }); renderSaved() }
                         .setNegativeButton("Abbrechen", null).show()
                 }
-                cur != null -> dialog().setTitle("Aquarium löschen?")
-                    .setMessage("„${cur.optString("name")}“ wird gelöscht. Die Geräte selbst bleiben unverändert und können einem anderen Aquarium zugeordnet werden.")
-                    .setPositiveButton("Löschen") { _, _ -> Aquariums.delete(prefs, cur.optString("id")); renderSaved() }
+                else -> dialog().setTitle("Aquarium löschen?")
+                    .setMessage("„$name“ wird gelöscht. Die Geräte selbst bleiben unverändert und können einem anderen Aquarium zugeordnet werden.")
+                    .setPositiveButton("Löschen") { _, _ -> Aquariums.delete(prefs, id); showAqHome() }
                     .setNegativeButton("Abbrechen", null).show()
             }
         }.show()
+    }
+
+    private fun tv(text: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        this.text = text
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+    }
+
+    /** Eine Zeile je Gerät für die Aquarium-Karte; second = Problem (wenig Vorrat, Alarm, offline). */
+    private fun deviceLine(d: org.json.JSONObject): Pair<String, Boolean> {
+        val url = d.optString("url")
+        val head = icon(d) + "  " + d.optString("name")
+        if (d.optString("kind") == "ff") {
+            if (!devStatus.containsKey(url)) return head to false
+            val s = devStatus[url] ?: return "$head  ·  offline" to true
+            val res = s.optJSONObject("res")
+            val parts = ArrayList<String>()
+            var warn = s.optBoolean("alarm") || s.optBoolean("emerg")
+            if (res != null && res.optDouble("capacity", 0.0) > 0) {
+                parts.add("${(res.optDouble("remaining", 0.0) / res.optDouble("capacity") * 100).toInt().coerceIn(0, 100)} %")
+                if (res.optBoolean("low")) warn = true
+            }
+            parts.add(if (s.optString("phase", "idle") == "idle") (if (s.optBoolean("alarm")) "⚠ Alarm" else "Bereit") else s.optString("phaseText"))
+            return "$head  ·  ${parts.joinToString(" · ")}" to warn
+        }
+        val v = reefCache[url] ?: return head to false
+        if (!v.optBoolean("ok")) return "$head  ·  offline" to true
+        val sum = Reef.summary(v, 3)
+        val items = v.optJSONArray("items")
+        val warn = items != null && (0 until items.length()).any { items.optJSONObject(it)?.optBoolean("warn") == true }
+        return (if (sum.isEmpty()) head else "$head  ·  $sum") to warn
+    }
+
+    private fun renderAqCards() {
+        val box = findViewById<LinearLayout>(R.id.aqCards)
+        box.removeAllViews()
+        val a = prefs.aquariums
+        findViewById<View>(R.id.aqEmpty).visibility = if (a.length() == 0) View.VISIBLE else View.GONE
+        val all = prefs.savedDevices
+        val byUrl = (0 until all.length()).associate { all.getJSONObject(it).optString("url") to all.getJSONObject(it) }
+        val text = Color.parseColor("#E8F6FF")
+        val muted = Color.parseColor("#84A8BC")
+        val warnC = Color.parseColor("#FFC65C")
+        for (i in 0 until a.length()) {
+            val aq = a.getJSONObject(i)
+            val devs = Aquariums.urls(aq).mapNotNull { byUrl[it] }
+            val lines = devs.map { deviceLine(it) }
+            val warn = lines.any { it.second }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(if (warn) R.drawable.bg_aq_card_warn else R.drawable.bg_aq_card)
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+                isClickable = true
+                setOnClickListener { openAquarium(aq.optString("id")) }
+                setOnLongClickListener { aqOptions(aq); true }
+            }
+            val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            head.addView(tv("🐠", 26f, text).apply { setPadding(0, 0, dp(10), 0) })
+            head.addView(tv(aq.optString("name"), 20f, text, true).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(tv(if (devs.size == 1) "1 Gerät" else "${devs.size} Geräte", 12f, Color.parseColor("#35D6FF")).apply {
+                setBackgroundResource(R.drawable.bg_chip)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            })
+            card.addView(head)
+            if (lines.isEmpty()) card.addView(tv("Noch keine Geräte – antippen zum Auswählen", 14f, muted).apply { setPadding(0, dp(10), 0, 0) })
+            for ((l, w) in lines) card.addView(tv(l + if (w) "  ⚠" else "", 14f, if (w) warnC else muted).apply {
+                setPadding(0, dp(8), 0, 0); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            box.addView(card)
+        }
     }
 
     /** Geräte für das aktuelle Aquarium auswählen: gespeicherte Geräte ankreuzen oder ein neues per Adresse anlegen. */
@@ -566,7 +662,8 @@ class MainActivity : Activity() {
     private fun refreshDeviceStatus() {
         if (statusLoading) return
         val all = prefs.savedDevices
-        val urls = Aquariums.urls(Aquariums.current(prefs)).filter { u ->
+        val aqs = prefs.aquariums
+        val urls = (0 until aqs.length()).flatMap { Aquariums.urls(aqs.getJSONObject(it)) }.distinct().filter { u ->
             (0 until all.length()).any { all.getJSONObject(it).optString("url") == u && all.getJSONObject(it).optString("kind") == "ff" }
         }
         if (urls.isEmpty()) return
@@ -633,7 +730,8 @@ class MainActivity : Activity() {
         val box = findViewById<LinearLayout>(R.id.saved)
         box.removeAllViews()
         val aq = Aquariums.current(prefs)
-        findViewById<TextView>(R.id.aqName).text = "🐠  " + (aq?.optString("name") ?: "Aquarium anlegen") + "  ▾"
+        findViewById<TextView>(R.id.aqName).text = aq?.optString("name") ?: "Aquarium"
+        if (aqView == null) renderAqCards()
         val inAq = Aquariums.urls(aq)
         val a = prefs.savedDevices
         val shown = (0 until a.length()).filter { a.getJSONObject(it).optString("url") in inAq }
@@ -762,6 +860,7 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (aqView != null) { showAqHome(); return }
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
