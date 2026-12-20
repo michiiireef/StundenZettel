@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.widgetCfg).setOnClickListener { openWidgetSettings() }
         findViewById<TextView>(R.id.addDevice).setOnClickListener { pickDevices() }
         findViewById<TextView>(R.id.aqName).setOnClickListener { Aquariums.current(prefs)?.let { aqOptions(it) } }
-        findViewById<TextView>(R.id.aqBack).setOnClickListener { showAqHome() }
+        findViewById<TextView>(R.id.aqBack).setOnClickListener { showHub(null) }
         findViewById<TextView>(R.id.addAq).setOnClickListener { newAquarium() }
         Aquariums.migrate(prefs)
         loadReefCache(prefs.reefJson)
@@ -115,13 +115,7 @@ class MainActivity : Activity() {
 
         val notify = findViewById<Switch>(R.id.notify)
         notify.isChecked = prefs.notify
-        notify.setOnCheckedChangeListener { _, on ->
-            prefs.notify = on
-            if (on && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            AlarmJob.schedule(this, on)
-        }
+        notify.setOnCheckedChangeListener { _, on -> setNotify(on) }
         AlarmJob.reschedule(this)
 
         if (savedInstanceState != null && web.restoreState(savedInstanceState) != null) {
@@ -143,9 +137,44 @@ class MainActivity : Activity() {
                 }
             }
         } else {
-            showSetup(null)
-            if (Aquariums.current(prefs) == null) ui.postDelayed({ newAquarium(first = true) }, 400)
+            showHub(null)
         }
+    }
+
+    private fun setNotify(on: Boolean) {
+        prefs.notify = on
+        findViewById<Switch>(R.id.notify).isChecked = on
+        if (on && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        AlarmJob.schedule(this, on)
+    }
+
+    private fun savedKind(url: String): String? {
+        val a = prefs.savedDevices
+        for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) return a.getJSONObject(i).optString("kind")
+        return null
+    }
+
+    /** Startseite: Aquarien als Karten (assets/hub.html). */
+    private fun showHub(msg: String?) {
+        stopSearch()
+        pendingToast = msg
+        currentBase = "file:///android_asset/"
+        loading.visibility = View.GONE
+        web.clearHistory()
+        web.loadUrl("file:///android_asset/hub.html")
+        showWeb()
+    }
+
+    /** Automaten suchen und einrichten (WLAN-Suche, Bluetooth, Setup-WLAN, Adresse) für das gewählte Aquarium. */
+    private fun showDeviceSetup() {
+        val id = Aquariums.current(prefs)?.optString("id") ?: return
+        web.visibility = View.GONE
+        setup.visibility = View.VISIBLE
+        message.visibility = View.GONE
+        currentBase = null
+        openAquarium(id)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -171,15 +200,16 @@ class MainActivity : Activity() {
                 loading.visibility = View.GONE
                 runGoto()
                 // Einmal pro App-Start nachsehen, ob die App eine neuere Firmware mitbringt
-                if (!fwAsked && url.startsWith("http")) {
-                    fwAsked = true
-                    offerFirmware(force = false)
+                if (url.startsWith("http") && currentBase != null && fwAsked.add(currentBase!!)) offerFirmware(force = false)
+                if (url.startsWith("file:///android_asset/hub.html")) pendingToast?.let { t ->
+                    pendingToast = null
+                    web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote(t) + ")", null)
                 }
             }
 
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) {
-                    showSetup("Verbindung verloren: ${err.description}")
+                if (req.isForMainFrame && !req.url.toString().startsWith("file:")) {
+                    showHub("Verbindung verloren: ${err.description}")
                 }
             }
         }
@@ -219,6 +249,80 @@ class MainActivity : Activity() {
 
             @android.webkit.JavascriptInterface
             fun reef(): String = prefs.reefJson ?: "{}"
+
+            // ---------------- Aquarien-Seite (assets/hub.html)
+            @android.webkit.JavascriptInterface
+            fun hubGet(): String {
+                val st = org.json.JSONObject()
+                synchronized(devStatus) { for ((u, j) in devStatus) st.put(u, j ?: org.json.JSONObject.NULL) }
+                return org.json.JSONObject()
+                    .put("aqs", prefs.aquariums)
+                    .put("devices", prefs.savedDevices)
+                    .put("status", st)
+                    .put("reef", prefs.reefJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject.NULL)
+                    .put("range", prefs.rangeJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject.NULL)
+                    .put("notify", prefs.notify)
+                    .toString()
+            }
+
+            @android.webkit.JavascriptInterface
+            fun hubSave(json: String) {
+                runCatching { org.json.JSONArray(json) }.getOrNull()?.let { prefs.aquariums = it }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun hubCur(id: String) { prefs.curAq = id }
+
+            @android.webkit.JavascriptInterface
+            fun hubOpen(url: String) {
+                if (!url.startsWith("http://") && !url.startsWith("https://")) return
+                ui.post {
+                    Net.bindToWifi(this@MainActivity, false)
+                    if (savedKind(url) == "ff") { prefs.url = url; tryConnect(url, remember = true, ap = false) } else openWeb(url)
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun hubRefresh() { refreshDeviceStatus() }
+
+            @android.webkit.JavascriptInterface
+            fun hubSetup(id: String?) { ui.post { id?.let { prefs.curAq = it }; showDeviceSetup() } }
+
+            @android.webkit.JavascriptInterface
+            fun hubAddr(id: String?) { ui.post { id?.let { prefs.curAq = it }; editDevice(-1, "", "") } }
+
+            @android.webkit.JavascriptInterface
+            fun hubRename(url: String, name: String) {
+                ui.post {
+                    val a = prefs.savedDevices
+                    for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) a.getJSONObject(i).put("name", name.take(40))
+                    prefs.savedDevices = a
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun hubDemo() { ui.post { openDemo() } }
+
+            @android.webkit.JavascriptInterface
+            fun hubNotify(on: Boolean) { ui.post { setNotify(on) } }
+
+            /** Aus der Steuerung eines Automaten zurück zu den Aquarien */
+            @android.webkit.JavascriptInterface
+            fun home() { ui.post { showHub(null) } }
+
+            /** Name des geöffneten Automaten, sein Aquarium und die Geräte dieses Aquariums (für die Weboberfläche) */
+            @android.webkit.JavascriptInterface
+            fun devCtx(): String {
+                val base = currentBase ?: return "{}"
+                val a = prefs.savedDevices
+                val name = (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("url") == base }?.optString("name")
+                val aqs = prefs.aquariums
+                val aq = (0 until aqs.length()).map { aqs.getJSONObject(it) }.firstOrNull { base in Aquariums.urls(it) }
+                val o = org.json.JSONObject()
+                if (name != null) o.put("name", name)
+                if (aq != null) o.put("aq", aq.optString("name")).put("reef", org.json.JSONArray(Aquariums.urls(aq)))
+                return o.toString()
+            }
 
             @android.webkit.JavascriptInterface
             fun devices(): String {
@@ -293,7 +397,8 @@ class MainActivity : Activity() {
         if (requestCode == BleSetup.REQ_PERM) bleSetup.resume()
     }
 
-    private var fwAsked = false
+    private val fwAsked = HashSet<String>()
+    private var pendingToast: String? = null
 
     /** Prüft die Firmware des Automaten und bietet die in der App enthaltene neuere Version an. */
     private fun offerFirmware(force: Boolean) {
@@ -358,6 +463,8 @@ class MainActivity : Activity() {
                     openDevice(url)
                 } else {
                     if (ap) Net.bindToWifi(this, false)
+                    if (!ap && !remember) { showHub("Unter $url antwortet kein Automat."); return@post }
+                    if (!ap) { showHub("${url.removePrefix("http://")} ist gerade nicht erreichbar."); return@post }
                     showSetup(
                         if (ap) "Setup-WLAN nicht erreichbar. Verbinde das Handy zuerst in den WLAN-Einstellungen mit „Frostfutter-XXXX“ (Passwort frostfutter). Android fragt evtl., ob du ohne Internet verbunden bleiben willst – „Ja“ wählen."
                         else "Unter $url antwortet kein Frostfutter- oder Plankton-Automat."
@@ -669,10 +776,18 @@ class MainActivity : Activity() {
         if (urls.isEmpty()) return
         statusLoading = true
         io.execute {
-            val res = urls.associateWith { Net.status(it, 2500) }
+            val pool = Executors.newFixedThreadPool(minOf(4, urls.size))
+            val futures = urls.associateWith { u -> pool.submit<org.json.JSONObject?> { Net.status(u, 2500) } }
+            val res = futures.mapValues { runCatching { it.value.get() }.getOrNull() }
+            pool.shutdown()
             ui.post {
                 statusLoading = false
-                devStatus.putAll(res)
+                synchronized(devStatus) { devStatus.putAll(res) }
+                if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) {
+                    val j = org.json.JSONObject()
+                    for ((u, v) in res) j.put(u, v ?: org.json.JSONObject.NULL)
+                    web.evaluateJavascript("window.hubUpdate&&hubUpdate($j)", null)
+                }
                 // Gerätetyp nachtragen (ältere Einträge haben noch keinen)
                 val a = prefs.savedDevices
                 var ch = false
@@ -808,6 +923,7 @@ class MainActivity : Activity() {
                             if (old != null && old != url) Aquariums.removeDevice(prefs, old)
                             Aquariums.addDevice(prefs, url)
                             refreshDeviceStatus()
+                            if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) web.evaluateJavascript("window.hubReload&&hubReload()", null)
                             renderSaved()
                             refreshReefList()
                         }
@@ -841,7 +957,7 @@ class MainActivity : Activity() {
             val ok = Net.probe(url, 4000)
             ui.post {
                 loading.visibility = View.GONE
-                if (ok) openDevice(url) else showSetup("$url ist gerade nicht erreichbar.")
+                if (ok) openDevice(url) else showHub("${url.removePrefix("http://")} ist gerade nicht erreichbar.")
             }
         }
     }
@@ -849,18 +965,20 @@ class MainActivity : Activity() {
     @Deprecated("Activity-API")
     override fun onBackPressed() {
         if (web.visibility == View.VISIBLE) {
-            if (web.canGoBack()) web.goBack()
-            else {
-                web.evaluateJavascript(
-                    "(function(){var m=document.getElementById('more');if(m&&m.classList.contains('open')){m.classList.remove('open');return 1}" +
-                        "var t=(location.hash||'#home').slice(1);if(t!=='home'&&typeof show==='function'){show('home');return 1}return 0})()"
-                ) { r ->
-                    if (r != "1") showSetup(null)
+            if (web.canGoBack() && !(web.url ?: "").startsWith(currentBase ?: "-")) web.goBack()
+            else if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) {
+                web.evaluateJavascript("window.hubBack?hubBack():0") { r ->
+                    @Suppress("DEPRECATION")
+                    if (r != "1") super.onBackPressed()
+                }
+            } else {
+                web.evaluateJavascript("window.backStep?backStep():0") { r ->
+                    if (r != "1") showHub(null)
                 }
             }
             return
         }
-        if (aqView != null) { showAqHome(); return }
+        if (setup.visibility == View.VISIBLE) { showHub(null); return }
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }

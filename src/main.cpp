@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.7.1"
+#define FW_VERSION "1.8.0"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";

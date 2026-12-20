@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!-- Aquarien-Startseite der Android-App. Wird von tools/make_hub.py zu android/app/src/main/assets/hub.html gebaut
+     (CSS, Meeres-Hintergrund und Geräte-Logos kommen aus src/web_ui.h). Daten über die App-Brücke FrostfutterApp. -->
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>Meine Aquarien</title>
+<style>
+{{CSS}}
+/* ---- Aquarien ---- */
+.aq{position:relative;width:100%;max-width:620px;margin:0 auto;background:var(--glass);border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.aqpic{position:relative;height:clamp(210px,56vw,300px);cursor:pointer;background:center/cover no-repeat}.aqsvg{position:absolute;inset:0;width:100%;height:100%}.aqpic.own .aqsvg{display:none}
+.aqshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,13,22,.45),transparent 35%,transparent 60%,rgba(2,13,22,.8))}
+.aqname{position:absolute;left:18px;right:18px;bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.aqname b{font-size:27px;line-height:1.15;font-weight:750;overflow-wrap:anywhere}.aqname .badge{background:rgba(2,20,30,.75)}
+.aqkb{position:absolute;top:10px;right:10px;width:44px;height:44px;background:rgba(2,20,30,.6);color:#fff}
+.aqf{animation:aqs 9s ease-in-out infinite alternate}.aqf.b{animation-duration:12s;animation-direction:alternate-reverse}@keyframes aqs{from{transform:translateX(-14px)}to{transform:translateX(18px)}}
+@media (prefers-reduced-motion:reduce){.aqf{animation:none}}
+.aqvals{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;padding:16px 12px 6px}.aqvals:empty{display:none}.aqvals div{text-align:center}.aqvals span{display:block;color:var(--mut);font-size:13px}.aqvals b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.aqvals small{display:block;font-size:12px;color:var(--mut)}
+.aqvals .lv0 b{color:var(--ok)}.aqvals .lv1 b{color:var(--warn)}.aqvals .lv2 b{color:var(--bad)}
+.aqlist{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
+.aqadd{display:block;width:100%;min-height:56px;margin-top:18px;border-style:dashed}.aqempty{color:var(--mut);text-align:center;padding:30px 10px;grid-column:1/-1}
+.devs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 14px 16px}
+.devs button{min-width:0;min-height:56px;text-align:left;font:inherit;color:var(--txt);background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;transition:transform .1s}
+.devs button:active{transform:scale(.98)}.devs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.devs .au{grid-column:1/-1;display:flex;align-items:center;gap:12px;border-color:rgba(53,214,255,.35)}.devs .au img{width:46px;height:46px;border-radius:13px;flex:0 0 auto}.devs .au div{flex:1;min-width:0}.devs .au .ic{width:22px;height:22px;color:var(--acc);flex:0 0 auto}
+.devs b{display:block;font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.devs .st{display:block;font-size:13px;line-height:1.35;color:var(--mut)}.devs .st.ok{color:var(--ok)}.devs .st.warn{color:var(--warn)}.devs .st.bad{color:var(--bad)}
+.devs .none{grid-column:1/-1;text-align:center;border-style:dashed}
+.hubfoot{margin-top:30px;display:grid;gap:10px}.hubfoot .row{margin-top:6px}
+.ptitle .hback{background:none;border:0;color:var(--acc);font-size:34px;line-height:1;padding:0 12px 0 0;cursor:pointer;vertical-align:-3px}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+</style></head><body>
+{{SEA}}
+<header><h1><span id="devName">Meine Aquarien</span></h1><span id="clock"></span></header>
+<main>
+<section id="t-hub" class="act">
+<div class="aqlist" id="aqList"></div>
+<button class="b aqadd" onclick="aqNew()">+ Aquarium anlegen</button>
+<div class="hubfoot">
+ <button class="b" onclick="A.hubDemo()">Demo ansehen (ohne Gerät)</button>
+ <button class="b" onclick="A.widgetSettings()">Widget anpassen</button>
+ <div class="row"><label for="ntf">Benachrichtigungen<small class="mut" style="display:block">Alarm, Kühlungsstörung, wenig Futter, Messwerte außerhalb der Bereiche (Prüfung ca. alle 15 min)</small></label><input type="checkbox" id="ntf" onchange="A.hubNotify(this.checked)"></div>
+</div>
+</section>
+
+<section id="t-aq">
+<div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button>Aquarium bearbeiten</div>
+<div class="grid">
+ <div class="card">
+  <h2>Name und Bild</h2>
+  <div class="bgprev" id="aqPrev"><span>Gezeichnetes Riff</span></div>
+  <div class="row"><label for="aqIn">Name</label><input type="text" id="aqIn" maxlength="24" autocomplete="off" oninput="aqName(this.value)"></div>
+  <div class="btns"><label class="b p" style="text-align:center">Eigenes Bild<input type="file" accept="image/*" style="display:none" onchange="aqPick(this)"></label><button class="b" onclick="aqImgDel()">Bild entfernen</button></div>
+ </div>
+ <div class="card">
+  <h2>Futterautomaten</h2>
+  <div id="aqDevs"></div>
+  <div id="aqFree"></div>
+  <div class="btns"><button class="b p" onclick="A.hubSetup(aqE)">Automat suchen / einrichten</button></div>
+  <div class="mut" style="margin-top:8px">Sucht Frostfutter- und Plankton-Automaten im WLAN, richtet neue per Bluetooth oder Setup-WLAN ein oder verbindet über die IP-Adresse.</div>
+ </div>
+ <div class="card">
+  <h2>Weitere Geräte</h2>
+  <div class="mut">Eingeschaltete Geräte gehören zu diesem Aquarium. Jedes Gerät kann nur in einem Aquarium sein.</div>
+  <div id="aqReef"></div>
+  <div class="btns"><button class="b" onclick="A.hubAddr(aqE)">+ Gerät per Adresse</button></div>
+ </div>
+</div>
+<div class="btns"><button class="b p" onclick="show('hub')">Fertig</button><button class="b r" onclick="sure(this,aqDel)">Aquarium löschen</button></div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
+const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)}
+window.hubToast=toast;
+const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
+
+// Brücke zur App (im Browser-Test durch window.FAKE_APP ersetzt)
+const A=window.FrostfutterApp||window.FAKE_APP;
+let D={aqs:[],devices:[],status:{},reef:null,range:null,notify:false},aqE=null,curTab='hub';
+function load(){try{D=Object.assign(D,JSON.parse(A.hubGet()))}catch(e){}$('#ntf').checked=!!D.notify}
+const save=()=>A.hubSave(JSON.stringify(D.aqs));
+const uid=()=>'aq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const dev=u=>D.devices.find(d=>d.url==u),aqNow=()=>D.aqs.find(a=>a.id==aqE);
+const isFF=d=>d&&d.kind=='ff',typ=d=>d.type=='plankton'?'plankton':'frostfutter';
+const ICON={frostfutter:'{{ICON_FF}}',plankton:'{{ICON_PL}}'};
+const AUTN={frostfutter:'Frostfutter-Automat',plankton:'Plankton-Automat'};
+
+function show(t){curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':'Meine Aquarien';if(t=='hub')hubDraw();scrollTo(0,0)}
+window.hubBack=()=>{if(curTab=='aq'){show('hub');return 1}return 0};
+
+// Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
+function reefLv(x){const g=D.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
+ const v=x.n;if(v>=g[p+'L']&&v<=g[p+'H'])return 0;if(v<g[p+'RL']||v>g[p+'RH'])return 2;return 1}
+
+const WATER=[['#1a9cc0','#0a587c','#052c45'],['#3f7fe0','#1c4296','#0a1d4d'],['#1fb59a','#0b6a66','#053a40'],['#7a6be0','#40359a','#1b1650']];
+function aqScene(i){const w=WATER[i%WATER.length];return `<svg class="aqsvg" viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="aqW${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${w[0]}"/><stop offset=".55" stop-color="${w[1]}"/><stop offset="1" stop-color="${w[2]}"/></linearGradient></defs>
+<rect width="400" height="230" fill="url(#aqW${i})"/><g fill="#c9f6ff" opacity=".1"><path d="M60 0h40L60 230H-20zM170 0h28l10 230h-70zM290 0h46l90 230h-70z"/></g>
+<path d="M0 206q60-12 130-5t150-3 120 2v30H0z" fill="#d9c69a"/><path d="M0 215q90-9 200 0t200-4v19H0z" fill="#b89f70"/>
+<path d="M18 210c4-34 28-44 48-40 10-22 44-22 54 4 22-2 34 16 36 36z" fill="#234559"/><path d="M232 210c2-26 20-40 42-34 8-30 52-34 64-6 24-4 42 14 44 40z" fill="#1d3b4e"/>
+<g fill="none" stroke-linecap="round"><g stroke="#ff7a5c" stroke-width="7"><path d="M62 176v-34M62 160l-15-16M62 156l15-20M47 144v-12M77 136v-12"/></g><g stroke="#ffc65c" stroke-width="5"><path d="M304 160v-38M304 146l-17-16M304 140l16-20M287 130v-11M320 120v-10"/></g><g stroke="#c58bff" stroke-width="5"><path d="M252 178c-6-14 4-20-2-34M262 178c-2-14 8-20 4-36M272 178c2-12 12-18 12-30"/></g><g stroke="#3fe0a0" stroke-width="4"><path d="M128 178c-8-16 4-24-4-42M137 178c-3-18 8-26 3-46M146 180c2-14 12-20 10-38"/></g></g>
+<g fill="#ff9db0"><ellipse cx="102" cy="168" rx="19" ry="10"/><ellipse cx="346" cy="172" rx="21" ry="10"/></g><g fill="#ffd3dc"><circle cx="95" cy="165" r="2.500"/><circle cx="104" cy="163" r="2.500"/><circle cx="111" cy="168" r="2.500"/><circle cx="338" cy="169" r="2.500"/><circle cx="348" cy="167" r="2.500"/><circle cx="356" cy="172" r="2.500"/></g>
+<g class="aqf"><path d="M172 96c10-13 32-13 42 0-10 13-32 13-42 0zM174 96l-14-9v18z" fill="#ffd84d"/><circle cx="205" cy="93" r="2" fill="#07202e"/></g><g class="aqf b"><path d="M236 62c8-9 24-9 32 0-8 9-24 9-32 0zM266 62l11-7v14z" fill="#8ad8ff"/><circle cx="243" cy="60" r="1.700" fill="#07202e"/></g><g class="aqf"><path d="M204 136c7-8 20-8 27 0-7 8-20 8-27 0zM205 136l-9-6v12z" fill="#ff8a4c"/><path d="M214 130.500v11M222 130.500v11" stroke="#fff" stroke-width="2.500"/><circle cx="227" cy="134" r="1.400" fill="#07202e"/></g></svg>`}
+function aqVals(a){const seen={};let h='';((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&a.devs.includes(d.url)).forEach(d=>(d.items||[]).forEach(x=>{const temp=/°C/.test(x.v);if(!(x.k||temp)||seen[temp?'T':x.l])return;seen[temp?'T':x.l]=1;
+  const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x);h+=`<div class="${lv>=0?'lv'+lv:''}"><span>${escH(temp?'Wasser':x.l)}</span><b>${escH(m[1])}</b><small>${escH(m[2])||'&nbsp;'}</small></div>`}));return h}
+const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);if(!r)return '<span class="st">Öffnen</span>';if(!r.ok)return '<span class="st bad">offline</span>';
+ const it=r.items||[],w=it.some(x=>reefLv(x)==2)?'bad':it.some(x=>x.warn||reefLv(x)==1)?'warn':'';return `<span class="st ${w}">${it.length?it.slice(0,2).map(x=>escH(x.l+' '+x.v)).join(' · '):'Verbunden'}</span>`}
+const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
+
+function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),rf=ds.filter(d=>!isFF(d));
+ return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
+ <button class="kb aqkb" onclick="aqEdit('${a.id}')" title="Bearbeiten" aria-label="${escH(a.name)} bearbeiten">⋮</button><div class="aqvals">${aqVals(a)}</div>
+ <div class="devs">${ff.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`).join('')}${rf.map(d=>`<button data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><b>${escH(d.name)}</b>${devSt(d)}</button>`).join('')}${ds.length?'':`<button class="none" onclick="aqEdit('${a.id}')">+ Gerät hinzufügen</button>`}</div></div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe auf „+ Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';
+ D.aqs.forEach(a=>{const im=lsg('ffAqImg_'+a.id);if(im)$(`.aqpic[data-a="${a.id}"]`).style.backgroundImage=`url(${im})`});hubLive()}
+// Aquarium antippen: mit nur einem Automaten direkt dessen Steuerung, sonst bearbeiten
+function aqOpen(id){const a=D.aqs.find(x=>x.id==id),ff=a.devs.map(dev).filter(isFF);if(ff.length==1)A.hubOpen(ff[0].url);else if(!a.devs.length)aqEdit(id)}
+function hubLive(){$('#clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(curTab!='hub')return;
+ D.aqs.forEach(a=>{let al=0,lo=0,off=0;a.devs.map(dev).filter(isFF).forEach(d=>{const e=$('#ds-'+ue(d.url)),n2=$('#dn-'+ue(d.url));if(!e)return;
+   if(!(d.url in D.status)){e.textContent='wird abgefragt …';e.className='st';return}
+   const s=D.status[d.url];if(!s){off=1;e.textContent='offline';e.className='st bad';n2.textContent='';return}
+   if(s.alarm)al=1;const low=s.res&&s.res.low;if(low)lo=1;const n=s.ntc&&s.cool&&s.cool.enabled&&s.ntc[s.cool.sensor];
+   e.textContent=(s.alarm?'Alarm':low?'Vorrat niedrig':s.phaseText)+(s.res?` · Vorrat ${f(s.res.remaining,0)} ml`:'')+(n&&n.t!=null?` · ${f(n.t)} °C`:'');
+   e.className='st '+(s.alarm?'bad':low?'warn':'ok');n2.textContent=s.nextDose&&s.nextDose!='–'?'Nächste: '+s.nextDose:''});
+  const b=$('#ab-'+a.id);if(b){b.style.display=al||lo||off?'':'none';b.textContent=al?'Alarm':lo?'Vorrat niedrig':'offline';b.className='badge '+(al||off?'bad':'warn')}})}
+setInterval(hubLive,1000);
+window.hubUpdate=st=>{Object.assign(D.status,st||{});hubLive()};
+window.reefUpdate=j=>{D.reef=j;if(curTab=='hub')hubDraw()};
+window.hubReload=()=>{load();if(curTab=='aq'&&aqNow())aqForm();else show('hub')};
+
+// Bearbeiten (jede Änderung wird sofort gespeichert)
+function aqNew(){const a={id:uid(),name:'Neues Aquarium',devs:[]};D.aqs.push(a);save();aqEdit(a.id);$('#aqIn').select()}
+function aqEdit(id){aqE=id;const a=aqNow();if(!a)return;A.hubCur(id);$('#aqIn').value=a.name;aqForm();show('aq')}
+function own(u){return D.aqs.find(x=>x.devs.includes(u))}
+function aqForm(){const a=aqNow(),im=lsg('ffAqImg_'+a.id),p=$('#aqPrev');p.classList.toggle('has',!!im);p.style.backgroundImage=im?`url(${im})`:'';
+ const ff=a.devs.map(dev).filter(isFF);
+ $('#aqDevs').innerHTML=ff.map(d=>`<div class="row" style="flex-wrap:nowrap"><img src="${ICON[typ(d)]}" alt="" style="width:38px;height:38px;border-radius:11px"><input type="text" maxlength="24" value="${escH(d.name)}" aria-label="Name des Automaten" data-u="${escH(d.url)}" onchange="devName(this.dataset.u,this.value)"><button class="b" aria-label="Entfernen" data-u="${escH(d.url)}" onclick="sure(this,()=>devSet(this.dataset.u,false))">✕</button></div>`).join('')||'<div class="mut">Noch kein Automat.</div>';
+ const free=D.devices.filter(d=>isFF(d)&&!a.devs.includes(d.url));
+ $('#aqFree').innerHTML=free.length?'<div class="mut" style="margin-top:10px">Gespeicherte Automaten:</div><div class="btns">'+free.map(d=>{const o=own(d.url);return `<button class="b" data-u="${escH(d.url)}" onclick="devSet(this.dataset.u,true)">+ ${escH(d.name)}${o?` <small class="mut">(in ${escH(o.name)})</small>`:''}</button>`}).join('')+'</div>':'';
+ $('#aqReef').innerHTML=D.devices.filter(d=>!isFF(d)).map(d=>{const o=D.aqs.find(x=>x!=a&&x.devs.includes(d.url));return `<div class="row"><label>${escH(d.name)}${o?` <span class="mut">(in ${escH(o.name)})</span>`:''}</label><input type="checkbox" aria-label="${escH(d.name)}" data-u="${escH(d.url)}" ${a.devs.includes(d.url)?'checked':''} onchange="devSet(this.dataset.u,this.checked)"></div>`}).join('')||'<div class="mut">Noch keine weiteren Geräte gespeichert.</div>'}
+function aqName(v){aqNow().name=v.trim()||'Aquarium';save()}
+function devName(u,v){const d=dev(u);if(!d)return;d.name=v.trim()||(isFF(d)?AUTN[typ(d)]:u);A.hubRename(u,d.name)}
+function devSet(u,on){D.aqs.forEach(a=>a.devs=a.devs.filter(x=>x!=u));if(on)aqNow().devs.push(u);save();aqForm()}
+function aqDel(){const a=aqNow();lss('ffAqImg_'+a.id,null);D.aqs=D.aqs.filter(x=>x!=a);aqE=null;save();show('hub');toast('Aquarium gelöscht')}
+function aqImgDel(){lss('ffAqImg_'+aqE,null);aqForm()}
+function aqPick(inp){const fl=inp.files&&inp.files[0],id=aqE;inp.value='';if(!fl)return;const img=new Image();
+ img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);
+  if(lss('ffAqImg_'+id,cv.toDataURL('image/jpeg',.82))){if(aqE==id)aqForm();toast('Bild gesetzt')}else toast('Kein Speicherplatz mehr für das Bild')};
+ img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(fl)}
+// Löschen erst beim zweiten Tippen
+function sure(b,fn){if(b._t){clearTimeout(b._t);b._t=0;fn();b.textContent=b._l;return}b._l=b.textContent;b.textContent='Wirklich?';b._t=setTimeout(()=>{b._t=0;b.textContent=b._l},3000)}
+
+load();try{D.reef=D.reef||null}catch(e){}
+show('hub');
+A.hubRefresh();setInterval(()=>{if(!document.hidden&&curTab=='hub')A.hubRefresh()},5000);
+A.reefRefresh();setInterval(()=>{if(!document.hidden)A.reefRefresh()},60000);
+</script>
+</body></html>
