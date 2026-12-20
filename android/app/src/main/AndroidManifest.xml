@@ -16,6 +16,14 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
+    <!-- Startbildschirm-Apps finden, damit sie die Widget-Bilder laden dürfen -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -63,6 +71,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <provider
+            android:name=".WidgetImages"
+            android:authorities="de.frostfutter.app.widgetimg"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service
             android:name=".AlarmJob"

@@ -76,15 +76,21 @@ class StatusWidget : AppWidgetProvider() {
 
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val v = RemoteViews(ctx.packageName, R.layout.widget)
-            fill(ctx, v)
-            // Hintergrund in Widget-Größe (Hochformat: min. Breite, max. Höhe)
+            val keep = HashSet<String>()
+            fill(ctx, v, id, keep)
+            // Hintergrund in Widget-Größe (Hochformat: min. Breite, max. Höhe), in voller Auflösung über WidgetImages
             runCatching {
                 val o = mgr.getAppWidgetOptions(id)
                 val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 250
                 val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: 180
-                v.setImageViewBitmap(R.id.bg, WidgetBg.render(ctx, w, h))
+                val name = "bg_${id}_${WidgetBg.signature(ctx, w, h)}.jpg"
+                val uri = if (WidgetImages.has(ctx, name)) WidgetImages.uri(ctx, name)
+                else WidgetImages.put(ctx, name, WidgetBg.render(ctx, w, h, 1600), jpeg = true)
+                if (uri != null) { v.setImageViewUri(R.id.bg, uri); keep += name }
+                else v.setImageViewBitmap(R.id.bg, WidgetBg.render(ctx, w, h, 600))
                 v.setInt(R.id.root, "setBackgroundColor", Color.TRANSPARENT)
             }
+            runCatching { WidgetImages.cleanup(ctx, "bg_${id}_", keep); WidgetImages.cleanup(ctx, "r${id}_", keep) }
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), flags))
             v.setOnClickPendingIntent(
@@ -108,18 +114,40 @@ class StatusWidget : AppWidgetProvider() {
             "last" to (R.id.rowLast to R.id.valLast), "total" to (R.id.rowTotal to R.id.valTotal),
         )
 
-        private fun fill(ctx: Context, v: RemoteViews) {
+        private val RING_IDS = listOf(
+            Triple(R.id.ring0, R.id.ringImg0, R.id.ringLab0), Triple(R.id.ring1, R.id.ringImg1, R.id.ringLab1),
+            Triple(R.id.ring2, R.id.ringImg2, R.id.ringLab2), Triple(R.id.ring3, R.id.ringImg3, R.id.ringLab3),
+        )
+        private val RING_KEYS = listOf("res", "t1", "t2", "cool", "fan")
+
+        /** Kreis in Slot i setzen (als Bild in voller Auflösung). */
+        private fun setRing(ctx: Context, v: RemoteViews, id: Int, i: Int, label: String, ring: WidgetRings.Ring, keep: MutableSet<String>) {
+            val (box, img, lab) = RING_IDS[i]
+            v.setViewVisibility(box, View.VISIBLE)
+            v.setTextViewText(lab, label)
+            val name = "r${id}_${i}_${Integer.toHexString((ring.toString() + ctx.resources.displayMetrics.density).hashCode())}.png"
+            val uri = runCatching {
+                if (WidgetImages.has(ctx, name)) WidgetImages.uri(ctx, name) else WidgetImages.put(ctx, name, WidgetRings.render(ctx, ring), jpeg = false)
+            }.getOrNull()
+            if (uri != null) { v.setImageViewUri(img, uri); keep += name }
+            else v.setImageViewBitmap(img, WidgetRings.render(ctx, ring, 56))
+        }
+
+        private fun fill(ctx: Context, v: RemoteViews, id: Int, keep: MutableSet<String>) {
             val p = Prefs(ctx)
             val on = p.widgetItems
+            val ringKeys = RING_KEYS.filter { it in on }.take(4)
+            for (t in RING_IDS) v.setViewVisibility(t.first, View.GONE)
+            v.setViewVisibility(R.id.rings, if (ringKeys.isEmpty()) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.title, p.widgetTitle)
             v.setViewVisibility(R.id.phase, if ("phase" in on) View.VISIBLE else View.GONE)
-            v.setViewVisibility(R.id.rowRes, if ("res" in on) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.rowRes, if ("res" in on && "res" !in ringKeys) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.stamp, if ("stamp" in on) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.feed, if ("feed" in on && p.url != null) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.runBar, View.GONE)
             for ((_, r) in ROWS) v.setViewVisibility(r.first, View.GONE)
             fillReef(p, v)
-            val panelKeys = setOf("res", "t1", "t2", "cool", "fan", "next", "today", "last", "total", "reef")
+            val panelKeys = setOf("res", "t1", "t2", "cool", "fan", "next", "today", "last", "total", "reef") - ringKeys.toSet()
             v.setViewVisibility(R.id.panel, if (on.any { it in panelKeys }) View.VISIBLE else View.GONE)
 
             val json = p.widgetJson
@@ -130,6 +158,10 @@ class StatusWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.stamp, "")
                 v.setInt(R.id.dot, "setColorFilter", Color.GRAY)
                 v.setProgressBar(R.id.bar, 100, 0, false)
+                val labels = mapOf("res" to "Vorrat", "t1" to "Kältekammer", "t2" to "Warmseite", "cool" to "Kühlung", "fan" to "Lüfter")
+                ringKeys.forEachIndexed { i, k ->
+                    setRing(ctx, v, id, i, labels[k] ?: k, WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", ""), keep)
+                }
                 return
             }
             val s = JSONObject(json)
@@ -139,7 +171,7 @@ class StatusWidget : AppWidgetProvider() {
             val low = res.optBoolean("low")
             val row = { key: String, value: String ->
                 ROWS[key]?.let { (r, t) ->
-                    if (key in on && value.isNotEmpty()) {
+                    if (key in on && key !in ringKeys && value.isNotEmpty()) {
                         v.setViewVisibility(r, View.VISIBLE)
                         v.setTextViewText(t, value)
                     }
@@ -189,6 +221,64 @@ class StatusWidget : AppWidgetProvider() {
             val last = s.optString("lastDose")
             row("last", if (last.isEmpty() || last == "–") "–" else last + if (s.has("lastMl")) " (${fmtMl(s.optDouble("lastMl"))})" else "")
             row("total", s.optInt("total", 0).toString())
+
+            // Kreise
+            val de = Locale.GERMANY
+            val cool = s.optJSONObject("cool") ?: JSONObject()
+            val ntc = s.optJSONArray("ntc")
+            ringKeys.forEachIndexed { i, k ->
+                when (k) {
+                    "res" -> {
+                        val ring = if (pct >= 0) WidgetRings.Ring(pct / 100f,
+                            if (low) WidgetRings.CORAL else WidgetRings.CYAN, if (low) WidgetRings.ORANGE else WidgetRings.TEAL, "$pct%", fmtMl(rem))
+                        else WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, fmtMl(rem), "")
+                        setRing(ctx, v, id, i, if (low) "Vorrat ⚠" else "Vorrat", ring, keep)
+                    }
+                    "t1", "t2" -> {
+                        val idx = if (k == "t1") 0 else 1
+                        val n = ntc?.optJSONObject(idx)
+                        val name = n?.optString("name", "Fühler ${idx + 1}")?.let { NAMES[it] ?: it } ?: "Fühler ${idx + 1}"
+                        val bad = n == null || !n.optBoolean("enabled") || n.optBoolean("fault") || !n.has("t")
+                        val ring = if (bad) WidgetRings.Ring(Float.NaN, WidgetRings.RED, WidgetRings.RED, "!", "Fehler")
+                        else {
+                            val t = n!!.optDouble("t").toFloat()
+                            if (k == "t1") {  // Kältekammer: -10 … +30 °C, Farbe je nach Abstand zum Soll
+                                val set = cool.optDouble("set", -1.0).toFloat()
+                                val (a, b) = when {
+                                    t <= set + 1.5f -> WidgetRings.BLUE to WidgetRings.ICE
+                                    t <= set + 6f -> WidgetRings.CYAN to WidgetRings.TEAL
+                                    else -> WidgetRings.ORANGE to WidgetRings.CORAL
+                                }
+                                WidgetRings.Ring(((t + 10f) / 40f), a, b, String.format(de, "%.1f", t), "°C")
+                            } else {  // Warmseite: 20 °C … Abschaltgrenze + 10
+                                val hot = cool.optDouble("hotMax", 60.0).toFloat()
+                                val (a, b) = when {
+                                    t < hot - 15 -> WidgetRings.TEAL to WidgetRings.CYAN
+                                    t < hot - 5 -> WidgetRings.ORANGE to WidgetRings.CORAL
+                                    else -> WidgetRings.CORAL to WidgetRings.RED
+                                }
+                                WidgetRings.Ring(((t - 20f) / (hot - 10f)), a, b, String.format(de, "%.1f", t), "°C")
+                            }
+                        }
+                        setRing(ctx, v, id, i, name, ring, keep)
+                    }
+                    "cool" -> {
+                        val ring = if (!cool.optBoolean("enabled")) WidgetRings.Ring(0f, WidgetRings.GREY, WidgetRings.GREY, "aus", "")
+                        else if (cool.optBoolean("hotTrip")) WidgetRings.Ring(1f, WidgetRings.CORAL, WidgetRings.RED, "!", "zu heiß")
+                        else {
+                            val pw = cool.optDouble("pwr", 0.0).roundToInt()
+                            WidgetRings.Ring(pw / 100f, WidgetRings.BLUE, WidgetRings.ICE, "$pw%", "Leistung")
+                        }
+                        setRing(ctx, v, id, i, "Kühlung", ring, keep)
+                    }
+                    "fan" -> {
+                        val ring = if (fp < 0) WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", "")
+                        else WidgetRings.Ring(fp.toFloat() / 100f, WidgetRings.TEAL, WidgetRings.CYAN, "${fp.roundToInt()}%",
+                            if (rpm >= 0) "$rpm U/min" else "")
+                        setRing(ctx, v, id, i, "Lüfter", ring, keep)
+                    }
+                }
+            }
 
             // Zeitstempel und Statuspunkt
             val time = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(p.widgetTime))

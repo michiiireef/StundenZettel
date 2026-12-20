@@ -39,19 +39,27 @@ object WidgetBg {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
         var sample = 1
-        while (max(o.outWidth, o.outHeight) / (sample * 2) >= 1200) sample *= 2
+        while (max(o.outWidth, o.outHeight) / (sample * 2) >= 1600) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
-        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         bmp.recycle()
     }
 
     /** Fertiges Hintergrundbild in Widget-Größe (dp) zeichnen. */
-    fun render(ctx: Context, wDp: Int, hDp: Int): Bitmap {
+    /** Kennung für den aktuellen Hintergrund (Bild + Einstellungen), um unnötiges Neuzeichnen zu sparen. */
+    fun signature(ctx: Context, wDp: Int, hDp: Int): String {
+        val p = ctx.getSharedPreferences("frostfutter", Context.MODE_PRIVATE)
+        val f = file(ctx)
+        val k = "$wDp/$hDp/${if (f.exists()) f.lastModified() else 0}/${p.getInt("wbgDim", 55)}/${p.getInt("wbgBlur", 0)}/v2"
+        return Integer.toHexString(k.hashCode())
+    }
+
+    fun render(ctx: Context, wDp: Int, hDp: Int, maxPx: Int = 720): Bitmap {
         val dm = ctx.resources.displayMetrics
         // Pixelgröße begrenzen (RemoteViews-Grenze, Speicher)
         var w = (wDp * dm.density).roundToInt().coerceAtLeast(100)
         var h = (hDp * dm.density).roundToInt().coerceAtLeast(100)
-        val k = min(1f, 720f / max(w, h))
+        val k = min(1f, maxPx.toFloat() / max(w, h))
         w = (w * k).roundToInt(); h = (h * k).roundToInt()
         val radius = 22 * dm.density * k
 
