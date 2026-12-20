@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salinitätssensor bauen</title>
+<meta name="claude:search" content="Bebilderte Schritt-für-Schritt-Bauanleitung für einen günstigen Leitwert- und Salinitätssensor fürs Meerwasseraquarium mit zwei Graphitelektroden in einem dünnen Rohr, DS18B20 und ESP32. Mit Teileliste, Schaltplan, Pinbelegung, Einbau im Technikbecken und Kalibrierung. Dunkles Unterwasser-Design mit gezeichneten Skizzen zu jedem Schritt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#061826;--deep:#04111c;--card:#0b2436;--line:#1d4560;--ink:#e6f3f8;--mut:#9cbccb;--ice:#5ee0ff;--teal:#1f8fa8;--water:#0f4d6b;--hot:#ff8a5c;--ok:#4ce38a;--metal:#b9c4cc;--carbon:#2b2f33}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,34px)}
+h3{font-size:20px}
+p{margin:.3em 0 .8em}
+a{color:var(--ice)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--deep);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:linear-gradient(180deg,#0a2a40,var(--bg));padding:36px 0 28px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:32px;align-items:center}
+.lead{font-size:18px;color:var(--mut);max-width:60ch}
+.facts{display:flex;flex-wrap:wrap;gap:10px 26px;margin:18px 0 0;padding:0;list-style:none}
+.facts b{display:block;font:700 30px/1 "Barlow Semi Condensed",sans-serif;color:var(--ice)}
+.facts span{font-size:14px;color:var(--mut)}
+nav{position:relative;z-index:5;background:var(--deep);border-block:1px solid var(--line)}
+.scroll{display:flex;gap:4px;overflow-x:auto;padding:6px 20px;max-width:1240px;margin:0 auto}
+.scroll a{flex:none;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--mut);font-weight:600;font-size:15px}
+.scroll a:hover,.scroll a:focus-visible{background:var(--card);color:var(--ink)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+html{scroll-padding-top:72px}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+figure{margin:0}
+svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--mut);margin-top:6px}
+.note{border-inline-start:4px solid var(--hot);background:#2a1a14;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.note.ok{border-color:var(--ok);background:#0e2a1d}
+.note b{color:var(--hot)}.note.ok b{color:var(--ok)}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:14px}
+td.n{white-space:nowrap;text-align:end}
+tfoot td{font-weight:700;color:var(--ice);border-bottom:0}
+.parts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:start;padding:30px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ice);color:var(--deep);font:700 20px "Barlow Semi Condensed",sans-serif;margin-inline-end:10px;vertical-align:middle}
+.step h3{display:flex;align-items:center;font-size:24px}
+ol.do{padding-inline-start:1.2em;margin:.4em 0}
+ol.do li{margin:.25em 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.tabs button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ice);color:var(--deep);border-color:var(--ice)}
+.tabs button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.pins{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+.chk{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.chk li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.chk b{color:var(--ice)}
+footer{padding:30px 0 50px;color:var(--mut);font-size:14px}
+@media(max-width:800px){.hero,.parts,.step,.pins{grid-template-columns:minmax(0,1fr)}.step figure{order:-1}}
+@media(max-width:600px){table{font-size:13.5px}}
+.lbl{font:600 13px Barlow,sans-serif;fill:var(--ink)}
+.lbm{font:500 12px Barlow,sans-serif;fill:var(--mut)}
+.lbi{font:700 13px Barlow,sans-serif;fill:var(--ice)}
+.lbh{font:700 13px Barlow,sans-serif;fill:var(--hot)}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="w hero">
+  <div>
+   <h1>Salinitätssensor für rund 10 € selbst bauen</h1>
+   <p class="lead">Zwei Graphitstäbe in einem dünnen Rohr, ein Temperaturfühler und der ESP32 messen den Leitwert deines Meerwassers. Kalibriert wird mit deinem Refraktometer. Danach zeigt die App die Salinität in ‰ und warnt, wenn sie wegläuft.</p>
+   <ul class="facts">
+    <li><b>~10 €</b><span>im Plankton-Automaten</span></li>
+    <li><b>≈ 200 Ω</b><span>Zelle in Meerwasser</span></li>
+    <li><b>±0,5–1 ‰</b><span>erwartet, noch ungetestet</span></li>
+    <li><b>~1 h</b><span>Arbeit + 24 h Aushärten</span></li>
+   </ul>
+  </div>
+  <figure>
+   <svg viewBox="0 0 560 330" role="img" aria-label="Schnittbild der Messzelle: Rohr mit Wasser, zwei quer durchgesteckte Graphitstäbe im Abstand von 3 cm, Kabel zum ESP32 und Temperaturfühler daneben">
+    <defs>
+     <linearGradient id="tubeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6ee" stop-opacity=".55"/><stop offset=".5" stop-color="#cfe6ee" stop-opacity=".15"/><stop offset="1" stop-color="#cfe6ee" stop-opacity=".5"/></linearGradient>
+     <linearGradient id="waterG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f6d91"/><stop offset="1" stop-color="#0b4a68"/></linearGradient>
+     <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5ee0ff"/></marker>
+    </defs>
+    <rect x="0" y="0" width="560" height="330" rx="18" fill="#04111c"/>
+    <!-- tube -->
+    <rect x="40" y="120" width="380" height="64" rx="10" fill="url(#tubeG)" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="2"/>
+    <rect x="40" y="134" width="380" height="36" fill="url(#waterG)"/>
+    <!-- flow -->
+    <path d="M60 152h70" stroke="#5ee0ff" stroke-width="2.5" marker-end="url(#arr)"/>
+    <path d="M330 152h70" stroke="#5ee0ff" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="62" y="210" class="lbm">Meerwasser fließt durch</text>
+    <!-- electrodes -->
+    <rect x="164" y="92" width="12" height="96" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <rect x="284" y="92" width="12" height="96" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <!-- epoxy blobs -->
+    <path d="M150 120q20-34 40 0z" fill="#d8c36a" fill-opacity=".85"/>
+    <path d="M270 120q20-34 40 0z" fill="#d8c36a" fill-opacity=".85"/>
+    <!-- field lines -->
+    <path d="M178 145c40-8 64-8 104 0M178 152h104M178 159c40 8 64 8 104 0" stroke="#ffe27a" stroke-opacity=".7" stroke-dasharray="4 4" fill="none"/>
+    <!-- dimension -->
+    <path d="M170 228v-14M290 228v-14M172 222h116" stroke="#9cbccb" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <text x="230" y="246" text-anchor="middle" class="lbi">3 cm</text>
+    <path d="M430 134v36" stroke="#9cbccb"/><path d="M425 134h10M425 170h10" stroke="#9cbccb"/>
+    <text x="440" y="157" class="lbm">Ø 6 mm innen</text>
+    <!-- wires -->
+    <path d="M170 92C170 50 260 40 470 52" stroke="#ff8a5c" stroke-width="3" fill="none"/>
+    <path d="M290 92C290 66 360 64 470 70" stroke="#5ee0ff" stroke-width="3" fill="none"/>
+    <rect x="470" y="34" width="70" height="56" rx="8" fill="#16324a" stroke="#5ee0ff"/>
+    <text x="505" y="60" text-anchor="middle" class="lbl">ESP32</text>
+    <text x="505" y="77" text-anchor="middle" class="lbm">Wechsel-</text>
+    <text x="505" y="89" text-anchor="middle" class="lbm" dy="-1">spannung</text>
+    <text x="150" y="82" class="lbl" text-anchor="end">Elektrode A</text>
+    <text x="304" y="82" class="lbl">Elektrode B</text>
+    <text x="230" y="112" text-anchor="middle" class="lbm">Epoxid</text>
+    <!-- DS18B20 -->
+    <rect x="80" y="262" width="150" height="14" rx="7" fill="#b9c4cc"/>
+    <path d="M230 269C300 269 320 300 470 300" stroke="#9cbccb" stroke-width="3" fill="none"/>
+    <text x="80" y="298" class="lbl">DS18B20 daneben in der Strömung</text>
+    <text x="470" y="292" class="lbm">Temperatur-</text>
+    <text x="470" y="318" class="lbm">ausgleich</text>
+   </svg>
+   <figcaption>Die Messzelle im Schnitt: Das enge Rohr macht die Strecke zwischen den Stäben „hochohmig“, so dass der ESP32 gut messen kann.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<nav aria-label="Abschnitte"><div class="scroll">
+ <a href="#teile">Teile</a><a href="#werkzeug">Werkzeug</a><a href="#bau">Messzelle bauen</a><a href="#schaltung">Schaltung</a><a href="#einbau">Einbau</a><a href="#kalibrieren">Kalibrieren</a><a href="#pflege">Pflege</a>
+</div></nav>
+
+<main>
+<section id="teile"><div class="w parts">
+ <div>
+  <h2>Teile: alles für rund 10 €</h2>
+  <p>Die Preise sind Richtwerte für Kleinmengen aus dem Elektronik- und Baumarkt.</p>
+  <table>
+   <thead><tr><th>Teil</th><th>Wofür</th><th>ca.</th></tr></thead>
+   <tbody>
+    <tr><td>2 Graphitstäbe Ø 3 mm, 4–5 cm lang (Kohlestab, Graphitelektrode)</td><td>Elektroden</td><td class="n">3 €</td></tr>
+    <tr><td>PVC- oder Acrylrohr, 6 mm innen, 8–10 cm</td><td>Messzelle</td><td class="n">1–2 €</td></tr>
+    <tr><td>2K-Epoxid (5-Minuten-Kleber) und Aquariensilikon</td><td>Abdichten</td><td class="n">vorhanden / 3 €</td></tr>
+    <tr><td>DS18B20 wasserdicht im Edelstahlröhrchen, 1 m Kabel</td><td>Temperatur</td><td class="n">2–3 €</td></tr>
+    <tr><td>Widerstand 1 kΩ (1 %) und 4,7 kΩ</td><td>Messteiler, Pull-up</td><td class="n">0,20 €</td></tr>
+    <tr><td>2-adriges Kabel 0,25 mm², Schrumpfschlauch, 2 Aderendhülsen 6 mm²</td><td>Anschluss</td><td class="n">1 €</td></tr>
+   </tbody>
+   <tfoot><tr><td>Im Plankton-Automaten</td><td></td><td class="n">≈ 10 €</td></tr></tfoot>
+  </table>
+  <p style="margin-top:12px">Als <b>eigenes Gerät</b> kommen ein ESP32-C3 Super Mini (≈ 3 €) und ein altes USB-Netzteil dazu.</p>
+ </div>
+ <div>
+  <div class="note"><b>Kein Edelstahl, kein Kupfer im Wasser.</b> Edelstahl rostet im Meerwasser unter Strom und gibt Metalle ab, Kupfer ist für Wirbellose giftig. Im Wasser stehen nur Graphit (oder Titan), Kunststoff, Epoxid und Silikon. Das Edelstahlröhrchen des DS18B20 ist ohne Strom und hält in der Regel lange, wer sichergehen will, nimmt eine Ausführung mit Kunststoffhülle oder zieht Schrumpfschlauch darüber.</div>
+  <div class="note"><b>Graphit kann man nicht löten.</b> Der Draht wird deshalb mit einer Aderendhülse auf den Stab gequetscht und danach komplett in Epoxid eingegossen (Schritt 5).</div>
+  <div class="note ok"><b>Titan statt Graphit</b> geht auch: Titandraht oder -stab Ø 2–3 mm ist noch haltbarer, kostet aber etwas mehr.</div>
+ </div>
+</div></section>
+
+<section id="werkzeug"><div class="w">
+ <h2>Werkzeug</h2>
+ <p>Feine Säge oder Rohrschneider, Bohrmaschine oder Akkuschrauber mit <b>3-mm-Bohrer</b> (für Ø-3-mm-Stäbe; ggf. 3,1 mm für leichten Sitz), Lötkolben, Seitenschneider, Crimpzange oder flache Zange, Schmirgelpapier (Körnung 240), Föhn für den Schrumpfschlauch, Lineal und wasserfester Stift, Multimeter.</p>
+</div></section>
+
+<section id="bau"><div class="w">
+ <h2>Messzelle bauen in 6 Schritten</h2>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">1</span>Rohr ablängen</h3>
+   <ol class="do">
+    <li>Ein Stück Rohr von <b>8 cm</b> absägen.</li>
+    <li>Die Schnittkanten innen und außen mit Schmirgelpapier entgraten, damit sich dort keine Luftblasen festsetzen.</li>
+    <li>Von einem Ende <b>2,5 cm</b> und <b>5,5 cm</b> abmessen und anzeichnen. Der Abstand der Markierungen ist genau <b>3 cm</b>.</li>
+   </ol>
+   <p>Die Markierungen sollten auf einer Linie liegen. Zieh dazu mit dem Lineal einen Längsstrich und setze beide Punkte darauf.</p>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 220" role="img" aria-label="Rohr mit 8 cm Länge, zwei Markierungen bei 2,5 und 5,5 cm, Abstand 3 cm">
+    <rect width="520" height="220" rx="16" fill="#04111c"/>
+    <rect x="40" y="80" width="440" height="50" rx="8" fill="#cfe6ee" fill-opacity=".18" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="2"/>
+    <path d="M40 92h440M40 118h440" stroke="#cfe6ee" stroke-opacity=".25"/>
+    <path d="M40 70v-20M480 70v-20M44 60h432" stroke="#9cbccb" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <text x="260" y="50" text-anchor="middle" class="lbl">8 cm</text>
+    <circle cx="177.5" cy="105" r="6" fill="none" stroke="#ff8a5c" stroke-width="2.5"/>
+    <circle cx="342.5" cy="105" r="6" fill="none" stroke="#ff8a5c" stroke-width="2.5"/>
+    <path d="M177.5 92v26M164.5 105h26M342.5 92v26M329.5 105h26" stroke="#ff8a5c"/>
+    <path d="M40 150v18M177.5 140v28M342.5 140v28" stroke="#9cbccb"/>
+    <path d="M44 160h130" stroke="#9cbccb" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <text x="108" y="184" text-anchor="middle" class="lbm">2,5 cm</text>
+    <path d="M181 160h158" stroke="#5ee0ff" stroke-width="2" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <text x="260" y="184" text-anchor="middle" class="lbi">3 cm</text>
+    <text x="260" y="206" text-anchor="middle" class="lbm">Längsstrich mit Lineal, beide Punkte darauf</text>
+   </svg>
+   <figcaption>Anzeichnen: Die beiden Kreuze werden die Bohrlöcher.</figcaption>
+  </figure>
+ </div>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">2</span>Löcher bohren</h3>
+   <ol class="do">
+    <li>Rohr in einen Schraubstock mit Holzbacken oder auf eine Holzleiste mit V-Kerbe legen.</li>
+    <li>Mit dem <b>3-mm-Bohrer</b> an beiden Markierungen <b>quer durch das ganze Rohr</b> bohren, also durch beide Wände, genau durch die Mitte.</li>
+    <li>Langsam bohren, Acryl reißt sonst. Mit einem Stück Klebeband auf der Markierung splittert es weniger.</li>
+    <li>Späne aus dem Rohr pusten oder ausspülen.</li>
+   </ol>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 230" role="img" aria-label="Querschnitt des Rohrs: Bohrer geht senkrecht durch beide Wände genau durch die Mitte">
+    <rect width="520" height="230" rx="16" fill="#04111c"/>
+    <path d="M110 200h300" stroke="#7a5b3a" stroke-width="14"/>
+    <path d="M200 193l60-34 60 34" fill="#7a5b3a"/>
+    <circle cx="260" cy="150" r="40" fill="none" stroke="#cfe6ee" stroke-width="8" stroke-opacity=".7"/>
+    <circle cx="260" cy="150" r="30" fill="#0f4d6b" fill-opacity=".35"/>
+    <rect x="254" y="20" width="12" height="160" fill="#b9c4cc"/>
+    <path d="M254 180l6 12 6-12z" fill="#b9c4cc"/>
+    <path d="M254 40l12 8M254 60l12 8M254 80l12 8M254 100l12 8" stroke="#7b868e" stroke-width="2"/>
+    <text x="290" y="40" class="lbl">3-mm-Bohrer</text>
+    <text x="290" y="58" class="lbm">senkrecht, mittig</text>
+    <text x="320" y="128" class="lbm">durch beide Wände</text>
+    <text x="80" y="128" class="lbm" text-anchor="start">Rohr im Querschnitt</text>
+    <text x="130" y="222" class="lbm">Holzleiste mit V-Kerbe</text>
+   </svg>
+   <figcaption>Genau durch die Mitte bohren, sonst steht der Stab schief im Wasserkanal.</figcaption>
+  </figure>
+ </div>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">3</span>Graphitstäbe vorbereiten</h3>
+   <ol class="do">
+    <li>Die Stäbe mit Schmirgelpapier leicht anrauen und mit Wasser abspülen. Kein Fett anfassen, Finger sauber halten.</li>
+    <li>Zwei Kabel à ca. 1 m abschneiden. An einem Ende jeder Ader <b>1 cm</b> abisolieren und verzinnen.</li>
+    <li>Die verzinnte Ader <b>längs an das Stabende</b> legen, eine <b>Aderendhülse 6 mm²</b> darüberschieben und kräftig zuquetschen. Am Multimeter prüfen: Kabel zu Stab unter 5 Ω.</li>
+    <li>Schrumpfschlauch über Hülse und Kabelansatz schieben und schrumpfen.</li>
+   </ol>
+   <p>Kabel markieren: Rot = Elektrode A, Schwarz oder Blau = Elektrode B.</p>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 200" role="img" aria-label="Graphitstab mit längs angelegter Ader, Aderendhülse darüber gequetscht, Schrumpfschlauch">
+    <rect width="520" height="200" rx="16" fill="#04111c"/>
+    <rect x="40" y="88" width="250" height="18" rx="4" fill="#2b2f33" stroke="#7b868e"/>
+    <text x="60" y="76" class="lbl">Graphitstab Ø 3 mm</text>
+    <rect x="250" y="80" width="70" height="34" rx="4" fill="#c99b4a"/>
+    <path d="M262 80v34M276 80v34M290 80v34M304 80v34" stroke="#8a6526" stroke-width="2"/>
+    <text x="285" y="66" text-anchor="middle" class="lbl">Aderendhülse 6 mm²</text>
+    <text x="285" y="140" text-anchor="middle" class="lbm">fest zugequetscht</text>
+    <path d="M232 104h100" stroke="#e0b37a" stroke-width="3"/>
+    <rect x="320" y="84" width="70" height="26" rx="6" fill="#3b3f46" stroke="#5b616a"/>
+    <text x="355" y="166" text-anchor="middle" class="lbm">Schrumpfschlauch</text>
+    <path d="M355 150v-36" stroke="#5b616a"/>
+    <path d="M390 97C430 97 440 120 490 120" stroke="#ff8a5c" stroke-width="6" fill="none"/>
+    <text x="440" y="150" class="lbl">Kabel A</text>
+   </svg>
+   <figcaption>Quetschen statt löten: Graphit nimmt kein Lötzinn an.</figcaption>
+  </figure>
+ </div>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">4</span>Stäbe einsetzen</h3>
+   <ol class="do">
+    <li>Jeden Stab mit dem blanken Ende voran durch beide Löcher schieben, bis er auf der Gegenseite <b>bündig</b> ist.</li>
+    <li>Auf der Kabelseite steht dann nur der Teil mit Hülse heraus, etwa 1–1,5 cm.</li>
+    <li>Beide Stäbe zeigen in dieselbe Richtung, das Kabel läuft später gemeinsam nach oben.</li>
+    <li>Gegenprobe mit dem Multimeter: Zwischen den trockenen Stäben darf <b>kein</b> Durchgang sein.</li>
+   </ol>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 230" role="img" aria-label="Rohr von der Seite mit zwei durchgesteckten Stäben, Hülsen und Kabel auf einer Seite, andere Seite bündig">
+    <rect width="520" height="230" rx="16" fill="#04111c"/>
+    <rect x="40" y="110" width="440" height="50" rx="8" fill="#cfe6ee" fill-opacity=".18" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="2"/>
+    <rect x="171" y="70" width="13" height="90" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <rect x="336" y="70" width="13" height="90" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <rect x="166" y="66" width="23" height="30" rx="4" fill="#c99b4a"/>
+    <rect x="331" y="66" width="23" height="30" rx="4" fill="#c99b4a"/>
+    <path d="M177 66C177 30 240 24 470 26" stroke="#ff8a5c" stroke-width="4" fill="none"/>
+    <path d="M342 66C342 46 400 42 470 44" stroke="#5ee0ff" stroke-width="4" fill="none"/>
+    <text x="470" y="18" text-anchor="end" class="lbm">zum ESP32</text>
+    <text x="90" y="88" class="lbl">A</text><text x="380" y="88" class="lbl">B</text>
+    <path d="M150 166h60M315 166h60" stroke="#ffe27a"/>
+    <text x="260" y="190" text-anchor="middle" class="lbm">unten bündig mit der Rohrwand</text>
+    <text x="260" y="140" text-anchor="middle" class="lbm">Wasserkanal</text>
+   </svg>
+   <figcaption>Beide Stäbe von derselben Seite einsetzen, das Kabel geht später nach oben aus dem Wasser.</figcaption>
+  </figure>
+ </div>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">5</span>Abdichten und eingießen</h3>
+   <ol class="do">
+    <li>2K-Epoxid anrühren und rund um jeden Stab an <b>allen vier</b> Durchgängen auftragen.</li>
+    <li>Auf der Kabelseite Hülse, Schrumpfschlauch und 1 cm Kabel <b>komplett</b> in Epoxid einbetten, so dass kein Metall mehr sichtbar ist.</li>
+    <li>Darauf achten, dass innen im Rohr kein Kleber über die Stäbe läuft: Die freie Graphitfläche im Kanal ist die Messfläche.</li>
+    <li>Die beiden Kabel mit Kabelbinder am Rohr fixieren und den Übergang mit Aquariensilikon überziehen.</li>
+    <li><b>24 Stunden</b> aushärten lassen, dann einen Tag in Leitungswasser legen und prüfen, ob es irgendwo dicht ist (Stäbe locker? Blasen am Kleber?).</li>
+   </ol>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 230" role="img" aria-label="Epoxid umschließt Stabdurchgänge und Hülsen vollständig; Kanal innen bleibt frei">
+    <rect width="520" height="230" rx="16" fill="#04111c"/>
+    <rect x="40" y="110" width="440" height="50" rx="8" fill="#cfe6ee" fill-opacity=".18" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="2"/>
+    <rect x="171" y="70" width="13" height="90" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <rect x="336" y="70" width="13" height="90" rx="3" fill="#2b2f33" stroke="#7b868e"/>
+    <path d="M150 112C150 50 205 50 205 112z" fill="#d8c36a" fill-opacity=".85"/>
+    <path d="M315 112C315 50 370 50 370 112z" fill="#d8c36a" fill-opacity=".85"/>
+    <ellipse cx="177.5" cy="162" rx="18" ry="8" fill="#d8c36a" fill-opacity=".85"/>
+    <ellipse cx="342.5" cy="162" rx="18" ry="8" fill="#d8c36a" fill-opacity=".85"/>
+    <path d="M177 58C177 30 240 24 470 26" stroke="#ff8a5c" stroke-width="4" fill="none"/>
+    <path d="M342 58C342 46 400 42 470 44" stroke="#5ee0ff" stroke-width="4" fill="none"/>
+    <text x="100" y="60" class="lbl" text-anchor="middle">Epoxid</text>
+    <text x="100" y="76" class="lbm" text-anchor="middle">kein Metall frei</text>
+    <text x="260" y="140" text-anchor="middle" class="lbi">Kanal frei lassen</text>
+    <text x="260" y="196" text-anchor="middle" class="lbm">unten ebenfalls versiegeln</text>
+    <path d="M200 190l-16-20M320 190l16-20" stroke="#9cbccb"/>
+   </svg>
+   <figcaption>Gelb ist Epoxid. Innen im Kanal bleibt das Graphit frei, außen ist alles dicht.</figcaption>
+  </figure>
+ </div>
+
+ <div class="step">
+  <div>
+   <h3><span class="num">6</span>Erster Test mit dem Multimeter</h3>
+   <ol class="do">
+    <li>Zelle in ein Glas mit <b>Aquarienwasser</b> stellen, Luftblasen herausschütteln.</li>
+    <li>Multimeter auf Ω, zwischen Kabel A und B messen.</li>
+    <li>Erwartet: grob <b>150–400 Ω</b>. Der Wert wandert etwas, weil das Multimeter Gleichstrom nimmt, das ist normal.</li>
+    <li>Zum Vergleich in Leitungswasser: mehrere kΩ. Ist es dort genauso niedrig, liegt irgendwo blankes Metall im Wasser.</li>
+   </ol>
+   <p>Der Wert muss nicht genau stimmen, die Kalibrierung gleicht das aus. Wichtig ist nur, dass es keinen Kurzschluss (≈ 0 Ω) und keine Unterbrechung gibt.</p>
+  </div>
+  <figure>
+   <svg viewBox="0 0 520 230" role="img" aria-label="Messzelle in einem Glas mit Aquarienwasser, Multimeter zeigt etwa 210 Ohm">
+    <rect width="520" height="230" rx="16" fill="#04111c"/>
+    <path d="M60 60v140q0 14 14 14h132q14 0 14-14V60" fill="none" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="3"/>
+    <path d="M62 100h156v100q0 12-12 12H74q-12 0-12-12z" fill="#0f6d91" fill-opacity=".7"/>
+    <rect x="125" y="40" width="28" height="160" rx="6" fill="#cfe6ee" fill-opacity=".2" stroke="#cfe6ee" stroke-opacity=".7"/>
+    <rect x="121" y="96" width="36" height="7" fill="#2b2f33"/><rect x="121" y="160" width="36" height="7" fill="#2b2f33"/>
+    <path d="M150 99C230 70 250 70 330 86" stroke="#ff8a5c" stroke-width="3" fill="none"/>
+    <path d="M150 163C240 150 260 130 330 120" stroke="#5ee0ff" stroke-width="3" fill="none"/>
+    <rect x="330" y="50" width="150" height="150" rx="16" fill="#e8c12f"/>
+    <rect x="346" y="66" width="118" height="52" rx="6" fill="#c9d6c4"/>
+    <text x="405" y="102" text-anchor="middle" style="font:700 28px ui-monospace,monospace;fill:#1b2a1b">210 Ω</text>
+    <circle cx="405" cy="160" r="22" fill="#2a2a2a"/><path d="M405 160l12-12" stroke="#e8c12f" stroke-width="3"/>
+    <text x="140" y="34" text-anchor="middle" class="lbm">Aquarienwasser</text>
+   </svg>
+   <figcaption>Ein grober Widerstandswert reicht als Funktionsprobe.</figcaption>
+  </figure>
+ </div>
+</div></section>
+
+<section id="schaltung"><div class="w">
+ <h2>Schaltung: drei Pins und ein Widerstand</h2>
+ <p>Der ESP32 legt die Spannung abwechselnd in beide Richtungen an (Wechselspannung). Mit Gleichstrom würden die Elektroden in Sekunden verkrusten und Gasbläschen bilden. Gemessen wird die Spannung zwischen 1-kΩ-Widerstand und Elektrode A.</p>
+ <div class="tabs" role="group" aria-label="Variante wählen">
+  <button type="button" id="vPl" aria-pressed="true">Im Plankton-Automaten</button>
+  <button type="button" id="vC3" aria-pressed="false">Eigenes Gerät (ESP32-C3)</button>
+ </div>
+ <div class="pins">
+  <figure>
+   <svg viewBox="0 0 600 360" role="img" aria-label="Schaltplan: Erreger-Pin A über 1 Kiloohm an Elektrode A, Messpin am Knoten, Erreger-Pin B direkt an Elektrode B, DS18B20 mit 4,7 Kiloohm Pull-up">
+    <rect width="600" height="360" rx="16" fill="#04111c"/>
+    <rect x="20" y="30" width="150" height="300" rx="12" fill="#16324a" stroke="#5ee0ff"/>
+    <text x="95" y="56" text-anchor="middle" class="lbl" id="sTitle">ESP32 (Plankton)</text>
+    <g class="lbi">
+     <text x="160" y="96" text-anchor="end" id="sA">GPIO 32</text>
+     <text x="160" y="156" text-anchor="end" id="sM">GPIO 34</text>
+     <text x="160" y="216" text-anchor="end" id="sB">GPIO 33</text>
+     <text x="160" y="276" text-anchor="end" id="sT">GPIO 27</text>
+    </g>
+    <g class="lbm">
+     <text x="34" y="96">Erreger A</text><text x="34" y="156">Messen (ADC)</text><text x="34" y="216">Erreger B</text><text x="34" y="276">DS18B20</text>
+     <text x="34" y="310">3,3 V · GND</text>
+    </g>
+    <path d="M170 92h60" stroke="#ff8a5c" stroke-width="2.5"/>
+    <path d="M230 92l6-10 10 20 10-20 10 20 10-20 10 20 6-10" stroke="#ff8a5c" stroke-width="2.5" fill="none"/>
+    <text x="260" y="72" text-anchor="middle" class="lbl">1 kΩ</text>
+    <path d="M292 92h100" stroke="#ff8a5c" stroke-width="2.5"/>
+    <circle cx="330" cy="92" r="5" fill="#ff8a5c"/>
+    <path d="M330 92v60H170" stroke="#ffe27a" stroke-width="2.5"/>
+    <!-- cell -->
+    <rect x="392" y="70" width="40" height="160" rx="10" fill="#cfe6ee" fill-opacity=".15" stroke="#cfe6ee" stroke-opacity=".6"/>
+    <rect x="388" y="88" width="48" height="8" fill="#2b2f33" stroke="#7b868e"/>
+    <rect x="388" y="204" width="48" height="8" fill="#2b2f33" stroke="#7b868e"/>
+    <path d="M412 100v100" stroke="#0f6d91" stroke-width="18" stroke-opacity=".8"/>
+    <text x="446" y="96" class="lbl">Elektrode A</text>
+    <text x="446" y="212" class="lbl">Elektrode B</text>
+    <text x="446" y="154" class="lbm">Meerwasser ≈ 200 Ω</text>
+    <path d="M170 212h218" stroke="#5ee0ff" stroke-width="2.5"/>
+    <!-- DS18B20 -->
+    <path d="M170 272h250" stroke="#9cbccb" stroke-width="2.5"/>
+    <circle cx="300" cy="272" r="5" fill="#9cbccb"/>
+    <path d="M300 272v-14l-8-4 16-8-16-8 16-8-8-4v-6" stroke="#9cbccb" stroke-width="2" fill="none"/>
+    <text x="312" y="246" class="lbm">4,7 kΩ nach 3,3 V</text>
+    <rect x="420" y="260" width="120" height="24" rx="12" fill="#b9c4cc"/>
+    <text x="480" y="277" text-anchor="middle" style="font:600 12px Barlow,sans-serif;fill:#04111c">DS18B20</text>
+    <text x="420" y="306" class="lbm">Rot 3,3 V · Schwarz GND</text>
+    <text x="420" y="322" class="lbm">Gelb Daten</text>
+   </svg>
+   <figcaption>Die GPIO-Nummern sind Vorschläge und werden in der Firmware frei einstellbar.</figcaption>
+  </figure>
+  <div>
+   <table>
+    <thead><tr><th>Anschluss</th><th>Pin</th><th>Hinweis</th></tr></thead>
+    <tbody id="pinRows"></tbody>
+   </table>
+   <div class="note"><b>Nur 3,3 V an die Zelle.</b> Kein 12 V und kein 5 V an die Elektroden. Bei 3,3 V und 1 kΩ fließen höchstens ca. 3 mA, und das nur wenige Millisekunden pro Messung.</div>
+   <p id="varText"></p>
+  </div>
+ </div>
+</div></section>
+
+<section id="einbau"><div class="w step" style="border:0;padding:0 20px">
+ <div>
+  <h2>Einbau im Technikbecken</h2>
+  <ol class="do">
+   <li>Zelle <b>senkrecht</b> mit Saugnapfhalter oder Kabelbinder an einer Kammerwand befestigen, in einer Zone mit <b>guter Strömung</b>, aber nicht direkt im Blasenstrom des Abschäumers.</li>
+   <li>Beide Rohrenden offen lassen und vollständig unter Wasser. Senkrecht steigen Luftblasen von selbst nach oben heraus.</li>
+   <li>Die Kabelseite zeigt nach oben, der Kabelaustritt liegt mindestens 3 cm unter der Wasseroberfläche, damit bei schwankendem Pegel immer beide Elektroden nass sind.</li>
+   <li>Den DS18B20 direkt daneben befestigen.</li>
+   <li>Kabel mit <b>Tropfschlaufe</b> zum Automaten führen, damit kein Wasser am Kabel entlang in die Elektronik läuft.</li>
+   <li>Nicht in die Kammer der Rückförderpumpe hängen, wenn der Pegel dort bei Nachfüllpausen stark sinkt.</li>
+  </ol>
+ </div>
+ <figure>
+  <svg viewBox="0 0 560 340" role="img" aria-label="Technikbecken im Schnitt: Zelle senkrecht in der Strömung unter Wasser, DS18B20 daneben, Kabel mit Tropfschlaufe zum Automaten">
+   <rect width="560" height="340" rx="16" fill="#04111c"/>
+   <path d="M30 70v240h420V70" fill="none" stroke="#cfe6ee" stroke-opacity=".7" stroke-width="4"/>
+   <rect x="32" y="110" width="416" height="198" fill="#0f4d6b" fill-opacity=".8"/>
+   <path d="M32 110q26-8 52 0t52 0 52 0 52 0 52 0 52 0 52 0 52 0" stroke="#5ee0ff" stroke-opacity=".6" fill="none"/>
+   <path d="M170 70v238" stroke="#cfe6ee" stroke-opacity=".5" stroke-width="3"/>
+   <text x="100" y="94" text-anchor="middle" class="lbm">Abschäumer</text>
+   <rect x="70" y="140" width="60" height="150" rx="8" fill="#2c4a5e"/>
+   <g fill="#cfe6ee" fill-opacity=".5"><circle cx="90" cy="170" r="4"/><circle cx="108" cy="200" r="3"/><circle cx="96" cy="230" r="4"/></g>
+   <!-- cell -->
+   <rect x="250" y="150" width="26" height="110" rx="6" fill="#cfe6ee" fill-opacity=".25" stroke="#cfe6ee"/>
+   <rect x="246" y="172" width="34" height="6" fill="#2b2f33"/><rect x="246" y="222" width="34" height="6" fill="#2b2f33"/>
+   <rect x="292" y="160" width="10" height="80" rx="5" fill="#b9c4cc"/>
+   <path d="M210 200h30M210 230h30" stroke="#5ee0ff" stroke-width="2" marker-end="url(#arr)"/>
+   <text x="200" y="270" class="lbi">Strömung</text>
+   <path d="M263 150C263 40 330 40 330 100s70 20 150-20" stroke="#ff8a5c" stroke-width="3" fill="none"/>
+   <path d="M297 160C297 70 340 60 340 110s70 10 140-26" stroke="#9cbccb" stroke-width="3" fill="none"/>
+   <text x="345" y="140" class="lbm">Tropfschlaufe</text>
+   <rect x="470" y="50" width="76" height="60" rx="10" fill="#16324a" stroke="#5ee0ff"/>
+   <text x="508" y="78" text-anchor="middle" class="lbl">Automat</text>
+   <text x="508" y="96" text-anchor="middle" class="lbm">trocken</text>
+   <path d="M232 110v38" stroke="#ffe27a" stroke-dasharray="3 3"/>
+   <text x="236" y="134" class="lbm" style="font-size:11px">≥ 3 cm</text>
+   <text x="300" y="300" class="lbm">Rohr senkrecht, beide Enden offen</text>
+  </svg>
+  <figcaption>Senkrecht in der Strömung, immer komplett unter Wasser, Elektronik oben und trocken.</figcaption>
+ </figure>
+</div></section>
+
+<section id="kalibrieren"><div class="w">
+ <h2>Kalibrieren mit dem Refraktometer</h2>
+ <p>Die Zelle misst nur einen Widerstand. Welche Salinität das ist, lernt die Firmware aus einem Vergleichswert. Das geht, sobald die Firmware für den Sensor gebaut ist.</p>
+ <div class="pins">
+  <ol class="chk">
+   <li><b>1.</b> Zelle mindestens <b>1 Stunde</b> im Becken lassen, damit Temperatur und Elektroden ruhig sind.</li>
+   <li><b>2.</b> Refraktometer mit Kalibrierflüssigkeit oder Osmosewasser nullen und dann Beckenwasser messen, z.B. <b>35 ‰</b>.</li>
+   <li><b>3.</b> In der App beim Sensor auf <b>„Kalibrieren“</b> tippen und den Wert eingeben. Die Firmware merkt sich daraus den Faktor der Zelle.</li>
+   <li><b>4.</b> Am nächsten Tag noch einmal mit dem Refraktometer vergleichen. Liegt die Anzeige daneben, einfach erneut kalibrieren.</li>
+  </ol>
+  <div>
+   <div class="note ok"><b>Genauer geht es</b> mit Kalibrierlösung <b>53 mS/cm</b> (≈ 10 €). Zelle abspülen, in die Lösung stellen, „53 mS/cm“ eintragen. Das ist unabhängig vom Ablesefehler des Refraktometers.</div>
+   <p>Die Temperatur rechnet die Firmware über den DS18B20 auf 25 °C um, denn der Leitwert steigt um etwa <b>2 % pro °C</b>. Ohne Fühler würde ein Grad Temperaturänderung wie rund 0,7 ‰ Salzänderung aussehen.</p>
+  </div>
+ </div>
+</div></section>
+
+<section id="pflege"><div class="w">
+ <h2>Pflege: alle 4–6 Wochen kurz reinigen</h2>
+ <p>Belag und Kalk auf den Elektroden lassen den Wert langsam wegdriften. So bleibt die Zelle genau:</p>
+ <ul class="chk">
+  <li><b>Reinigen:</b> Zelle herausnehmen, mit einer Pfeifenputzer-Bürste durch das Rohr fahren. Kalk mit Essig oder Zitronensäure lösen, danach gut mit Osmosewasser spülen.</li>
+  <li><b>Nachkalibrieren:</b> Nach jeder Reinigung einmal mit dem Refraktometer vergleichen.</li>
+  <li><b>Kontrollieren:</b> Epoxid auf Risse prüfen. Wird der Wert plötzlich sprunghaft oder sehr niedrig, ist meist ein Kabel nass geworden.</li>
+  <li><b>Lebensdauer:</b> Graphit verbraucht sich durch die Wechselspannung kaum. Die Zelle sollte viele Monate halten, eine Erfahrung im Dauerbetrieb habe ich dazu aber noch nicht.</li>
+ </ul>
+ <div class="note"><b>Noch nicht gebaut:</b> Die Firmware für den Sensor (Messung, Kalibrierung, Anzeige in der App, Alarm) folgt, sobald feststeht, ob er in den Plankton-Automaten oder als eigenes Gerät kommt. Die Werte für Widerstand und Genauigkeit sind berechnet und noch nicht an einer echten Zelle gemessen.</div>
+</div></section>
+</main>
+
+<footer><div class="w">Bauanleitung für den Frostfutter-/Plankton-Automaten · Elektrische Arbeiten nur mit Kleinspannung (3,3 V), Netzteil und 230-V-Teile weit weg vom Wasser.</div></footer>
+
+<script>
+{
+ const V={
+  pl:{t:'ESP32 (Plankton)',a:32,m:34,b:33,s:27,txt:'Im Plankton-Automaten sind GPIO 34/35 frei, weil er keine NTC-Fühler hat. 3,3 V und GND nimmst du von der Stiftleiste des ESP32. Die Zelle hat dann eine Verbindung zur Masse des Automaten; deshalb schaltet die Firmware die Pins zwischen den Messungen hochohmig, damit sich Zelle und eine pH-Sonde im selben Wasser nicht stören.',
+   rows:[['Elektrode A über 1 kΩ','GPIO 32','Ausgang, wechselt mit B'],['Messpunkt (zwischen 1 kΩ und A)','GPIO 34','nur Eingang, ADC1'],['Elektrode B','GPIO 33','Ausgang'],['DS18B20 Daten (gelb)','GPIO 27','4,7 kΩ nach 3,3 V'],['DS18B20 rot / schwarz','3,3 V / GND','']]},
+  c3:{t:'ESP32-C3 Super Mini',a:5,m:3,b:6,s:4,txt:'Als eigenes Gerät sitzt der ESP32-C3 an einem eigenen USB-Netzteil. Er ist damit von allen anderen Geräten im Becken elektrisch getrennt, das ist für die Messung ideal. Er meldet sich per WLAN und erscheint als eigene Kachel in der App. GPIO 2, 8 und 9 bitte frei lassen, das sind Boot-Pins.',
+   rows:[['Elektrode A über 1 kΩ','GPIO 5','Ausgang, wechselt mit B'],['Messpunkt (zwischen 1 kΩ und A)','GPIO 3','ADC1'],['Elektrode B','GPIO 6','Ausgang'],['DS18B20 Daten (gelb)','GPIO 4','4,7 kΩ nach 3,3 V'],['DS18B20 rot / schwarz','3V3 / GND','']]}
+ };
+ const $=i=>document.getElementById(i);
+ const show=k=>{
+  const v=V[k];
+  $('sTitle').textContent=v.t;$('sA').textContent='GPIO '+v.a;$('sM').textContent='GPIO '+v.m;$('sB').textContent='GPIO '+v.b;$('sT').textContent='GPIO '+v.s;
+  $('pinRows').innerHTML=v.rows.map(r=>'<tr><td>'+r[0]+'</td><td><b>'+r[1]+'</b></td><td>'+r[2]+'</td></tr>').join('');
+  $('varText').textContent=v.txt;
+  $('vPl').setAttribute('aria-pressed',k==='pl');$('vC3').setAttribute('aria-pressed',k==='c3');
+ };
+ $('vPl').addEventListener('click',()=>show('pl'));
+ $('vC3').addEventListener('click',()=>show('c3'));
+ show('pl');
+}
+</script>
+</body>
+</html>
