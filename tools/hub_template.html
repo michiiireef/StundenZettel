@@ -29,7 +29,7 @@
 .hubfoot{margin-top:30px;display:grid;gap:10px}.hubfoot .row{margin-top:6px}
 .ptitle .hback{background:none;border:0;color:var(--acc);font-size:34px;line-height:1;padding:0 12px 0 0;cursor:pointer;vertical-align:-3px}
 .devs .jb .pi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(160deg,#0e5a7a,#062a3d);color:#8fe8ff}.devs .jb .pi svg{width:28px;height:28px}
-.devs .au .pi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center}.devs .au .pi svg{width:28px;height:28px}
+.devs .au img.rm{object-fit:cover;border-radius:13px}.devs .au .pi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center}.devs .au .pi svg{width:28px;height:28px}
 .devs .jb{border-color:rgba(122,220,255,.25)}
 .pbig{display:flex;align-items:center;gap:14px;margin-bottom:6px}.pbig .pi{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(160deg,#0e5a7a,#062a3d);color:#8fe8ff;flex:0 0 auto}.pbig .pi svg{width:34px;height:34px}
 .pbig b{font-size:20px;display:block}.pbig .st{font-size:14px;color:var(--mut)}.pbig .st.ok{color:var(--ok)}.pbig .st.bad{color:var(--bad)}.pbig .st.warn{color:var(--warn)}
@@ -181,9 +181,12 @@ function ctlDraw(){const a=D.aqs.find(x=>x.id==aqC);if(!a){show('hub');return}$(
  const ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
  $('#cDevs').innerHTML=ff.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`).join('')
   +jb.map(d=>`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`).join('')
-  +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div><div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
+  +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)">${isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
   +(ds.length?'':`<button class="none" onclick="aqEdit('${a.id}')">+ Gerät hinzufügen</button>`);
  hubLive(1);jbLive()}
+const ICON_RM='{{ICON_RM}}';
+// ReefManager-Geräte (KH-/PO4-Messgerät, Temperatur-/Behälter-Steuerung): Logo, auch wenn das Gerät gerade offline ist
+const isRM=d=>{const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);return (r&&(r.kind=='reefmanager'||r.kind=='multimate'))||d.rk=='reefmanager'||d.rk=='multimate'};
 const REEFI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21v-7M12 14c0-3-3-4-3-7M12 14c0-3 3-4 3-7M9 7V4M15 7V4M12 17c-3 0-5-2-6-4M12 17c3 0 5-2 6-4"/></svg>';
 function hubLive(){$('#clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(curTab!='hub'&&curTab!='ctl')return;
  D.aqs.forEach(a=>{let al=0,lo=0,off=0;a.devs.map(dev).filter(isFF).forEach(d=>{const e=$('#ds-'+ue(d.url))||{},n2=$('#dn-'+ue(d.url))||{};

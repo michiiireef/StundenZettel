@@ -78,11 +78,17 @@ object Reef {
         val p = Prefs(ctx)
         val devs = p.savedDevices
         val res = JSONArray()
+        var changed = false
         for (i in 0 until devs.length()) {
             val d = devs.getJSONObject(i)
             if (d.optString("kind") == "ff" || d.optString("kind") == "jebao") continue
-            res.put(read(d.optString("name"), d.optString("url")))
+            val r = read(d.optString("name"), d.optString("url"))
+            res.put(r)
+            // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)
+            val k = r.optString("kind")
+            if (k != "web" && d.optString("rk") != k) { d.put("rk", k); changed = true }
         }
+        if (changed) p.savedDevices = devs
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()
         p.reefJson = s
         return s

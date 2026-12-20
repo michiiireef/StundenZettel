@@ -12,6 +12,8 @@ icons = [m.split(')SVG"')[0] for m in src.split('R"SVG(')[1:3]]
 uri = lambda s: 'data:image/svg+xml;base64,' + base64.b64encode(s.encode()).decode()
 t = (root / 'tools' / 'hub_template.html').read_text(encoding='utf-8')
 t = t.replace('{{CSS}}', css).replace('{{SEA}}', sea).replace('{{ICON_FF}}', uri(icons[0])).replace('{{ICON_PL}}', uri(icons[1]))
+rm = 'data:image/jpeg;base64,' + base64.b64encode((root / 'tools' / 'reefmanager_icon.jpg').read_bytes()).decode()
+t = t.replace('{{ICON_RM}}', rm)
 assert '{{' not in t
 (root / 'android' / 'app' / 'src' / 'main' / 'assets' / 'hub.html').write_text(t, encoding='utf-8')
 print('hub.html geschrieben,', len(t), 'Bytes')
