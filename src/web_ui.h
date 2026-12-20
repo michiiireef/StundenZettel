@@ -184,6 +184,11 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.adv>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;list-style:none;padding:4px 0}details.adv>summary::before{content:'▸ ';display:inline-block;transition:transform .2s}details.adv[open]>summary::before{transform:rotate(90deg)}details.adv>summary::-webkit-details-marker{display:none}
 .flash{animation:flash 1.8s}@keyframes flash{0%,40%{box-shadow:0 0 0 2px var(--acc),0 0 24px rgba(53,214,255,.5);border-radius:12px}100%{box-shadow:none}}
 .ssn{min-width:22px;color:var(--mut);font-size:.85em;text-align:right}.ssx{padding:6px 10px!important;min-width:0!important;flex:0 0 auto}.ssched{padding:10px 0;border-bottom:1px solid var(--line)}.ssched:last-child{border:0}.ssr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ssr input[type=time]{flex:1}.ssr .in{flex:1}.ssr select{flex:1}
+.kb{margin-left:auto;background:none;border:0;color:var(--mut);font-size:22px;line-height:1;padding:2px 8px;border-radius:10px;cursor:pointer}.kb:active,.kb:hover{background:rgba(255,255,255,.08);color:var(--txt)}
+.hero{position:relative}.kbh{position:absolute;top:10px;right:10px}
+#kbm{position:fixed;z-index:60;min-width:220px;background:rgba(6,28,42,.97);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.55);display:none}
+#kbm.open{display:block}#kbm button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--txt);padding:11px 12px;border-radius:10px;font-size:14px;cursor:pointer}#kbm button:hover,#kbm button:active{background:rgba(53,214,255,.12)}
+#kbm .kbt{color:var(--mut);font-size:12px;padding:6px 12px 4px}
 </style></head><body><div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf0ff"/><stop offset="1" stop-color="#0aa6c9"/></linearGradient></defs></svg>
 <header><h1><img src="/icon.svg" alt="">Frostfutter</h1><span id="clock"></span><span class="dot" id="conn" title="Verbindung"></span></header>
@@ -193,9 +198,10 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 <div class="warnbox" id="reboot">Einige Änderungen (Pins/WLAN/PWM-Frequenz) werden erst nach einem Neustart aktiv. <button class="b p" onclick="cmd({cmd:'reboot'});toast('Neustart...')">Jetzt neu starten</button></div>
 
 <!-- ============================================================ ÜBERSICHT -->
+<div id="kbm" onclick="event.stopPropagation()"></div>
 <section id="t-home" class="act">
 <div class="hero-grid">
- <div class="card hero">
+ <div class="card hero"><button class="kb kbh" onclick="kbOpen(event,'feed')" title="Einstellungen" aria-label="Einstellungen">⋮</button>
   <div class="ringwrap">
    <svg class="ring" viewBox="0 0 230 230"><circle class="rbg" cx="115" cy="115" r="105"/><circle class="rfg" id="feedRing" cx="115" cy="115" r="105"/></svg>
    <button class="feedbtn" id="feedBtn" onclick="feed()"><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 10-6 14-2l4-3v10l-4-3c-4 4-11 3-14-2z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></svg><b id="feedLbl">Füttern</b><small id="feedMl">– ml</small></button>
@@ -208,7 +214,7 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
  </div>
  <div>
   <div class="card">
-   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat <span class="badge" id="resB"></span></h2>
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg>Futtervorrat <span class="badge" id="resB"></span><button class="kb" onclick="kbOpen(event,'res')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
    <div class="res" id="resBox">
     <div class="ringwrap"><svg class="ring" viewBox="0 0 120 120"><circle class="rbg" cx="60" cy="60" r="50"/><circle class="rfg" id="resRing" cx="60" cy="60" r="50"/></svg><div class="rc"><b id="resPct">–</b><span class="mut">voll</span></div></div>
     <div style="flex:1"><div class="big"><span id="resV">–</span><span class="mut" style="font-size:14px"> / <span id="resC">–</span> ml</span></div>
@@ -218,19 +224,19 @@ details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
    <div class="btns"><button class="b" onclick="refill()">Nachgefüllt</button></div>
   </div>
   <div class="card">
-   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperaturen</h2>
+   <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Temperaturen<button class="kb" onclick="kbOpen(event,'temp')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
    <div class="temps" id="temps"></div>
    <div class="mut" id="thermoS" style="margin-top:8px"></div>
   </div>
  </div>
 </div>
 <div class="card" id="reefCard" style="display:none">
- <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 13c-3.5 0-5.5-2.5-5.5-6.5M12 13c3.5 0 5.5-2.5 5.5-6.5M6.5 6.5V3.5M17.5 6.5V3.5M12 9V3"/></svg>Weitere Geräte <span class="badge" id="reefB"></span></h2>
+ <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 13c-3.5 0-5.5-2.5-5.5-6.5M12 13c3.5 0 5.5-2.5 5.5-6.5M6.5 6.5V3.5M17.5 6.5V3.5M12 9V3"/></svg>Weitere Geräte <span class="badge" id="reefB"></span><button class="kb" onclick="kbOpen(event,'reef')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
  <div class="temps" id="reefT"></div>
  <div class="mut" id="reefS" style="margin-top:8px"></div>
 </div>
 <div class="card">
- <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Antriebe</h2>
+ <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Antriebe<button class="kb" onclick="kbOpen(event,'drive')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
  <div class="drives">
   <div class="drive"><svg class="ic spin" id="stirIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg><span class="mut">Rührer</span><b id="stirV">0 %</b><div class="mbar"><i id="stirBar"></i></div></div>
   <div class="drive"><svg class="ic flow" id="pumpIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></svg><span class="mut">Dosierpumpe</span><b id="pumpV">0 %</b><div class="mbar"><i id="pumpBar"></i></div></div>
@@ -921,6 +927,23 @@ function mFind(q){const r=$('#mRes');q=q.trim().toLowerCase();if(!q){r.innerHTML
  hits.forEach(e=>{const b=document.createElement('button');b.className='mhit';b.innerHTML=`<b>${escH(e.t)}</b><small>${escH(e.s)}</small>`;
   b.onclick=ev=>{ev.stopPropagation();$('#mSearch').value='';mFind('');show(e.tab);const d=e.el.closest('details');if(d)d.open=true;
    setTimeout(()=>{e.el.scrollIntoView({block:'center',behavior:'smooth'});e.el.classList.add('flash');setTimeout(()=>e.el.classList.remove('flash'),1800)},80)};r.appendChild(b)})}
+
+// ---------- ⋮-Menüs der Übersicht: direkt zu den passenden Einstellungen springen
+const GOTO={res:'[data-k="dose.reservoirMl"]',sched:'#schedList',dose:'[data-k="dose.preStirSec"]',t1:'#ntcT0',t2:'#ntcT1',ntc:'#ntcList',cool:'[data-k="cool.enabled"]',
+ fan:'[data-k="fan.base"]',emerg:'[data-k="emerg.enabled"]',range:'#t-range .card',stir:'[data-k="stir.mode"]',stirsched:'#stirSchedList',pump:'#t-pump .card',led:'#t-led .card'};
+const KBM={feed:['Füttern',[['Dosierung & Vorrühren','dose'],['Fütterungszeiten','sched']]],
+ res:['Futtervorrat',[['Behälter & Warnschwelle','res'],['Fütterungszeiten','sched']]],
+ temp:['Temperaturen',[['Fühler & Kalibrierung','ntc'],['Kühlung (Peltier)','cool'],['Lüfter','fan'],['Notfall-Alarm','emerg']]],
+ reef:['Weitere Geräte',[['Farbbereiche KH / PO₄ / pH','range']]],
+ drive:['Antriebe',[['Rührer Automatik','stir'],['Rührer-Zeitplan','stirsched'],['Pumpe kalibrieren','pump']]]};
+function goTo(k){const sel=GOTO[k]||k;const el=$(sel);if(!el)return;const sec=el.closest('section');if(sec)show(sec.id.slice(2));const d=el.closest('details');if(d)d.open=true;
+ const tgt=el.closest('.row')||el.closest('.card')||el;setTimeout(()=>{tgt.scrollIntoView({block:'center',behavior:'smooth'});tgt.classList.add('flash');setTimeout(()=>tgt.classList.remove('flash'),1800)},120)}
+function kbOpen(ev,k){ev.stopPropagation();const m=$('#kbm'),def=KBM[k];if(!def)return;
+ m.innerHTML=`<div class="kbt">${def[0]} – Einstellungen</div>`+def[1].map(([t,g])=>`<button onclick="kbClose();goTo('${g}')">${t}</button>`).join('');
+ m.classList.add('open');kbY=scrollY;const b=ev.currentTarget.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(innerWidth-w-8,b.right-w))+'px';m.style.top=(b.bottom+h+8>innerHeight?Math.max(8,b.top-h-4):b.bottom+4)+'px'}
+function kbClose(){$('#kbm').classList.remove('open')}
+let kbY=0;document.addEventListener('click',kbClose);addEventListener('scroll',()=>{if(Math.abs(scrollY-kbY)>40)kbClose()},{passive:true});
 // ---------- Notfall: Banner und Sirene (solange die Seite offen ist)
 let emAud=null,emOsc=null,emTimer=null,emMuted=false;
 function emergSound(on){if(on&&!emTimer){try{emAud=emAud||new (window.AudioContext||window.webkitAudioContext)();emAud.resume&&emAud.resume();
@@ -946,9 +969,10 @@ function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffB
 function bgSet(){lss('ffGlass',$('#glass').value);lss('ffBgDim',$('#bgDim').value);lss('ffBgBlur',$('#bgBlur').value);lss('ffBgSea',$('#bgSea').checked?'1':'0');bgApply()}
 function bgClear(){lss('ffBg',null);bgApply();toast('Standard-Hintergrund')}
 function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const img=new Image();
- img.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
-  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);let q=.82,d=cv.toDataURL('image/jpeg',q);while(d.length>1.5e6&&q>.35){q-=.1;d=cv.toDataURL('image/jpeg',q)}
-  if(lss('ffBg',d)){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher des Browsers')};
+ img.onload=()=>{const M=2560,k=Math.min(1,M/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  {const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,cv.width,cv.height)}URL.revokeObjectURL(img.src);let q=.92,d=cv.toDataURL('image/jpeg',q);while(d.length>3.6e6&&q>.4){q-=.08;d=cv.toDataURL('image/jpeg',q)}
+  let ok=lss('ffBg',d);while(!ok&&q>.4){q-=.12;d=cv.toDataURL('image/jpeg',q);ok=lss('ffBg',d)}
+  if(ok){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher des Browsers')};
  img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
 bgApply();
 if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.display='';

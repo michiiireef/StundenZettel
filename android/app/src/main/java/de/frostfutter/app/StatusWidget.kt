@@ -121,9 +121,17 @@ class StatusWidget : AppWidgetProvider() {
         private val RING_KEYS = listOf("res", "t1", "t2", "cool", "fan")
 
         /** Kreis in Slot i setzen (als Bild in voller Auflösung). */
-        private fun setRing(ctx: Context, v: RemoteViews, id: Int, i: Int, label: String, ring: WidgetRings.Ring, keep: MutableSet<String>) {
+        private fun setRing(ctx: Context, v: RemoteViews, id: Int, i: Int, rkey: String, label: String, ring: WidgetRings.Ring, keep: MutableSet<String>) {
             val (box, img, lab) = RING_IDS[i]
             v.setViewVisibility(box, View.VISIBLE)
+            // Antippen: App öffnen und zu den passenden Einstellungen springen
+            val key = rkey
+            run {
+                val open = Intent(ctx, MainActivity::class.java).putExtra("goto", key)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                v.setOnClickPendingIntent(box, PendingIntent.getActivity(ctx, 20 + RING_KEYS.indexOf(key), open,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
             v.setTextViewText(lab, label)
             val name = "r${id}_${i}_${Integer.toHexString((ring.toString() + ctx.resources.displayMetrics.density).hashCode())}.png"
             val uri = runCatching {
@@ -160,7 +168,7 @@ class StatusWidget : AppWidgetProvider() {
                 v.setProgressBar(R.id.bar, 100, 0, false)
                 val labels = mapOf("res" to "Vorrat", "t1" to "Kältekammer", "t2" to "Warmseite", "cool" to "Kühlung", "fan" to "Lüfter")
                 ringKeys.forEachIndexed { i, k ->
-                    setRing(ctx, v, id, i, labels[k] ?: k, WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", ""), keep)
+                    setRing(ctx, v, id, i, k, labels[k] ?: k, WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", ""), keep)
                 }
                 return
             }
@@ -232,7 +240,7 @@ class StatusWidget : AppWidgetProvider() {
                         val ring = if (pct >= 0) WidgetRings.Ring(pct / 100f,
                             if (low) WidgetRings.CORAL else WidgetRings.CYAN, if (low) WidgetRings.ORANGE else WidgetRings.TEAL, "$pct%", fmtMl(rem))
                         else WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, fmtMl(rem), "")
-                        setRing(ctx, v, id, i, if (low) "Vorrat ⚠" else "Vorrat", ring, keep)
+                        setRing(ctx, v, id, i, k, if (low) "Vorrat ⚠" else "Vorrat", ring, keep)
                     }
                     "t1", "t2" -> {
                         val idx = if (k == "t1") 0 else 1
@@ -260,7 +268,7 @@ class StatusWidget : AppWidgetProvider() {
                                 WidgetRings.Ring(((t - 20f) / (hot - 10f)), a, b, String.format(de, "%.1f", t), "°C")
                             }
                         }
-                        setRing(ctx, v, id, i, name, ring, keep)
+                        setRing(ctx, v, id, i, k, name, ring, keep)
                     }
                     "cool" -> {
                         val ring = if (!cool.optBoolean("enabled")) WidgetRings.Ring(0f, WidgetRings.GREY, WidgetRings.GREY, "aus", "")
@@ -269,13 +277,13 @@ class StatusWidget : AppWidgetProvider() {
                             val pw = cool.optDouble("pwr", 0.0).roundToInt()
                             WidgetRings.Ring(pw / 100f, WidgetRings.BLUE, WidgetRings.ICE, "$pw%", "Leistung")
                         }
-                        setRing(ctx, v, id, i, "Kühlung", ring, keep)
+                        setRing(ctx, v, id, i, k, "Kühlung", ring, keep)
                     }
                     "fan" -> {
                         val ring = if (fp < 0) WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "–", "")
                         else WidgetRings.Ring(fp.toFloat() / 100f, WidgetRings.TEAL, WidgetRings.CYAN, "${fp.roundToInt()}%",
                             if (rpm >= 0) "$rpm U/min" else "")
-                        setRing(ctx, v, id, i, "Lüfter", ring, keep)
+                        setRing(ctx, v, id, i, k, "Lüfter", ring, keep)
                     }
                 }
             }

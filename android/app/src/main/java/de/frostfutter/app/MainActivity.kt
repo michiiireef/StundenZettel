@@ -46,12 +46,31 @@ class MainActivity : Activity() {
     private var currentBase: String? = null
     private lateinit var bleSetup: BleSetup
 
+    /** Sprungziel aus dem Widget (z.B. "res" = Futtervorrat-Einstellungen) */
+    private var pendingGoto: String? = null
+
+    private fun runGoto() {
+        val g = pendingGoto ?: return
+        if (!Regex("^[a-z0-9]{1,12}$").matches(g)) { pendingGoto = null; return }
+        val u = web.url ?: return
+        if (!u.startsWith("http") && !u.startsWith("file")) return
+        pendingGoto = null
+        web.evaluateJavascript("setTimeout(function(){window.goTo&&goTo('$g')},700)", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("goto")?.let { pendingGoto = it; runGoto() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         window.statusBarColor = Color.parseColor("#020D16")
         window.navigationBarColor = Color.parseColor("#020D16")
         prefs = Prefs(this)
+        pendingGoto = intent?.getStringExtra("goto")
 
         web = findViewById(R.id.web)
         setup = findViewById(R.id.setup)
@@ -141,6 +160,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 loading.visibility = View.GONE
+                runGoto()
                 // Einmal pro App-Start nachsehen, ob die App eine neuere Firmware mitbringt
                 if (!fwAsked && url.startsWith("http")) {
                     fwAsked = true
