@@ -308,6 +308,20 @@ class MainActivity : Activity() {
                 val a = prefs.savedDevices
                 return (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("url") == url && it.optString("kind") == "jebao" }
             }
+            /** product_key der Pumpe (Modell). Fehlt er (per IP hinzugefügt), die Pumpe direkt fragen und merken. Nicht auf dem UI-Thread. */
+            private fun jbPk(d: org.json.JSONObject): String {
+                d.optString("pk").takeIf { it.length == 32 }?.let { return it }
+                val url = d.optString("url")
+                val pk = Jebao.probe(this@MainActivity, Jebao.ipOf(url))?.optString("pk")?.takeIf { it.length == 32 } ?: return ""
+                ui.post {
+                    val a = prefs.savedDevices
+                    for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) a.getJSONObject(i).put("pk", pk)
+                    prefs.savedDevices = a
+                }
+                d.put("pk", pk)
+                return pk
+            }
+
             private fun jsCall(fn: String, arg: String) = ui.post { web.evaluateJavascript("window.$fn&&$fn($arg)", null) }
 
             @android.webkit.JavascriptInterface
@@ -337,14 +351,14 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun jebaoDescribe(url: String) {
                 val d = jbDev(url) ?: return
-                io.execute { jsCall("jebaoDesc", org.json.JSONObject.quote(url) + "," + Jebao.describe(this@MainActivity, d.optString("pk")).toString()) }
+                io.execute { jsCall("jebaoDesc", org.json.JSONObject.quote(url) + "," + Jebao.describe(this@MainActivity, jbPk(d)).put("pk", d.optString("pk")).toString()) }
             }
 
             @android.webkit.JavascriptInterface
             fun jebaoRead(url: String) {
                 val d = jbDev(url) ?: return
                 io.execute {
-                    val r = Jebao.read(this@MainActivity, Jebao.ipOf(url), d.optString("pk"))
+                    val r = Jebao.read(this@MainActivity, Jebao.ipOf(url), jbPk(d))
                     jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
                 }
             }
@@ -356,7 +370,7 @@ class MainActivity : Activity() {
                 if (l.isEmpty()) return
                 io.execute {
                     val pool = Executors.newFixedThreadPool(minOf(4, l.size))
-                    val f = l.map { d -> d.optString("url") to pool.submit<org.json.JSONObject> { Jebao.read(this@MainActivity, Jebao.ipOf(d.optString("url")), d.optString("pk")) } }
+                    val f = l.map { d -> d.optString("url") to pool.submit<org.json.JSONObject> { Jebao.read(this@MainActivity, Jebao.ipOf(d.optString("url")), jbPk(d)) } }
                     val o = org.json.JSONObject()
                     for ((u, x) in f) o.put(u, runCatching { x.get() }.getOrElse { org.json.JSONObject().put("ok", false) })
                     pool.shutdown()
@@ -369,8 +383,11 @@ class MainActivity : Activity() {
                 val d = jbDev(url) ?: return
                 val ch = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
                 io.execute {
-                    val r = Jebao.write(this@MainActivity, Jebao.ipOf(url), d.optString("pk"), ch)
+                    val r = Jebao.write(this@MainActivity, Jebao.ipOf(url), jbPk(d), ch)
                     jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
+                    if (r.optBoolean("ok") && (r.optJSONArray("miss")?.length() ?: 0) > 0) ui.post {
+                        web.evaluateJavascript("window.hubToast&&hubToast('Die Pumpe hat den Wert nicht übernommen')", null)
+                    }
                     if (!r.optBoolean("ok")) ui.post { web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote("Pumpe: " + r.optString("err")) + ")", null) }
                 }
             }

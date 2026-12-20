@@ -46,6 +46,11 @@ object Jebao {
     class Schema(val pk: String, val name: String, val attrs: List<Attr>) {
         val writable = attrs.filter { it.writable }
         fun byName(n: String) = attrs.firstOrNull { it.name == n }
+        // Bit-Gruppe am Anfang: reichen die Bits ab Byte 0 über Bit 7 hinaus, bilden die ersten
+        // [groupWidth] Bytes EINE große Zahl (Big-Endian) – Bit 0 liegt dann im LETZTEN Byte der Gruppe.
+        private val groupEnd = attrs.filter { it.bitUnit && it.byteOff == 0 }.maxOfOrNull { it.bitOff + it.len } ?: 0
+        val swapped = groupEnd > 7
+        val groupWidth = if (groupEnd == 0) 0 else if (groupEnd <= 7) 1 else maxOf(2, (groupEnd + 7) / 8)
     }
 
     fun parseSchema(j: JSONObject): Schema {
@@ -176,6 +181,26 @@ object Jebao {
         return out
     }
 
+    /** Eine bekannte IP direkt fragen (für per IP hinzugefügte Pumpen): {ip, pk, mac, did} oder null */
+    fun probe(ctx: Context, ip: String, ms: Int = 2500): JSONObject? = try {
+        DatagramSocket().use { s ->
+            runCatching { Net.wifiNetwork(ctx)?.bindSocket(s) }
+            s.soTimeout = 500
+            val req = frame(0x0003)
+            val end = System.currentTimeMillis() + ms
+            val buf = ByteArray(1024)
+            var res: JSONObject? = null
+            while (res == null && System.currentTimeMillis() < end) {
+                s.send(DatagramPacket(req, req.size, InetAddress.getByName(ip), UDP_PORT))
+                val p = DatagramPacket(buf, buf.size)
+                try { s.receive(p) } catch (e: SocketTimeoutException) { continue }
+                val f = decode(p.data, p.length) ?: continue
+                if (f.cmd == 0x0004) res = parseDiscovery(f.payload).put("ip", ip)
+            }
+            res
+        }
+    } catch (_: Exception) { null }
+
     /** Antwort der Suche: Felder mit 2-Byte-Länge (did, mac, wifi-Version, product_key, …). */
     private fun parseDiscovery(p: ByteArray): JSONObject {
         val o = JSONObject()
@@ -227,10 +252,10 @@ object Jebao {
             return p.copyOfRange(1, p.size)
         }
 
-        fun control(p0: ByteArray) {
+        fun control(p0: ByteArray): ByteArray {
             seq++
             send(0x0093, byteArrayOf((seq shr 24).toByte(), (seq shr 16).toByte(), (seq shr 8).toByte(), seq.toByte()) + p0)
-            expect(0x0094)
+            return expect(0x0094).payload
         }
 
         override fun close() { runCatching { s.close() } }
@@ -241,12 +266,16 @@ object Jebao {
         val o = JSONObject()
         for (a in sc.attrs) {
             if (a.bitUnit) {
-                val start = a.byteOff * 8 + a.bitOff
                 var v = 0
-                for (i in 0 until a.len) {
-                    val ab = start + i
-                    if (ab / 8 >= raw.size) continue
-                    v = v or (((raw[ab / 8].toInt() shr (ab % 8)) and 1) shl i)
+                if (a.byteOff == 0 && sc.swapped) {
+                    var g = 0L
+                    for (i in 0 until sc.groupWidth) g = (g shl 8) or ((raw.getOrNull(i)?.toLong() ?: 0L) and 0xFF)
+                    v = ((g shr a.bitOff) and ((1L shl a.len) - 1)).toInt()
+                } else for (i in 0 until a.len) {
+                    val lb = a.bitOff + i
+                    val idx = a.byteOff + (lb shr 3)
+                    if (idx >= raw.size) continue
+                    v = v or (((raw[idx].toInt() shr (lb and 7)) and 1) shl i)
                 }
                 if (a.type == "bool") o.put(a.name, v != 0) else o.put(a.name, v)
             } else if (a.type == "uint8" && a.byteOff < raw.size) {
@@ -262,8 +291,7 @@ object Jebao {
         val w = sc.writable
         val maxId = w.maxOf { it.id }
         val flags = ByteArray(maxId / 8 + 1)
-        val vals = ByteArray(w.maxOf { it.byteOff + if (it.bitUnit) 1 else it.len })
-        val totalBits = w.filter { it.bitUnit }.sumOf { it.len }
+        val vals = ByteArray(maxOf(sc.groupWidth, w.maxOf { it.byteOff + if (it.bitUnit) 1 else it.len }))
         for (k in ch.keys()) {
             val a = sc.byName(k) ?: continue
             if (!a.writable) continue
@@ -271,9 +299,15 @@ object Jebao {
             if (a.bitUnit) {
                 val raw = when (val v = ch.get(k)) { is Boolean -> if (v) 1 else 0; is Number -> v.toInt(); else -> v.toString().toIntOrNull() ?: 0 }
                     .coerceIn(0, (1 shl a.len) - 1)
-                for (i in 0 until a.len) {
+                if (a.byteOff == 0 && sc.swapped) {
+                    var g = 0L
+                    for (i in 0 until sc.groupWidth) g = (g shl 8) or (vals[i].toLong() and 0xFF)
+                    val mask = (1L shl a.len) - 1
+                    g = (g and (mask shl a.bitOff).inv()) or ((raw.toLong() and mask) shl a.bitOff)
+                    for (i in sc.groupWidth - 1 downTo 0) { vals[i] = (g and 0xFF).toByte(); g = g shr 8 }
+                } else for (i in 0 until a.len) {
                     val lb = a.bitOff + i
-                    val db = a.byteOff - (lb shr 3) + ((totalBits - 1) shr 3)
+                    val db = a.byteOff + (lb shr 3)
                     val bit = 1 shl (lb and 7)
                     vals[db] = (if ((raw shr i) and 1 == 1) vals[db].toInt() or bit else vals[db].toInt() and bit.inv()).toByte()
                 }
@@ -289,7 +323,7 @@ object Jebao {
     /** Status lesen: {ok, v:{Name:Wert}} oder {ok:false, err} */
     fun read(ctx: Context, ip: String, pk: String?): JSONObject = try {
         val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
-        Session(ip, ctx).use { s -> s.login(); JSONObject().put("ok", true).put("v", decode(sc, s.status())) }
+        Session(ip, ctx).use { s -> s.login(); val raw = s.status(); JSONObject().put("ok", true).put("v", decode(sc, raw)).put("len", raw.size) }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
     }
@@ -299,9 +333,15 @@ object Jebao {
         val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
         Session(ip, ctx).use { s ->
             s.login()
-            s.control(buildControl(sc, ch))
-            Thread.sleep(400)
-            JSONObject().put("ok", true).put("v", decode(sc, s.status()))
+            val p0 = buildControl(sc, ch)
+            val ack = s.control(p0)
+            Thread.sleep(600)
+            val raw = s.status()
+            val v = decode(sc, raw)
+            // übernommen? (Ein/Aus meldet die Pumpe nicht zuverlässig zurück – nicht prüfen)
+            val miss = ch.keys().asSequence().filter { it != "SwitchON" && v.has(it) && v.get(it).toString() != ch.get(it).toString().let { x -> if (ch.get(it) is Boolean) x else x.toDoubleOrNull()?.let { d -> if (d == Math.floor(d)) d.toLong().toString() else x } ?: x } }.toList()
+            JSONObject().put("ok", true).put("v", v).put("len", raw.size).put("sent", p0.size).put("ack", ack.joinToString("") { "%02x".format(it) })
+                .put("miss", JSONArray(miss))
         }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)

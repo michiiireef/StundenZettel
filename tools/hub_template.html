@@ -226,7 +226,7 @@ function jbLine(r){if(!r)return['wird abgefragt …',''];if(!r.ok)return[r.err&&
  if(fl.length)return['Störung: '+fl.map(k=>JBL[k]||k).join(', '),'bad'];if(v.FeedSwitch)return['Futterpause','warn'];if(v.SwitchON===false&&!v.Flow)return['aus',''];
  return[(v.Flow!=null?'Strömung '+v.Flow+' %':'läuft')+(v.Mode!=null?' · '+jbName('Mode',v.Mode):''),'ok']}
 function jbLive(){D.devices.filter(isJB).forEach(d=>{const e=$('#js-'+ue(d.url));if(!e)return;const[t,c]=jbLine(JB[d.url]);e.textContent=t;e.className='st '+c})}
-window.jebaoUpdate=m=>{Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
+let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
 window.jebaoDesc=(u,o)=>{JD[u]=o;if(curTab=='pump'&&u==pU)pumpDraw()};
 window.jebaoFound=list=>{jbBusy=0;const b=$('#jbScanB');b.disabled=false;b.textContent='Pumpen im WLAN suchen';const a=aqNow();
  const known=new Set(D.devices.filter(isJB).map(d=>d.url));list=(list||[]).filter(x=>!known.has('jebao://'+x.ip));
@@ -257,7 +257,7 @@ function pumpDraw(){const r=JB[pU],ds=JD[pU],[t,c]=jbLine(r);$('#pSt').textConte
  const rest=ds.attrs.filter(a=>!used.has(a.n)&&!a.f&&!/^Auto/.test(a.n)),auto=ds.attrs.filter(a=>/^Auto/.test(a.n)&&!used.has(a.n));
  $('#pMore').innerHTML=rest.map(a=>jbCtl(a,v[a.n])).join('')+(auto.length&&v.TimerON?'<div class="mut" style="margin-top:10px">Aktuell im Zeitprogramm:</div>'+auto.map(a=>jbCtl(Object.assign({},a,{w:false}),a.t=='enum'?v[a.n]:v[a.n])).join(''):'');
  const fl=jbFaults(v);$('#pFault').innerHTML=fl.length?fl.map(k=>`<div class="fault">⚠ ${escH(JBL[k]||k)}</div>`).join(''):(r&&r.ok?'<div class="mut" style="margin-top:8px">Keine Störung gemeldet.</div>':'');
- $('#pModel').textContent=(ds.model?'Modell: '+ds.model:'')+(r&&!r.ok&&r.err?' · Fehler: '+r.err:'')}
+ const w=JW[pU];$('#pModel').textContent=(ds.model?'Modell: '+ds.model:'')+(ds.pk?' ('+ds.pk.slice(0,8)+')':' (Modell nicht erkannt)')+(r&&r.len?' · Status '+r.len+' Byte':'')+(r&&!r.ok&&r.err?' · Fehler: '+r.err:'')+(w?' · Letzter Befehl: '+w.sent+' Byte, Antwort '+(w.ack||'leer')+(w.miss&&w.miss.length?', nicht übernommen: '+w.miss.join(', '):', übernommen'):'')}
 function aqName(v){aqNow().name=v.trim()||'Aquarium';save()}
 function devName(u,v){const d=dev(u);if(!d)return;d.name=v.trim()||(isFF(d)?AUTN[typ(d)]:u);A.hubRename(u,d.name)}
 function devSet(u,on){D.aqs.forEach(a=>a.devs=a.devs.filter(x=>x!=u));if(on)aqNow().devs.push(u);save();aqForm()}

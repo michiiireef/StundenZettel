@@ -29,9 +29,27 @@ class JebaoTest {
         assertEquals(0x01, p[9 + 0].toInt() and 0xFF) // Linkage-Bit 1 springt in Byte 0
     }
 
+    /** echte Aufnahme aus der Jebao-App (SwitchON = true): p0 beginnt 01 | 8 Flag-Bytes …01 | vals 00 01 */
+    @Test fun capturedSwitchOn() {
+        val p = Jebao.buildControl(sc, JSONObject().put("SwitchON", true))
+        val cap = b(1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)
+        assertArrayEquals(cap, p.copyOfRange(0, cap.size))
+        val off = Jebao.buildControl(sc, JSONObject().put("SwitchON", false))
+        assertEquals(0, off[10].toInt())
+    }
+
+    @Test fun roundTrip() {
+        val ch = JSONObject().put("SwitchON", true).put("Mode", 2).put("Linkage", 1).put("AutoMode", 4).put("Flow", 42)
+        val p = Jebao.buildControl(sc, ch)
+        val v = Jebao.decode(sc, p.copyOfRange(9, p.size) + ByteArray(1))
+        assertEquals(true, v.getBoolean("SwitchON")); assertEquals(2, v.getInt("Mode")); assertEquals(1, v.getInt("Linkage"))
+        assertEquals(4, v.getInt("AutoMode")); assertEquals(42, v.getInt("Flow"))
+    }
+
     @Test fun decode() {
         val raw = ByteArray(401)
-        raw[0] = 0b01100001; raw[1] = 0b00001010; raw[2] = 55; raw[400] = 0b10000
+        raw[1] = 0b01100001; raw[0] = 0b00001010  // Bit-Gruppe Big-Endian: Bit 0 in Byte 1
+        raw[2] = 55; raw[400] = 0b10000
         val v = Jebao.decode(sc, raw)
         assertEquals(true, v.getBoolean("SwitchON"))
         assertEquals(3, v.getInt("Mode"))
