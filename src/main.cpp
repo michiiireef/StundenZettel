@@ -29,7 +29,7 @@
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.6.3"
+#define FW_VERSION "1.6.4"
 
 // ======================================================================= Globale Objekte
 static AsyncWebServer server(80);
@@ -1129,6 +1129,8 @@ static void buildStatus() {
   co["state"] = coolState;
   co["hotTrip"] = hotTrip;
   co["set"] = cfg.coolSet;
+  co["sensor"] = cfg.coolSensor;
+  co["hotSensor"] = cfg.hotSensor;
   co["hotMax"] = cfg.hotMax;
   co["pidI"] = roundf(pidI * 10) / 10;
   d["fan"] = fanPct;

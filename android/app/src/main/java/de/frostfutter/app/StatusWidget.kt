@@ -207,7 +207,7 @@ class StatusWidget : AppWidgetProvider() {
 
             // Temperaturen (Fühler 1 und 2, Namen aus dem Gerät)
             s.optJSONArray("ntc")?.let { a ->
-                for ((idx, key) in listOf(0 to "t1", 1 to "t2")) {
+                for ((idx, key) in listOf(sensIdx(s, "t1") to "t1", sensIdx(s, "t2") to "t2")) {
                     if (idx >= a.length()) continue
                     val n = a.getJSONObject(idx)
                     if (!n.optBoolean("enabled")) continue
@@ -243,7 +243,7 @@ class StatusWidget : AppWidgetProvider() {
                         setRing(ctx, v, id, i, k, if (low) "Vorrat ⚠" else "Vorrat", ring, keep)
                     }
                     "t1", "t2" -> {
-                        val idx = if (k == "t1") 0 else 1
+                        val idx = sensIdx(s, k)
                         val n = ntc?.optJSONObject(idx)
                         val name = n?.optString("name", "Fühler ${idx + 1}")?.let { NAMES[it] ?: it } ?: "Fühler ${idx + 1}"
                         val bad = n == null || !n.optBoolean("enabled") || n.optBoolean("fault") || !n.has("t")
@@ -329,6 +329,13 @@ class StatusWidget : AppWidgetProvider() {
                 v.setTextViewText(ids.second, d.optString("name"))
                 v.setTextViewText(ids.third, if (!d.optBoolean("ok")) "offline" else sum.ifEmpty { "–" })
             }
+        }
+
+        /** Welcher Fühler ist Kältekammer (t1) bzw. Warmseite (t2)? Wie unter Kühlung zugeordnet. */
+        private fun sensIdx(s: JSONObject, key: String): Int {
+            val c = s.optJSONObject("cool")
+            return if (key == "t1") c?.optInt("sensor", 0) ?: 0
+            else (c?.optInt("hotSensor", 1) ?: 1).let { if (it < 0) 1 else it }
         }
 
         private fun fmtMl(ml: Double) =

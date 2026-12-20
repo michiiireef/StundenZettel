@@ -5,8 +5,8 @@ object WidgetItems {
     val ALL = listOf(
         "phase" to "Was der Automat gerade macht (mit Fortschritt)",
         "res" to "Futtervorrat (Kreis)",
-        "t1" to "Temperatur Fühler 1 – Kältekammer (Kreis)",
-        "t2" to "Temperatur Fühler 2 – Kühlkörper (Kreis)",
+        "t1" to "Temperatur Kältekammer (Kreis)",
+        "t2" to "Temperatur Warmseite / Kühlkörper (Kreis)",
         "cool" to "Kühlleistung Peltier (Kreis)",
         "fan" to "Lüfter (Kreis)",
         "next" to "Nächste Fütterung",
