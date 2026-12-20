@@ -303,6 +303,78 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun hubDemo() { ui.post { openDemo() } }
 
+            // ---------------- Jebao-Pumpen (Jebao.kt)
+            private fun jbDev(url: String): org.json.JSONObject? {
+                val a = prefs.savedDevices
+                return (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("url") == url && it.optString("kind") == "jebao" }
+            }
+            private fun jsCall(fn: String, arg: String) = ui.post { web.evaluateJavascript("window.$fn&&$fn($arg)", null) }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoScan() { io.execute { jsCall("jebaoFound", Jebao.discover(this@MainActivity).toString()) } }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoAdd(aq: String?, ip: String, pk: String, mac: String, name: String) {
+                if (!ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))) return
+                val url = "jebao://$ip"
+                val a = prefs.savedDevices
+                if ((0 until a.length()).none { a.getJSONObject(it).optString("url") == url })
+                    a.put(org.json.JSONObject().put("name", name.take(40)).put("url", url).put("kind", "jebao").put("pk", pk).put("mac", mac))
+                prefs.savedDevices = a
+                aq?.let { prefs.curAq = it }
+                Aquariums.addDevice(prefs, url)
+            }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoRemove(url: String) {
+                val a = prefs.savedDevices
+                val n = org.json.JSONArray()
+                for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") != url) n.put(a.getJSONObject(i))
+                prefs.savedDevices = n
+                Aquariums.removeDevice(prefs, url)
+            }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoDescribe(url: String) {
+                val d = jbDev(url) ?: return
+                io.execute { jsCall("jebaoDesc", org.json.JSONObject.quote(url) + "," + Jebao.describe(this@MainActivity, d.optString("pk")).toString()) }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoRead(url: String) {
+                val d = jbDev(url) ?: return
+                io.execute {
+                    val r = Jebao.read(this@MainActivity, Jebao.ipOf(url), d.optString("pk"))
+                    jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoReadAll() {
+                val a = prefs.savedDevices
+                val l = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("kind") == "jebao" }
+                if (l.isEmpty()) return
+                io.execute {
+                    val pool = Executors.newFixedThreadPool(minOf(4, l.size))
+                    val f = l.map { d -> d.optString("url") to pool.submit<org.json.JSONObject> { Jebao.read(this@MainActivity, Jebao.ipOf(d.optString("url")), d.optString("pk")) } }
+                    val o = org.json.JSONObject()
+                    for ((u, x) in f) o.put(u, runCatching { x.get() }.getOrElse { org.json.JSONObject().put("ok", false) })
+                    pool.shutdown()
+                    jsCall("jebaoUpdate", o.toString())
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun jebaoSet(url: String, json: String) {
+                val d = jbDev(url) ?: return
+                val ch = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+                io.execute {
+                    val r = Jebao.write(this@MainActivity, Jebao.ipOf(url), d.optString("pk"), ch)
+                    jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
+                    if (!r.optBoolean("ok")) ui.post { web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote("Pumpe: " + r.optString("err")) + ")", null) }
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun hubNotify(on: Boolean) { ui.post { setNotify(on) } }
 
@@ -328,7 +400,7 @@ class MainActivity : Activity() {
             fun devices(): String {
                 val a = org.json.JSONArray()
                 val d = prefs.savedDevices
-                for (i in 0 until d.length()) d.getJSONObject(i).takeIf { it.optString("kind") != "ff" }?.let {
+                for (i in 0 until d.length()) d.getJSONObject(i).takeIf { it.optString("kind") != "ff" && it.optString("kind") != "jebao" }?.let {
                     a.put(org.json.JSONObject().put("name", it.optString("name")).put("url", it.optString("url"))
                         .put("kind", reefCache[it.optString("url")]?.optString("kind") ?: "web"))
                 }
@@ -849,7 +921,7 @@ class MainActivity : Activity() {
         if (aqView == null) renderAqCards()
         val inAq = Aquariums.urls(aq)
         val a = prefs.savedDevices
-        val shown = (0 until a.length()).filter { a.getJSONObject(it).optString("url") in inAq }
+        val shown = (0 until a.length()).filter { a.getJSONObject(it).let { d -> d.optString("url") in inAq && d.optString("kind") != "jebao" } }
         findViewById<View>(R.id.savedEmpty).visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         for (i in shown) {
             val d = a.getJSONObject(i)

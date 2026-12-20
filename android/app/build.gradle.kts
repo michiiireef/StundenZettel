@@ -32,3 +32,9 @@ android {
 }
 
 // Keine Bibliotheken nötig: WebView, NSD (mDNS), JobScheduler und Benachrichtigungen sind Teil von Android.
+
+dependencies {
+    // nur für die Unit-Tests (Jebao-Protokoll); nicht in der App enthalten
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

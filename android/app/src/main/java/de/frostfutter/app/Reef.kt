@@ -80,7 +80,7 @@ object Reef {
         val res = JSONArray()
         for (i in 0 until devs.length()) {
             val d = devs.getJSONObject(i)
-            if (d.optString("kind") == "ff") continue
+            if (d.optString("kind") == "ff" || d.optString("kind") == "jebao") continue
             res.put(read(d.optString("name"), d.optString("url")))
         }
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()

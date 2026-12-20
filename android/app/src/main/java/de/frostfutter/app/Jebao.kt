@@ -1,0 +1,325 @@
+package de.frostfutter.app
+
+import android.content.Context
+import android.net.wifi.WifiManager
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.URL
+
+/**
+ * Jebao-Pumpen (WLAN, Gizwits-Modul) direkt im Heimnetz steuern – ohne Jebao-Cloud.
+ *
+ * Das Protokoll (Gizwits "GAgent" LAN) folgt der Beschreibung aus dem Projekt
+ * ha-jebao-pumps von markosharknz1 (MIT-Lizenz, Copyright (c) 2026 markosharknz1).
+ *
+ *  - Suche:   UDP-Broadcast an Port 12414, Antwort Befehl 0x0004 (enthält den product_key)
+ *  - Steuern: TCP 12416 – Passcode holen (0x0006/0x0007), anmelden (0x0008/0x0009),
+ *             Status lesen (0x0090 [0x02] -> 0x0091), schreiben (0x0093 seq+p0 -> 0x0094)
+ *  - Rahmen:  00 00 00 03 | Länge (Varint) | 00 | Befehl (2 Byte) | Nutzdaten
+ *
+ * Welche Werte eine Pumpe hat, beschreibt ein Datenpunkt-Schema je Modell (product_key).
+ * Das Schema der "Local Wavemaker (WiFi+BLE)" liegt in der App, andere werden einmal
+ * vom Gizwits-Server geladen und gespeichert.
+ */
+object Jebao {
+    const val UDP_PORT = 12414
+    const val TCP_PORT = 12416
+    private val MAGIC = byteArrayOf(0, 0, 0, 3)
+    const val DEFAULT_PK = "54114ccdac1e41c0bb17e222887c07ba"
+
+    // ------------------------------------------------------------------ Schema
+    class Attr(
+        val id: Int, val name: String, val display: String, val type: String, val writable: Boolean, val fault: Boolean,
+        val bitUnit: Boolean, val byteOff: Int, val bitOff: Int, val len: Int,
+        val enums: List<String>?, val min: Int, val max: Int, val ratio: Double, val add: Double,
+    )
+
+    class Schema(val pk: String, val name: String, val attrs: List<Attr>) {
+        val writable = attrs.filter { it.writable }
+        fun byName(n: String) = attrs.firstOrNull { it.name == n }
+    }
+
+    fun parseSchema(j: JSONObject): Schema {
+        val ent = j.getJSONArray("entities").getJSONObject(0).getJSONArray("attrs")
+        val l = ArrayList<Attr>()
+        for (i in 0 until ent.length()) {
+            val a = ent.getJSONObject(i)
+            val p = a.getJSONObject("position")
+            val us = a.optJSONObject("uint_spec")
+            val en = a.optJSONArray("enum")
+            l += Attr(
+                a.getInt("id"), a.getString("name"), a.optString("display_name"), a.getString("data_type"),
+                a.optString("type") == "status_writable", a.optString("type") == "fault",
+                p.optString("unit") == "bit", p.getInt("byte_offset"), p.optInt("bit_offset"), p.getInt("len"),
+                en?.let { e -> (0 until e.length()).map { e.getString(it) } },
+                us?.optInt("min") ?: 0, us?.optInt("max") ?: 255, us?.optDouble("ratio", 1.0) ?: 1.0, us?.optDouble("addition", 0.0) ?: 0.0,
+            )
+        }
+        l.sortBy { it.id }
+        return Schema(j.optString("product_key"), j.optString("name_en", j.optString("name")), l)
+    }
+
+    /** Schema aus der App, aus dem Speicher oder (einmalig) vom Gizwits-Server. */
+    fun schema(ctx: Context, pk: String?): Schema? {
+        val key = (pk ?: DEFAULT_PK).ifEmpty { DEFAULT_PK }
+        if (!key.matches(Regex("[0-9a-f]{32}"))) return null
+        runCatching { ctx.assets.open("jebao/$key.json").use { return parseSchema(JSONObject(it.readBytes().toString(Charsets.UTF_8))) } }
+        val sp = ctx.getSharedPreferences("jebao", Context.MODE_PRIVATE)
+        sp.getString("schema_$key", null)?.let { s -> runCatching { return parseSchema(JSONObject(s)) } }
+        return runCatching {
+            val c = URL("http://usapi.gizwits.com/app/datapoint?product_key=$key").openConnection() as HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 15000
+            c.setRequestProperty("x-gizwits-application-id", "c3703c4888ec4736a3a0d9425c321604")
+            val txt = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            c.disconnect()
+            val s = parseSchema(JSONObject(txt))
+            sp.edit().putString("schema_$key", txt).apply()
+            s
+        }.getOrNull()
+    }
+
+    // ------------------------------------------------------------------ Rahmen
+    private fun varint(n0: Int): ByteArray {
+        var n = n0
+        val o = ByteArrayOutputStream()
+        while (true) {
+            val b = n and 0x7F
+            n = n ushr 7
+            if (n != 0) o.write(b or 0x80) else { o.write(b); return o.toByteArray() }
+        }
+    }
+
+    fun frame(cmd: Int, payload: ByteArray = ByteArray(0)): ByteArray {
+        val data = byteArrayOf(0, (cmd shr 8).toByte(), cmd.toByte()) + payload
+        return MAGIC + varint(data.size) + data
+    }
+
+    class Frame(val cmd: Int, val payload: ByteArray)
+
+    /** Rahmen aus einem Puffer (UDP) */
+    private fun decode(buf: ByteArray, len: Int): Frame? {
+        if (len < 8 || buf[0].toInt() != 0 || buf[1].toInt() != 0 || buf[2].toInt() != 0 || buf[3].toInt() != 3) return null
+        var pos = 4; var n = 0; var sh = 0
+        while (pos < len) { val b = buf[pos++].toInt() and 0xFF; n = n or ((b and 0x7F) shl sh); if (b and 0x80 == 0) break; sh += 7 }
+        if (pos + n > len || n < 3) return null
+        val cmd = ((buf[pos + 1].toInt() and 0xFF) shl 8) or (buf[pos + 2].toInt() and 0xFF)
+        return Frame(cmd, buf.copyOfRange(pos + 3, pos + n))
+    }
+
+    private fun readFully(inp: InputStream, n: Int): ByteArray {
+        val b = ByteArray(n); var o = 0
+        while (o < n) { val r = inp.read(b, o, n - o); if (r < 0) throw java.io.EOFException(); o += r }
+        return b
+    }
+
+    private fun readFrame(inp: InputStream): Frame {
+        val m = readFully(inp, 4)
+        if (!m.contentEquals(MAGIC)) throw java.io.IOException("Falsche Antwort")
+        var n = 0; var sh = 0
+        while (true) { val b = inp.read(); if (b < 0) throw java.io.EOFException(); n = n or ((b and 0x7F) shl sh); if (b and 0x80 == 0) break; sh += 7 }
+        val d = readFully(inp, n)
+        return Frame(((d[1].toInt() and 0xFF) shl 8) or (d[2].toInt() and 0xFF), d.copyOfRange(3, d.size))
+    }
+
+    // ------------------------------------------------------------------ Suche
+    /** Pumpen im WLAN suchen: [{ip, mac, pk, did}] */
+    fun discover(ctx: Context, ms: Int = 3000): JSONArray {
+        val out = JSONArray()
+        val seen = HashSet<String>()
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val lock = wm.createMulticastLock("jebao").apply { setReferenceCounted(false); runCatching { acquire() } }
+        try {
+            DatagramSocket(null).use { s ->
+                s.reuseAddress = true
+                s.broadcast = true
+                runCatching { Net.wifiNetwork(ctx)?.bindSocket(s) }
+                s.bind(InetSocketAddress(0))
+                s.soTimeout = 400
+                val req = frame(0x0003)
+                val targets = mutableListOf(InetAddress.getByName("255.255.255.255"))
+                @Suppress("DEPRECATION")
+                runCatching {
+                    val d = wm.dhcpInfo
+                    if (d != null && d.ipAddress != 0) {
+                        val bc = (d.ipAddress and d.netmask) or d.netmask.inv()
+                        targets += InetAddress.getByAddress(byteArrayOf(bc.toByte(), (bc shr 8).toByte(), (bc shr 16).toByte(), (bc shr 24).toByte()))
+                    }
+                }
+                val end = System.currentTimeMillis() + ms
+                var nextSend = 0L
+                val buf = ByteArray(1024)
+                while (System.currentTimeMillis() < end) {
+                    if (System.currentTimeMillis() >= nextSend) {
+                        for (t in targets) runCatching { s.send(DatagramPacket(req, req.size, t, UDP_PORT)) }
+                        nextSend = System.currentTimeMillis() + 1000
+                    }
+                    val p = DatagramPacket(buf, buf.size)
+                    try { s.receive(p) } catch (e: SocketTimeoutException) { continue }
+                    val f = decode(p.data, p.length) ?: continue
+                    if (f.cmd != 0x0004) continue
+                    val ip = p.address.hostAddress ?: continue
+                    if (!seen.add(ip)) continue
+                    out.put(parseDiscovery(f.payload).put("ip", ip))
+                }
+            }
+        } catch (_: Exception) {
+        } finally { runCatching { lock.release() } }
+        return out
+    }
+
+    /** Antwort der Suche: Felder mit 2-Byte-Länge (did, mac, wifi-Version, product_key, …). */
+    private fun parseDiscovery(p: ByteArray): JSONObject {
+        val o = JSONObject()
+        val fields = ArrayList<ByteArray>()
+        var i = 0
+        while (i + 2 <= p.size) {
+            val n = ((p[i].toInt() and 0xFF) shl 8) or (p[i + 1].toInt() and 0xFF)
+            if (n == 0 || i + 2 + n > p.size) break
+            fields += p.copyOfRange(i + 2, i + 2 + n); i += 2 + n
+        }
+        val txt = String(p, Charsets.ISO_8859_1)
+        Regex("[0-9a-f]{32}").find(txt)?.let { o.put("pk", it.value) }
+        fields.firstOrNull()?.let { if (it.all { b -> b in 0x20..0x7E }) o.put("did", String(it, Charsets.US_ASCII)) }
+        fields.firstOrNull { it.size == 6 }?.let { m -> o.put("mac", m.joinToString(":") { "%02X".format(it) }) }
+            ?: fields.firstOrNull { it.size == 12 && it.all { b -> b in 0x30..0x7A } }?.let { o.put("mac", String(it, Charsets.US_ASCII).uppercase()) }
+        return o
+    }
+
+    // ------------------------------------------------------------------ Sitzung
+    private class Session(ip: String, ctx: Context) : AutoCloseable {
+        val s = Socket()
+        private var seq = 0
+        init {
+            runCatching { Net.wifiNetwork(ctx)?.bindSocket(s) }
+            s.connect(InetSocketAddress(ip, TCP_PORT), 4000)
+            s.soTimeout = 4000
+        }
+        private val inp = s.getInputStream()
+        private val out = s.getOutputStream()
+        fun send(cmd: Int, p: ByteArray = ByteArray(0)) { out.write(frame(cmd, p)); out.flush() }
+        fun expect(cmd: Int): Frame { repeat(6) { val f = readFrame(inp); if (f.cmd == cmd) return f }; throw java.io.IOException("Keine Antwort") }
+
+        fun login() {
+            send(0x0006)
+            val pc = expect(0x0007).payload
+            if (pc.size < 2) throw java.io.IOException("Pumpe nicht im Kopplungsmodus")
+            val n = ((pc[0].toInt() and 0xFF) shl 8) or (pc[1].toInt() and 0xFF)
+            if (n == 0 || pc.size < 2 + n) throw java.io.IOException("Pumpe nicht im Kopplungsmodus")
+            val code = pc.copyOfRange(2, 2 + n)
+            send(0x0008, byteArrayOf((n shr 8).toByte(), n.toByte()) + code)
+            val r = expect(0x0009).payload
+            if (r.isEmpty() || r.last().toInt() != 0) throw java.io.IOException("Anmeldung abgelehnt")
+        }
+
+        fun status(): ByteArray {
+            send(0x0090, byteArrayOf(0x02))
+            val p = expect(0x0091).payload
+            if (p.isEmpty() || (p[0].toInt() != 3 && p[0].toInt() != 4)) throw java.io.IOException("Unerwarteter Status")
+            return p.copyOfRange(1, p.size)
+        }
+
+        fun control(p0: ByteArray) {
+            seq++
+            send(0x0093, byteArrayOf((seq shr 24).toByte(), (seq shr 16).toByte(), (seq shr 8).toByte(), seq.toByte()) + p0)
+            expect(0x0094)
+        }
+
+        override fun close() { runCatching { s.close() } }
+    }
+
+    // ------------------------------------------------------------------ Werte
+    fun decode(sc: Schema, raw: ByteArray): JSONObject {
+        val o = JSONObject()
+        for (a in sc.attrs) {
+            if (a.bitUnit) {
+                val start = a.byteOff * 8 + a.bitOff
+                var v = 0
+                for (i in 0 until a.len) {
+                    val ab = start + i
+                    if (ab / 8 >= raw.size) continue
+                    v = v or (((raw[ab / 8].toInt() shr (ab % 8)) and 1) shl i)
+                }
+                if (a.type == "bool") o.put(a.name, v != 0) else o.put(a.name, v)
+            } else if (a.type == "uint8" && a.byteOff < raw.size) {
+                val v = (raw[a.byteOff].toInt() and 0xFF) * a.ratio + a.add
+                o.put(a.name, if (v == Math.floor(v)) v.toLong() else v)
+            }
+        }
+        return o
+    }
+
+    /** p0 für Schreiben: 0x01 + attrFlags (umgedreht) + attrVals; nur markierte Werte gelten. */
+    fun buildControl(sc: Schema, ch: JSONObject): ByteArray {
+        val w = sc.writable
+        val maxId = w.maxOf { it.id }
+        val flags = ByteArray(maxId / 8 + 1)
+        val vals = ByteArray(w.maxOf { it.byteOff + if (it.bitUnit) 1 else it.len })
+        val totalBits = w.filter { it.bitUnit }.sumOf { it.len }
+        for (k in ch.keys()) {
+            val a = sc.byName(k) ?: continue
+            if (!a.writable) continue
+            flags[a.id / 8] = (flags[a.id / 8].toInt() or (1 shl (a.id % 8))).toByte()
+            if (a.bitUnit) {
+                val raw = when (val v = ch.get(k)) { is Boolean -> if (v) 1 else 0; is Number -> v.toInt(); else -> v.toString().toIntOrNull() ?: 0 }
+                    .coerceIn(0, (1 shl a.len) - 1)
+                for (i in 0 until a.len) {
+                    val lb = a.bitOff + i
+                    val db = a.byteOff - (lb shr 3) + ((totalBits - 1) shr 3)
+                    val bit = 1 shl (lb and 7)
+                    vals[db] = (if ((raw shr i) and 1 == 1) vals[db].toInt() or bit else vals[db].toInt() and bit.inv()).toByte()
+                }
+            } else if (a.type == "uint8") {
+                val raw = Math.round((ch.getDouble(k) - a.add) / a.ratio).toInt().coerceIn(a.min, a.max)
+                vals[a.byteOff] = raw.toByte()
+            }
+        }
+        flags.reverse()
+        return byteArrayOf(1) + flags + vals
+    }
+
+    /** Status lesen: {ok, v:{Name:Wert}} oder {ok:false, err} */
+    fun read(ctx: Context, ip: String, pk: String?): JSONObject = try {
+        val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
+        Session(ip, ctx).use { s -> s.login(); JSONObject().put("ok", true).put("v", decode(sc, s.status())) }
+    } catch (e: Exception) {
+        JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
+    }
+
+    /** Werte setzen und danach neu lesen */
+    fun write(ctx: Context, ip: String, pk: String?, ch: JSONObject): JSONObject = try {
+        val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
+        Session(ip, ctx).use { s ->
+            s.login()
+            s.control(buildControl(sc, ch))
+            Thread.sleep(400)
+            JSONObject().put("ok", true).put("v", decode(sc, s.status()))
+        }
+    } catch (e: Exception) {
+        JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
+    }
+
+    /** Schreibbare und Fehler-Werte für die Oberfläche: [{n, t, en?, min, max, w, f}] */
+    fun describe(ctx: Context, pk: String?): JSONObject {
+        val sc = schema(ctx, pk) ?: return JSONObject().put("ok", false)
+        val a = JSONArray()
+        for (x in sc.attrs) {
+            if (x.type == "binary") continue
+            val o = JSONObject().put("n", x.name).put("d", x.display).put("t", x.type).put("w", x.writable).put("f", x.fault)
+                .put("min", x.min).put("max", x.max)
+            x.enums?.let { o.put("en", JSONArray(it)) }
+            a.put(o)
+        }
+        return JSONObject().put("ok", true).put("model", sc.name).put("attrs", a)
+    }
+
+    fun ipOf(url: String) = url.removePrefix("jebao://").substringBefore('/')
+}
