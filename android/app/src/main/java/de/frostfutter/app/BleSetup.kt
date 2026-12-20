@@ -136,15 +136,17 @@ class BleSetup(private val act: Activity, private val onOpen: (String) -> Unit) 
         private val ssid = edit("WLAN-Name (SSID)", InputType.TYPE_CLASS_TEXT)
         private val pass = edit("WLAN-Passwort", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         private val key = edit("Setup-Passwort des Automaten", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-            .apply { setText("frostfutter") }
+            .apply { setText(if (first.optString("type") == "plankton" || first.optString("name").startsWith("Plankton")) "plankton" else "frostfutter") }
         private var info = first
         private var sent = false
         private lateinit var dlg: AlertDialog
 
         private fun edit(hint: String, type: Int) = EditText(act).apply {
             this.hint = hint
+            isSingleLine = true  // vor inputType setzen, sonst hebt es die Passwort-Maskierung wieder auf
             inputType = type
-            isSingleLine = true
+            if (type and InputType.TYPE_TEXT_VARIATION_PASSWORD != 0)
+                transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
         }
 
         fun show() {
@@ -156,7 +158,7 @@ class BleSetup(private val act: Activity, private val onOpen: (String) -> Unit) 
             }
             ssid.setText(info.optString("ssid"))
             dlg = AlertDialog.Builder(act, theme)
-                .setTitle(name)
+                .setTitle(info.optString("name").ifEmpty { name })  // echter Gerätename vom Automaten, z.B. Plankton-1A2B
                 .setView(box)
                 .setPositiveButton("WLAN speichern", null)
                 .setNeutralButton("Öffnen", null)
@@ -195,7 +197,7 @@ class BleSetup(private val act: Activity, private val onOpen: (String) -> Unit) 
                 sent && w == "connecting" -> "Automat verbindet sich mit „${ssid.text}“ …"
                 sent && w == "ok" && sta -> "✓ Verbunden mit ${j.optString("ssid")}\nIP-Adresse: ${j.optString("ip")}\nGespeichert. Tippe auf „Öffnen“."
                 sent && w == "fail" -> "✗ Verbindung fehlgeschlagen. WLAN-Name und Passwort prüfen (nur 2,4-GHz-WLAN)."
-                sent && w == "key" -> "✗ Setup-Passwort falsch (Standard: frostfutter)."
+                sent && w == "key" -> "✗ Setup-Passwort falsch. Standard: „frostfutter“ (Plankton-Automat: „plankton“). Wurde in der Weboberfläche unter WLAN ein eigenes „Passwort Setup-WLAN“ gespeichert, gilt dieses."
                 sta -> "Im WLAN „${j.optString("ssid")}“, IP ${j.optString("ip")}.\nBluetooth geht in ca. $left s aus, solange die App nicht verbunden ist."
                 else -> "Noch nicht im WLAN. Bitte WLAN-Daten eingeben."
             }

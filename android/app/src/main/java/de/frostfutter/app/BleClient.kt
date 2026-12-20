@@ -49,7 +49,7 @@ class BleClient(private val ctx: Context) {
         val sc = adapter?.bluetoothLeScanner ?: return
         val cb = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) {
-                val name = r.scanRecord?.deviceName ?: r.device.name ?: "Frostfutter"
+                val name = r.scanRecord?.deviceName ?: r.device.name ?: "Automat"
                 ui.post { onFound(r.device, name) }
             }
         }

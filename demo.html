@@ -570,7 +570,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
   <div class="row"><label>WLAN-Name (SSID)</label><input type="text" data-k="wifi.ssid" autocomplete="off"></div>
   <div class="row"><label>WLAN-Passwort</label><input type="password" data-k="wifi.pass" id="wpass" autocomplete="new-password"></div>
   <div class="row"><label>Gerätename (http://name.local)</label><input type="text" data-k="wifi.hostname"></div>
-  <div class="row"><label>Passwort Setup-WLAN (min. 8)</label><input type="password" data-k="wifi.apPass" placeholder="unverändert" autocomplete="new-password"></div>
+  <div class="row"><label>Passwort Setup-WLAN (min. 8)</label><input type="password" data-k="wifi.apPass" placeholder="unverändert" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></div>
   <div class="row"><label>Zeitzone (POSIX)</label><input type="text" data-k="wifi.tz"></div>
   <div class="row"><label>NTP-Server</label><input type="text" data-k="wifi.ntp"></div>
   <div class="btns"><button class="b p" data-save>Speichern</button></div>
