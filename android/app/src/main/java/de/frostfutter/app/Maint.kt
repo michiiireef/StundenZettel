@@ -68,6 +68,13 @@ object Maint {
                     }
                     if (!jebao(ctx, d, ch)) synchronized(fail) { fail.put(d.optString("name")) }
                 }
+                Plug.KIND -> if (d.optString("feed").isNotEmpty() && devs.any { it.optString("url") == d.optString("feed") }) null  // macht der Automat
+                    else if (!d.optBoolean("maint", true)) null
+                    else pool.submit {
+                        // ohne Automat: Shelly schaltet sich selbst wieder ein, Tasmota schaltet der Wecker der App
+                        val ok = if (m == 0) Plug.set(d, true) else Plug.set(d, false, if (d.optInt("type") != 0) m * 60 else 0)
+                        if (!ok) synchronized(fail) { fail.put(d.optString("name")) }
+                    }
                 else -> null
             }
         }
@@ -81,7 +88,7 @@ object Maint {
         }
         save(ctx, st)
         return JSONObject().put("ok", fail.length() == 0).put("fail", fail)
-            .put("n", devs.count { it.optString("kind") == "ff" || it.optString("kind") == "jebao" })
+            .put("n", devs.count { it.optString("kind") in setOf("ff", "jebao", Plug.KIND) })
     }
 
     private fun pi(ctx: Context, aqId: String) = PendingIntent.getBroadcast(
@@ -114,7 +121,15 @@ class MaintReceiver : BroadcastReceiver() {
                 val d = p.savedDevices
                 for (i in 0 until d.length()) {
                     val o = d.getJSONObject(i)
-                    if (o.optString("kind") != "jebao" || o.optString("url") !in urls) continue
+                    if (o.optString("url") !in urls) continue
+                    if (o.optString("kind") == Plug.KIND) {
+                        // Tasmota ohne Automat: hier wieder einschalten
+                        val ff = o.optString("feed")
+                        val byFeeder = ff.isNotEmpty() && urls.contains(ff)
+                        if (!byFeeder && o.optBoolean("maint", true) && o.optInt("type") == 0) Plug.set(o, true)
+                        continue
+                    }
+                    if (o.optString("kind") != "jebao") continue
                     // zweimal versuchen
                     repeat(2) {
                         val r = Jebao.write(app, Jebao.ipOf(o.optString("url")), o.optString("pk").takeIf { it.length == 32 },

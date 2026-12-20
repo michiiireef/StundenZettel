@@ -293,6 +293,8 @@ void plugsStatus(JsonArray a) {
     JsonObject o = a.add<JsonObject>();
     o["name"] = cfg.plugs[i].name;
     o["enabled"] = cfg.plugs[i].enabled;
+    o["host"] = cfg.plugs[i].host;
+    o["ch"] = cfg.plugs[i].ch;
     o["on"] = rt[i].on;
     if (!isnan(rt[i].watt)) o["w"] = roundf(rt[i].watt * 10) / 10;
     o["paused"] = rt[i].paused;

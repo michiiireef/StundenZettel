@@ -96,7 +96,7 @@ object Reef {
         var changed = false
         for (i in 0 until devs.length()) {
             val d = devs.getJSONObject(i)
-            if (d.optString("kind") == "ff" || d.optString("kind") == "jebao") continue
+            if (d.optString("kind") in setOf("ff", "jebao", Plug.KIND)) continue
             val r = read(d.optString("name"), d.optString("url"))
             res.put(r)
             // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)

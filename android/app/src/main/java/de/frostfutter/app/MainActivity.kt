@@ -286,6 +286,108 @@ class MainActivity : Activity() {
                     .toString()
             }
 
+            // ---------------------------------------------------------------- WLAN-Steckdosen
+            private fun plugDev(url: String) = Plug.all(prefs).firstOrNull { it.optString("url") == url }
+            private var plugImported = false
+
+            /** Steckdosen-Seite geöffnet: alte Einträge aus den Automaten übernehmen (einmal), dann Zustand lesen. */
+            @android.webkit.JavascriptInterface
+            fun plugInit() {
+                io.execute {
+                    if (!plugImported) {
+                        val n = runCatching { Plug.importFromFeeders(this@MainActivity) }.getOrDefault(0)
+                        plugImported = true
+                        if (n > 0) ui.post { web.evaluateJavascript("window.hubReload&&hubReload()", null) }
+                    }
+                    plugReadAllNow()
+                }
+            }
+
+            private fun plugReadAllNow() {
+                val list = Plug.all(prefs)
+                val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+                val res = org.json.JSONObject()
+                list.map { d -> pool.submit { val r = Plug.status(d); synchronized(res) { res.put(d.optString("url"), r) } } }.forEach { runCatching { it.get() } }
+                pool.shutdown()
+                jsCall("plugUpdate", res.toString())
+            }
+
+            @android.webkit.JavascriptInterface
+            fun plugReadAll() { io.execute { plugReadAllNow() } }
+
+            @android.webkit.JavascriptInterface
+            fun plugScan() { io.execute { jsCall("plugFound", Plug.scan(this@MainActivity).toString()) } }
+
+            @android.webkit.JavascriptInterface
+            fun plugProbe(ip: String) {
+                if (!ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?"))) return
+                io.execute { jsCall("plugFound", org.json.JSONArray().apply { Plug.identify(ip, 3000)?.let { put(it) } }.put(org.json.JSONObject().put("probe", ip)).toString()) }
+            }
+
+            /** Steckdose anlegen oder ändern (json: name, type, ip, ch, pass, feed, feedOn, pauseMin, maint). */
+            @android.webkit.JavascriptInterface
+            fun plugSave(aq: String?, oldUrl: String?, json: String) {
+                val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+                val ip = o.optString("ip").trim().removePrefix("http://").trimEnd('/')
+                if (!ip.matches(Regex("[0-9A-Za-z.\\-]{3,60}(:\\d+)?"))) return
+                val ch = o.optInt("ch", 1).coerceIn(0, 8)
+                val url = Plug.url(ip, ch)
+                val a = prefs.savedDevices
+                var idx = (0 until a.length()).firstOrNull { a.getJSONObject(it).optString("url") == (oldUrl ?: url) }
+                val prev = idx?.let { a.getJSONObject(it) }
+                val d = org.json.JSONObject().put("name", o.optString("name").take(30).ifEmpty { "Steckdose" }).put("url", url).put("kind", Plug.KIND)
+                    .put("type", o.optInt("type").coerceIn(0, 2)).put("ip", ip).put("ch", ch)
+                    .put("pass", if (o.has("pass") && o.optString("pass").isNotEmpty()) o.optString("pass").take(38) else prev?.optString("pass") ?: "")
+                    .put("feed", o.optString("feed")).put("feedOn", o.optBoolean("feedOn")).put("pauseMin", o.optInt("pauseMin", 30).coerceIn(1, 720))
+                    .put("maint", o.optBoolean("maint", true))
+                if (idx == null && (0 until a.length()).any { a.getJSONObject(it).optString("url") == url }) idx = (0 until a.length()).first { a.getJSONObject(it).optString("url") == url }
+                if (idx != null) a.put(idx, d) else a.put(d)
+                prefs.savedDevices = a
+                if (oldUrl != null && oldUrl != url) {
+                    val aqs = prefs.aquariums
+                    for (k in 0 until aqs.length()) aqs.getJSONObject(k).optJSONArray("devs")?.let { ds -> for (j in 0 until ds.length()) if (ds.optString(j) == oldUrl) ds.put(j, url) }
+                    prefs.aquariums = aqs
+                }
+                aq?.let { prefs.curAq = it; Aquariums.addDevice(prefs, url) }
+                io.execute {
+                    val f = Plug.sync(this@MainActivity)
+                    ui.post { web.evaluateJavascript("window.hubReload&&hubReload()", null) }
+                    if (f.length() > 0) ui.post { web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote("Automat nicht erreichbar: " + (0 until f.length()).joinToString { f.optString(it) } + " – Futterpause dort noch nicht übernommen") + ")", null) }
+                    plugReadAllNow()
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun plugRemove(url: String) {
+                val a = prefs.savedDevices
+                for (i in a.length() - 1 downTo 0) if (a.getJSONObject(i).optString("url") == url && a.getJSONObject(i).optString("kind") == Plug.KIND) a.remove(i)
+                prefs.savedDevices = a
+                Aquariums.removeDevice(prefs, url)
+                io.execute { Plug.sync(this@MainActivity); ui.post { web.evaluateJavascript("window.hubReload&&hubReload()", null) } }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun plugSet(url: String, on: Boolean) {
+                val d = plugDev(url) ?: return
+                io.execute {
+                    val ok = Plug.set(d, on)
+                    // eine laufende Futterpause/Wartung im Automaten aufheben, damit er nicht später umschaltet
+                    d.optString("feed").takeIf { it.isNotEmpty() }?.let { ff ->
+                        Net.getJson(ff, "/api/status", 3000)?.optJSONArray("plugs")?.let { ps ->
+                            for (i in 0 until ps.length()) {
+                                val x = ps.optJSONObject(i) ?: continue
+                                if (x.optString("host") == d.optString("ip") && x.optInt("ch", 1) == d.optInt("ch", 1) && (x.optBoolean("paused") || x.optBoolean("maint")))
+                                    Net.post(ff, "/api/cmd", org.json.JSONObject().put("cmd", "plug").put("i", i).put("a", if (on) 1 else 0).toString(), 3000)
+                            }
+                        }
+                    }
+                    if (!ok) ui.post { web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote(d.optString("name") + " nicht erreichbar") + ")", null) }
+                    Thread.sleep(400)
+                    val r = Plug.status(d)
+                    jsCall("plugUpdate", org.json.JSONObject().put(url, r).toString())
+                }
+            }
+
             /** Wartung für ein Aquarium starten (min > 0) oder beenden (0). */
             @android.webkit.JavascriptInterface
             fun hubMaint(aq: String, min: Int) {
@@ -454,7 +556,7 @@ class MainActivity : Activity() {
             fun devices(): String {
                 val a = org.json.JSONArray()
                 val d = prefs.savedDevices
-                for (i in 0 until d.length()) d.getJSONObject(i).takeIf { it.optString("kind") != "ff" && it.optString("kind") != "jebao" }?.let {
+                for (i in 0 until d.length()) d.getJSONObject(i).takeIf { it.optString("kind") !in setOf("ff", "jebao", Plug.KIND) }?.let {
                     a.put(org.json.JSONObject().put("name", it.optString("name")).put("url", it.optString("url"))
                         .put("kind", reefCache[it.optString("url")]?.optString("kind") ?: "web"))
                 }
@@ -981,7 +1083,7 @@ class MainActivity : Activity() {
         if (aqView == null) renderAqCards()
         val inAq = Aquariums.urls(aq)
         val a = prefs.savedDevices
-        val shown = (0 until a.length()).filter { a.getJSONObject(it).let { d -> d.optString("url") in inAq && d.optString("kind") != "jebao" } }
+        val shown = (0 until a.length()).filter { a.getJSONObject(it).let { d -> d.optString("url") in inAq && d.optString("kind") != "jebao" && d.optString("kind") != Plug.KIND } }
         findViewById<View>(R.id.savedEmpty).visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         for (i in shown) {
             val d = a.getJSONObject(i)

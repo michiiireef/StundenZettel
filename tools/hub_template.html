@@ -42,6 +42,10 @@
 #menu.open{display:block}#menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;background:none;color:var(--txt);font:inherit;font-size:16px;text-align:left;border-radius:12px;cursor:pointer}
 #menu button:active,#menu button:hover{background:var(--glass2)}#menu svg{width:22px;height:22px;color:var(--acc);flex:0 0 auto}#menu .row{padding:6px 12px;margin:4px 0 0;border-top:1px solid var(--line)}#menu .row label{font-size:15px}
 #mShade{position:fixed;inset:0;z-index:19;display:none}#mShade.open{display:block}
+.devs .pl .pi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(160deg,#1f6a4a,#0d3324);color:#9ff0c8}.devs .pl .pi svg{width:28px;height:28px}
+.plc{padding:14px 16px}.plh{display:flex;align-items:center;gap:12px}.pln{flex:1;min-width:0}.pln b{display:block;font-size:17px}.pln .st{display:block}.plm{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mut);font-size:13px}.plm .kb{margin-left:auto;position:static}
+.pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}
+.plsw{width:62px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;padding:0}.plsw i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#cfe3ef;transition:left .2s}.plsw.on{background:var(--ok);border-color:var(--ok)}.plsw.on i{left:29px;background:#fff}
 .aqbtns{display:flex;gap:10px;margin:6px 14px 16px}.aqbtns .aqctl{margin:0;flex:1;width:auto}.aqmt{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 16px;font-size:15px}.aqmt .ic{width:19px;height:19px}
 .mtask,.mtrun{margin:4px 14px 6px;padding:14px;border-radius:16px;background:rgba(255,179,71,.08);border:1px solid rgba(255,179,71,.35)}.mtask small,.mtrun small{display:block;color:var(--mut);margin-top:4px;line-height:1.35}.mtrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.mtrow .in{max-width:140px}.mtq{display:flex;gap:6px;margin-top:10px}.mtq .b{flex:1;min-height:38px;padding:0 4px;font-size:14px}.mtrow2{display:flex;gap:10px;margin-top:12px}.mtrow2 .b{flex:1}
 .mtrun{display:flex;align-items:center;gap:12px}.mtrun div{flex:1}.mtrun b{color:var(--warn)}.aq.mting{border-color:rgba(255,179,71,.55)}
@@ -103,6 +107,37 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </div>
 <div class="btns"><button class="b p" onclick="show('hub')">Fertig</button><button class="b r" onclick="sure(this,aqDel)">Aquarium löschen</button></div>
 </section>
+<section id="t-plugs">
+<div class="ptitle"><button class="hback" onclick="plBack()" aria-label="Zurück">‹</button><span id="plTitle">Steckdosen</span></div>
+<div id="plMain">
+ <div class="grid" id="plList"></div>
+ <div class="btns"><button class="b p" onclick="plAddOpen()">+ Steckdose hinzufügen</button><button class="b" onclick="A.plugReadAll()">Aktualisieren</button></div>
+ <div class="card" id="plAdd" style="display:none">
+  <h2>Steckdose hinzufügen</h2>
+  <div class="mut">Shelly (Plus, Gen2–Gen4 oder 1. Generation) und Steckdosen mit Tasmota im selben WLAN.</div>
+  <div class="btns"><button class="b p" id="plScanB" onclick="plScan()">Im WLAN suchen</button></div>
+  <div id="plFound"></div>
+  <div class="row"><label for="plIp">Oder IP-Adresse</label><input type="text" id="plIp" inputmode="decimal" placeholder="192.168.178.70" autocomplete="off"></div>
+  <div class="btns"><button class="b" onclick="plProbe()">Prüfen und hinzufügen</button><button class="b" onclick="plEdit(null,{ip:$('#plIp').value.trim(),type:1,name:'',ch:1})">Ohne Prüfung eintragen</button></div>
+ </div>
+</div>
+<div class="card" id="plEd" style="display:none">
+ <h2 id="plEdT">Steckdose</h2>
+ <div class="row"><label for="peName">Name</label><input type="text" id="peName" maxlength="30" placeholder="z.B. Abschäumer"></div>
+ <div class="row"><label for="peType">Art</label><select id="peType" onchange="plEdType()"><option value="1">Shelly Plus / Gen2 / Gen3 / Gen4</option><option value="2">Shelly (1. Generation)</option><option value="0">Tasmota</option></select></div>
+ <div class="row"><label for="peIp">IP-Adresse</label><input type="text" id="peIp" inputmode="decimal" autocomplete="off"></div>
+ <div class="row"><label for="peCh">Relais</label><div class="in"><input type="number" id="peCh" min="0" max="8"><span class="unit">Nr.</span></div></div>
+ <div class="row" id="pePassR"><label for="pePass">Passwort</label><input type="password" id="pePass" autocomplete="off" placeholder="nur falls in Tasmota gesetzt"></div>
+ <h3>Automatik</h3>
+ <div class="row"><label for="peFeed">Gesteuert von</label><select id="peFeed" onchange="plEdType()"></select></div>
+ <div class="row pefd"><label for="peFeedOn">Beim Füttern ausschalten</label><input type="checkbox" id="peFeedOn"></div>
+ <div class="row pefd"><label for="pePause">Wieder an nach</label><div class="in"><input type="number" id="pePause" min="1" max="720"><span class="unit">min</span></div></div>
+ <div class="row"><label for="peMaint">Bei Wartung ausschalten</label><input type="checkbox" id="peMaint"></div>
+ <div class="mut" id="peHint" style="margin-top:8px"></div>
+ <div class="btns"><button class="b p" onclick="plEdSave()">Speichern</button><button class="b" onclick="plEdClose()">Abbrechen</button><button class="b r" id="peDel" onclick="sure(this,plEdDel)">Löschen</button></div>
+</div>
+</section>
+
 <section id="t-pump">
 <div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span id="pTitle">Pumpe</span></div>
 <div class="grid">
@@ -133,6 +168,54 @@ const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)}
 window.hubToast=toast;
+// ---------------------------------------------------------------- WLAN-Steckdosen (eigene Geräte)
+const PLUGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 9v2M14 9v2M9 14.5h6"/></svg>';
+let PS={},plE=null,plBusy=0;
+const plAq=()=>D.aqs.find(x=>x.id==aqC),plList=()=>{const a=plAq();return a?a.devs.map(dev).filter(isPL):[]};
+// Pausen-Info aus dem Status des zuständigen Automaten
+function plFF(d){const st=d.feed&&D.status[d.feed];if(!st||!st.plugs)return null;return st.plugs.find(x=>x.enabled&&x.host==d.ip&&(+x.ch||0)==(+d.ch||0))||null}
+function plLine(d){const s=PS[d.url],q=plFF(d);if(!s)return['wird abgefragt …',''];if(!s.ok)return['nicht erreichbar','bad'];
+ let t=s.on==1?'An':s.on==0?'Aus':'?';if(s.w!=null&&s.on==1)t+=' · '+f(s.w,1).replace(/,0$/,'')+' W';
+ if(q&&q.maint)t+=' · Wartung';else if(q&&q.paused)t+=q.left<0?' · Futterpause':` · Futterpause, an in ${Math.ceil(q.left/60)} min`;
+ return[t,q&&(q.paused||q.maint)?'warn':s.on==1?'ok':'']}
+function plSum(){const l=plList();if(!l.length)return['Keine – tippen zum Hinzufügen',''];const on=l.filter(d=>PS[d.url]&&PS[d.url].on==1).length,off=l.filter(d=>PS[d.url]&&!PS[d.url].ok).length,pz=l.filter(d=>{const x=plFF(d);return x&&(x.paused||x.maint)}).length;
+ return[`${on} von ${l.length} an`+(pz?` · ${pz} pausiert`:'')+(off?` · ${off} nicht erreichbar`:''),off?'bad':pz?'warn':'']}
+function plDraw(){const l=plList(),a=plAq();$('#plTitle').textContent='Steckdosen'+(a?' · '+(a.name||''):'');
+ $('#plList').innerHTML=l.map(d=>{const[t,c]=plLine(d),s=PS[d.url],on=s&&s.on==1;return `<div class="card plc"><div class="plh"><span class="pdot ${s&&s.ok?(on?'on':'off'):s?'bad':''}"></span><div class="pln"><b>${escH(d.name)}</b><span class="st ${c}">${escH(t)}</span></div>
+  <button class="plsw${on?' on':''}" data-u="${escH(d.url)}" onclick="plToggle(this.dataset.u)" aria-label="${escH(d.name)} ${on?'ausschalten':'einschalten'}"><i></i></button></div>
+  <div class="plm">${escH(plInfo(d))}<button class="kb" data-u="${escH(d.url)}" onclick="plEdit(this.dataset.u)" aria-label="Bearbeiten">⋮</button></div></div>`}).join('')
+  ||'<div class="card"><div class="mut">Noch keine Steckdose in diesem Aquarium. Tippe auf „Steckdose hinzufügen“.</div></div>'}
+function plInfo(d){const ff=d.feed&&dev(d.feed),p=[];p.push(['Tasmota','Shelly','Shelly Gen1'][d.type]+' · '+d.ip+(d.ch>1?' · Relais '+d.ch:''));
+ if(ff){if(d.feedOn)p.push(`Futterpause ${d.pauseMin} min (${ff.name})`);}if(d.maint)p.push('bei Wartung aus');return p.join(' · ')}
+function plugsOpen(){plE=null;$('#plEd').style.display='none';$('#plMain').style.display='';$('#plAdd').style.display='none';show('plugs');plDraw();A.plugInit()}
+function plBack(){if($('#plEd').style.display!='none'){plEdClose();return}show('ctl')}
+window.plugUpdate=m=>{Object.assign(PS,m||{});if(curTab=='plugs'&&$('#plEd').style.display=='none')plDraw();if(curTab=='ctl')plTile()};
+function plTile(){const e=$('#plSumT');if(!e)return;const[t,c]=plSum();e.textContent=t;e.className='st '+c}
+function plToggle(u){const s=PS[u];const on=!(s&&s.on==1);if(s)s.on=on?1:0;plDraw();A.plugSet(u,on)}
+function plAddOpen(){const e=$('#plAdd');e.style.display=e.style.display=='none'?'':'none';if(e.style.display=='')e.scrollIntoView({behavior:'smooth',block:'start'})}
+function plScan(){if(plBusy)return;plBusy=1;const b=$('#plScanB');b.disabled=true;b.textContent='Suche läuft (ca. 20 s) …';$('#plFound').innerHTML='';A.plugScan()}
+function plProbe(){const ip=$('#plIp').value.trim();if(!/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(ip)){toast('Bitte eine IP-Adresse wie 192.168.178.70 eingeben');return}toast('Prüfe '+ip+' …');A.plugProbe(ip)}
+window.plugFound=list=>{plBusy=0;const b=$('#plScanB');b.disabled=false;b.textContent='Im WLAN suchen';const probe=(list.find(x=>x.probe)||{}).probe;list=list.filter(x=>!x.probe);
+ if(probe&&!list.length){toast('Unter '+probe+' kein Shelly/Tasmota gefunden');return}
+ if(probe&&list.length){plEdit(null,Object.assign({ch:1},list[0]));return}
+ const have=new Set(D.devices.filter(isPL).map(d=>d.ip+'/'+d.ch));const items=[];list.sort((a,b)=>a.ip.localeCompare(b.ip,undefined,{numeric:true})).forEach(x=>{for(let c=1;c<=x.n;c++)if(!have.has(x.ip+'/'+c))items.push(Object.assign({},x,{ch:c}))});
+ $('#plFound').innerHTML=items.length?items.map((x,i)=>`<div class="jbf"><div><b>${escH(x.name)}${x.n>1?' · Relais '+x.ch:''}</b><small>${['Tasmota','Shelly','Shelly Gen1'][x.type]} · ${escH(x.ip)}</small></div><button class="b p" onclick='plEdit(null,${JSON.stringify(x).replace(/'/g,"&#39;")})'>Hinzufügen</button></div>`).join(''):'<div class="mut">Keine neuen Steckdosen gefunden. IP-Adresse unten eintragen.</div>'};
+function plEdit(u,x){const d=u?dev(u):Object.assign({name:'',type:1,ip:'',ch:1,pass:'',feed:'',feedOn:false,pauseMin:30,maint:true},x||{});if(!d)return;plE=u||'';
+ if(!u&&!d.feed){const ff=(plAq()?plAq().devs.map(dev).filter(isFF):[]);if(ff.length)d.feed=(ff.find(f=>f.type=='plankton')||ff[0]).url}
+ $('#plEdT').textContent=u?'Steckdose bearbeiten':'Neue Steckdose';$('#peName').value=u?d.name:(x&&x.name&&!/^shelly|^tasmota/i.test(x.name)?x.name:'');$('#peType').value=d.type;$('#peIp').value=d.ip;$('#peCh').value=d.ch;$('#pePass').value='';
+ $('#pePass').placeholder=u&&d.pass?'unverändert (gespeichert)':'nur falls in Tasmota gesetzt';
+ const ff=plAq()?plAq().devs.map(dev).filter(isFF):[];$('#peFeed').innerHTML='<option value="">nur von Hand / App</option>'+ff.map(f=>`<option value="${escH(f.url)}">${escH(f.name)}</option>`).join('');$('#peFeed').value=ff.some(f=>f.url==d.feed)?d.feed:'';
+ $('#peFeedOn').checked=!!d.feedOn;$('#pePause').value=d.pauseMin||30;$('#peMaint').checked=d.maint!==false;$('#peDel').style.display=u?'':'none';
+ $('#plMain').style.display='none';$('#plEd').style.display='';plEdType();scrollTo(0,0)}
+function plEdType(){const t=+$('#peType').value,fd=!!$('#peFeed').value;$('#pePassR').style.display=t==0?'':'none';$$('.pefd').forEach(e=>e.style.display=fd?'':'none');
+ $('#peHint').textContent=fd?'Der gewählte Automat schaltet die Steckdose beim Füttern und bei der Wartung selbst aus und wieder an – auch wenn das Handy aus ist. Ein Automat verwaltet bis zu 8 Steckdosen.':
+  'Ohne Automat schaltet die App die Steckdose bei der Wartung aus und wieder an.'+(t==0?' Tasmota: dafür muss das Handy zur Endzeit im WLAN sein.':' Shelly schaltet sich nach der Wartungszeit selbst wieder ein.')}
+function plEdClose(){$('#plEd').style.display='none';$('#plMain').style.display='';plE=null;plDraw()}
+function plEdSave(){const ip=$('#peIp').value.trim();if(!/^[0-9A-Za-z.\-]{3,60}(:\d+)?$/.test(ip)){toast('Bitte die IP-Adresse prüfen');return}
+ const feed=$('#peFeed').value;if(feed){const n=D.devices.filter(d=>isPL(d)&&d.feed==feed&&d.url!=plE).length;if(n>=8){toast('Dieser Automat verwaltet schon 8 Steckdosen');return}}
+ const o={name:$('#peName').value.trim()||'Steckdose',type:+$('#peType').value,ip,ch:+$('#peCh').value||1,feed,feedOn:$('#peFeedOn').checked,pauseMin:+$('#pePause').value||30,maint:$('#peMaint').checked};
+ if($('#pePass').value)o.pass=$('#pePass').value;A.plugSave(aqC,plE||null,JSON.stringify(o));toast('Gespeichert');$('#plFound').innerHTML='';$('#plAdd').style.display='none';setTimeout(()=>{load();plEdClose()},150)}
+function plEdDel(){if(!plE)return;A.plugRemove(plE);delete PS[plE];toast('Steckdose entfernt');setTimeout(()=>{load();plEdClose()},150)}
 const MTI='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12 7l5 5"/></svg>';
 // Wartung (Aquarium sauber machen): alle Pumpen des Aquariums aus, nach x min automatisch wieder an
 let mtAsk=null;
@@ -162,15 +245,15 @@ function load(){try{D=Object.assign(D,JSON.parse(A.hubGet()))}catch(e){}$('#ntf'
 const save=()=>A.hubSave(JSON.stringify(D.aqs));
 const uid=()=>'aq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const dev=u=>D.devices.find(d=>d.url==u),aqNow=()=>D.aqs.find(a=>a.id==aqE);
-const isJB=d=>d&&d.kind=='jebao',isRF=d=>d&&!isFF(d)&&!isJB(d);
+const isJB=d=>d&&d.kind=='jebao',isPL=d=>d&&d.kind=='plug',isRF=d=>d&&!isFF(d)&&!isJB(d)&&!isPL(d);
 const isFF=d=>d&&d.kind=='ff',typ=d=>d.type=='plankton'?'plankton':'frostfutter';
 const ICON={frostfutter:'{{ICON_FF}}',plankton:'{{ICON_PL}}'};
 const AUTN={frostfutter:'Frostfutter-Automat',plankton:'Plankton-Automat'};
 
 let aqC=null;
 function menu(on){const o=on===undefined?!$('#menu').classList.contains('open'):!!on;$('#menu').classList.toggle('open',o);$('#mShade').classList.toggle('open',o)}
-function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='ctl'?'Steuerung':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
-window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if(curTab=='pump'&&aqC){show('ctl');return 1}if(curTab!='hub'){show('hub');return 1}return 0};
+function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
+window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if(curTab=='pump'&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
 function reefLv(x){const g=D.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
@@ -211,9 +294,10 @@ function ctlDraw(){const a=D.aqs.find(x=>x.id==aqC);if(!a){show('hub');return}$(
  const ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
  $('#cDevs').innerHTML=ff.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`).join('')
   +jb.map(d=>`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`).join('')
+  +`<button class="au pl" onclick="plugsOpen()"><div class="pi">${PLUGI}</div><div><b>Steckdosen</b><span class="st" id="plSumT"></span></div>${CHEV}</button>`
   +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)">${isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
   +(ds.length?'':`<button class="none" onclick="aqEdit('${a.id}')">+ Gerät hinzufügen</button>`);
- hubLive(1);jbLive()}
+ hubLive(1);jbLive();plTile()}
 const ICON_RM='{{ICON_RM}}';
 // ReefManager-Geräte (KH-/PO4-Messgerät, Temperatur-/Behälter-Steuerung): Logo, auch wenn das Gerät gerade offline ist
 const isRM=d=>{const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);return (r&&(r.kind=='reefmanager'||r.kind=='multimate'))||d.rk=='reefmanager'||d.rk=='multimate'};
@@ -304,7 +388,8 @@ function sure(b,fn){if(b._t){clearTimeout(b._t);b._t=0;fn();b.textContent=b._l;r
 
 load();try{D.reef=D.reef||null}catch(e){}
 show('hub');
-A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'))A.hubRefresh()},5000);
+A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
+let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();setInterval(()=>{if(!document.hidden)A.reefRefresh()},60000);
 // Jebao-Pumpen: Übersicht alle 20 s, geöffnete Pumpe alle 6 s
 let jbT=0;if(A.jebaoReadAll){A.jebaoReadAll();setInterval(()=>{if(document.hidden)return;jbT++;if(curTab=='pump'&&pU)A.jebaoRead(pU);else if((curTab=='hub'&&jbT%3==0)||curTab=='ctl')A.jebaoReadAll()},6000)}

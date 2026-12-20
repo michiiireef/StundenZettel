@@ -7,7 +7,7 @@
 #define MAX_SCHED 8
 #define MAX_STIR_SCHED 48
 #define FAN_PTS   4
-#define MAX_PLUG  4
+#define MAX_PLUG  8   // Bitmaske in plugs.cpp: höchstens 8
 
 // Richtungen
 enum { DIR_FWD = 0, DIR_REV = 1, DIR_ALT = 2 };

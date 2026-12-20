@@ -643,7 +643,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 
 <section id="t-plug">
 <div class="ptitle">Steckdosen</div>
-<div class="mut" style="margin:-4px 2px 12px">WLAN-Steckdosen mit <b>Tasmota</b> oder <b>Shelly</b> schalten. Mit „Beim Füttern ausschalten“ geht z.B. der Abschäumer bei jeder Fütterung aus und nach der eingestellten Zeit automatisch wieder an. Das macht der Automat selbst, das Handy muss dafür nicht an sein.</div>
+<div class="mut" style="margin:-4px 2px 12px">Tipp: In der App kannst du Steckdosen unter <b>Aquarium → Steuerung → Steckdosen</b> verwalten, dann trägt die App sie hier automatisch ein.<br>WLAN-Steckdosen mit <b>Tasmota</b> oder <b>Shelly</b> schalten. Mit „Beim Füttern ausschalten“ geht z.B. der Abschäumer bei jeder Fütterung aus und nach der eingestellten Zeit automatisch wieder an. Das macht der Automat selbst, das Handy muss dafür nicht an sein.</div>
 <div class="grid"><div class="card" id="mtCard">
  <h2>Wartung – Aquarium sauber machen</h2>
  <div class="pst" id="mtSt">Alle Steckdosen mit „Bei Wartung ausschalten“ gehen aus und nach der eingestellten Zeit automatisch wieder an.</div>
@@ -796,7 +796,7 @@ h+=`<div class="card" id="ntc${i}"><h2>Fühler ${i+1} <span class="badge" id="nt
 $('#ntcList').innerHTML=h;addNeg();$$('.sensSel').forEach(e=>e.innerHTML=o);$('#hotSens').innerHTML='<option value="-1">– keiner –</option>'+o;
  $('#fanPts').innerHTML=[0,1,2,3].map(i=>`<div class="fpt"><span class="mut">P${i+1}</span><input type="number" data-k="fan.curve.${i}.t" step="1" oninput="fanChart()"><span class="unit">°C</span><span class="mut">→</span><input type="number" data-k="fan.curve.${i}.p" min="0" max="100" oninput="fanChart()"><span class="unit">%</span></div>`).join('')}
 function buildPins(){$$('select.pin').forEach(s=>{const k=s.dataset.kind;let h='<option value="-1">– nicht verwendet –</option>';GPIOS.forEach(g=>{if(k=='out'&&g>=34)return;if(k=='adc'&&g<32)return;let n=`GPIO ${g}`;if(g>=34)n+=' (nur Eingang)';if(STRAP[g])n+=` ⚠ ${STRAP[g]}`;h+=`<option value="${g}">${n}</option>`});s.innerHTML=h;s.dataset.n='';s.onchange=checkPins})}
-function buildPlugs(){let h='';for(let i=0;i<4;i++){const k=`plugs.${i}`;h+=`<div class="card plug" id="pl${i}">
+function buildPlugs(){let h='';for(let i=0;i<8;i++){const k=`plugs.${i}`;h+=`<div class="card plug" id="pl${i}">
  <h2><span class="pdot" id="pd${i}"></span><span id="pn${i}">Steckdose ${i+1}</span></h2>
  <div class="pst" id="ps${i}">nicht eingerichtet</div>
  <div class="btns pbt"><button class="b p" onclick="plugCmd(${i},1)">Ein</button><button class="b" onclick="plugCmd(${i},0)">Aus</button><button class="b" id="pp${i}" onclick="plugCmd(${i},this.dataset.a==3?3:2)">Pause testen</button></div>
@@ -815,9 +815,9 @@ function maintGo(){const m=Math.max(1,Math.min(1440,+$('#mtMin').value||60));sav
 function maintStop(){cmd({cmd:'maint',min:0});toast('Wartung beendet')}
 function plugType(i){const t=+$(`[data-k="plugs.${i}.type"]`).value;$(`#pl${i} .ptas`).style.display=t==0?'':'none';$(`#pl${i} .pshe`).style.display=t==0?'none':''}
 function plugCmd(i,a){if(C&&C.plugs&&!C.plugs[i].enabled){toast('Erst „Aktiv“ anhaken und speichern');return}cmd({cmd:'plug',i,a});toast(a==1?'Wird eingeschaltet …':a==0?'Wird ausgeschaltet …':a==2?'Pause gestartet':'Pause beendet')}
-function plugShow(){const s=S;if(!s||!s.plugs||!C||!C.plugs)return;let on=0,act=0,pz=0;
+function plugShow(){const s=S;if(!s||!s.plugs||!C||!C.plugs)return;let on=0,act=0,pz=0;const firstFree=C.plugs.findIndex(c=>!c.enabled);
  s.plugs.forEach((p,i)=>{const c=C.plugs[i],e=$('#ps'+i);if(!e)return;$('#pn'+i).textContent=c.name||('Steckdose '+(i+1));
-  const d=$('#pd'+i),b=$('#pp'+i);if(!c.enabled){e.textContent='nicht eingerichtet';d.className='pdot';b.dataset.a='';b.textContent='Pause testen';return}act++;
+  const d=$('#pd'+i),b=$('#pp'+i);$('#pl'+i).style.display=c.enabled||i==firstFree?'':'none';if(!c.enabled){e.textContent='nicht eingerichtet';d.className='pdot';b.dataset.a='';b.textContent='Pause testen';return}act++;
   if(p.on==1)on++;if(p.paused)pz++;
   let t=p.on==1?'An':p.on==0?'Aus':'nicht erreichbar';if(p.w!=null&&p.on>=0)t+=' · '+f(p.w,1)+' W';
   if(p.maint)t+=' · Wartung';
@@ -840,7 +840,7 @@ function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===un
  $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
  $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
  $$('.calSec').forEach(e=>e.value=C.pump.calSec);
- ledType();checkPins();calInfo();fanChart();ssShow();for(let i=0;i<4;i++){plugType(i);const pw=$(`[data-k="plugs.${i}.pass"]`);if(pw&&C.plugs)pw.placeholder=C.plugs[i].hasPass?"unverändert (gespeichert)":"nur falls in Tasmota gesetzt"}}
+ ledType();checkPins();calInfo();fanChart();ssShow();for(let i=0;i<8;i++){plugType(i);const pw=$(`[data-k="plugs.${i}.pass"]`);if(pw&&C.plugs)pw.placeholder=C.plugs[i].hasPass?"unverändert (gespeichert)":"nur falls in Tasmota gesetzt"}}
 function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
  if(t=='time'){const[h,m]=(e.value||'0:0').split(':');v=(+h)*60+(+m)}
  else if(t=='color')v=parseInt(e.value.slice(1),16);
