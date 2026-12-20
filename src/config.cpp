@@ -130,6 +130,7 @@ void configDefaults(Config& c) {
   c.phL = 8.0f;
   c.phH = 8.3f;
   c.phRH = 8.5f;
+  for (int i = 0; i < MAX_PLUG; i++) c.plugs[i] = {false, i == 0 ? String("Abschäumer") : String("Steckdose ") + (i + 1), 0, "", 1, "", i == 0, 30};
   c.emergEnabled = true;
   c.emergTemp = 8.0f;
   c.coolFailMin = 20;
@@ -342,6 +343,20 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
   rg["phL"] = c.phL;
   rg["phH"] = c.phH;
   rg["phRH"] = c.phRH;
+  JsonArray pa = o["plugs"].to<JsonArray>();
+  for (int i = 0; i < MAX_PLUG; i++) {
+    JsonObject e = pa.add<JsonObject>();
+    const PlugCfg& p = c.plugs[i];
+    e["enabled"] = p.enabled;
+    e["name"] = p.name;
+    e["type"] = p.type;
+    e["host"] = p.host;
+    e["ch"] = p.ch;
+    e["pass"] = withSecrets ? p.pass : String("");
+    e["hasPass"] = p.pass.length() > 0;
+    e["feedPause"] = p.feedPause;
+    e["pauseMin"] = p.pauseMin;
+  }
   JsonObject em = o["emerg"].to<JsonObject>();
   em["enabled"] = c.emergEnabled;
   em["temp"] = c.emergTemp;
@@ -574,6 +589,27 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     rdClamp(rg["phL"], c.phL, 0, 14);
     rdClamp(rg["phH"], c.phH, 0, 14);
     rdClamp(rg["phRH"], c.phRH, 0, 14);
+  }
+  JsonArrayConst pa = o["plugs"].as<JsonArrayConst>();
+  for (int i = 0; i < MAX_PLUG && i < (int)pa.size(); i++) {
+    JsonObjectConst e = pa[i];
+    if (e.isNull()) continue;
+    PlugCfg& p = c.plugs[i];
+    rd(e["enabled"], p.enabled);
+    if (!e["name"].isNull()) p.name = e["name"].as<String>().substring(0, 24);
+    rdClamp(e["type"], p.type, 0, 2);
+    if (!e["host"].isNull()) {
+      String h = e["host"].as<String>();
+      h.trim();
+      if (h.startsWith("http://")) h = h.substring(7);
+      while (h.endsWith("/")) h.remove(h.length() - 1);
+      p.host = h.substring(0, 60);
+    }
+    rdClamp(e["ch"], p.ch, 0, 8);
+    if (!e["pass"].isNull() && e["pass"].as<String>().length()) p.pass = e["pass"].as<String>().substring(0, 38);
+    if (e["clearPass"] | false) p.pass = "";
+    rd(e["feedPause"], p.feedPause);
+    rdClamp(e["pauseMin"], p.pauseMin, 1, 720);
   }
   JsonObjectConst em = o["emerg"].as<JsonObjectConst>();
   if (!em.isNull()) {

@@ -29,8 +29,9 @@
 #include "web_ui_gz.h"  // dieselbe Oberfläche gzip-gepackt (tools/make_web_gz.py)
 #include "pwm.h"
 #include "ble.h"
+#include "plugs.h"
 
-#define FW_VERSION "1.8.2"
+#define FW_VERSION "1.9.0"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -259,6 +260,7 @@ static bool startDose(float ml, const String& src) {
     enterPhase(P_SETTLE, (uint32_t)(cfg.settleSec * 1000));
   else
     startPumpPhase();
+  plugsFeedStart();
   notify("Dosierung gestartet: " + String(ml, 1) + " ml (" + src + ")");
   return true;
 }
@@ -953,6 +955,8 @@ static void handleCommand(const String& body) {
     startDose(d["ml"] | cfg.defaultMl, "manuell");
   } else if (c == "abort") {
     abortAll();
+  } else if (c == "plug") {
+    plugsCmd(d["i"] | -1, d["a"] | -1);
   } else if (c == "stir") {
     mstir.active = true;
     mstir.speed = constrain(d["speed"] | (int)cfg.stirSpeed, 0, 100);
@@ -1133,6 +1137,8 @@ static void buildStatus() {
   d["stirSched"] = stirSchedActive();
   d["pump"] = pumpM.current();
   d["pumpReady"] = pumpM.ready();
+
+  plugsStatus(d["plugs"].to<JsonArray>());
 
   JsonArray na = d["ntc"].to<JsonArray>();
   for (int i = 0; i < MAX_NTC; i++) {
@@ -1588,6 +1594,7 @@ void setup() {
 
   bleStart();  // vor dem WLAN, damit die App das Gerät auch während des Verbindens findet
   wifiBegin();
+  plugsBegin();
   configTzTime(cfg.tz.c_str(), cfg.ntp.c_str());
   setupServer();
   stirIntervalStart = millis();
@@ -1617,6 +1624,7 @@ void loop() {
 
   scheduleUpdate();
   doseUpdate();
+  plugsLoop(run.ph != P_IDLE || pendingMl > 0);
   buttonUpdate();
 
   // Pumpe läuft nur in einer aktiven Phase

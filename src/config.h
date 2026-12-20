@@ -7,6 +7,7 @@
 #define MAX_SCHED 8
 #define MAX_STIR_SCHED 48
 #define FAN_PTS   4
+#define MAX_PLUG  4
 
 // Richtungen
 enum { DIR_FWD = 0, DIR_REV = 1, DIR_ALT = 2 };
@@ -35,6 +36,18 @@ struct NtcCfg {
   bool   alarm;      // Alarm aktiv
   float  tMin;       // Alarm unter
   float  tMax;       // Alarm über
+};
+
+// WLAN-Steckdose (z.B. Abschäumer): Tasmota oder Shelly, beim Füttern automatisch pausieren
+struct PlugCfg {
+  bool     enabled;
+  String   name;
+  uint8_t  type;      // 0 = Tasmota, 1 = Shelly Plus / Gen2+, 2 = Shelly Gen1
+  String   host;      // IP-Adresse (optional :Port)
+  uint8_t  ch;        // Relais 1..8 (Tasmota: 0 = "Power" ohne Nummer)
+  String   pass;      // Tasmota-Webpasswort (Benutzer admin), leer = keins
+  bool     feedPause; // beim Füttern ausschalten
+  uint16_t pauseMin;  // wieder an x Minuten nach dem Ende der Fütterung
 };
 
 struct SchedCfg {
@@ -170,6 +183,9 @@ struct Config {
   float    emergTemp;     // Kältekammer ab dieser Temperatur = Notfall
   uint16_t coolFailMin;   // Peltier volle Leistung ohne Wirkung so lange = Notfall (0 = aus)
   int8_t   buzzerPin;     // aktiver Summer, -1 = keiner
+
+  // --- WLAN-Steckdosen
+  PlugCfg  plugs[MAX_PLUG];
 };
 
 extern Config cfg;
