@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     /** Geöffnetes Aquarium (id) oder null = Übersicht aller Aquarien */
     private var aqView: String? = null
     private val devStatus = HashMap<String, org.json.JSONObject?>()
+    private val devStatusAt = HashMap<String, Long>()
     private lateinit var bleSetup: BleSetup
 
     /** Sprungziel aus dem Widget (z.B. "res" = Futtervorrat-Einstellungen) */
@@ -278,7 +279,12 @@ class MainActivity : Activity() {
                 if (!url.startsWith("http://") && !url.startsWith("https://")) return
                 ui.post {
                     Net.bindToWifi(this@MainActivity, false)
-                    if (savedKind(url) == "ff") { prefs.url = url; tryConnect(url, remember = true, ap = false) } else openWeb(url)
+                    if (savedKind(url) == "ff") {
+                        prefs.url = url
+                        // Gerade erst erreichbar gewesen (Status der Aquarien-Seite < 30 s alt)? Dann ohne erneute Prüfung sofort öffnen.
+                        val fresh = synchronized(devStatus) { devStatus[url] != null && System.currentTimeMillis() - (devStatusAt[url] ?: 0) < 30_000 }
+                        if (fresh) openDevice(url) else tryConnect(url, remember = true, ap = false)
+                    } else openWeb(url)
                 }
             }
 
@@ -871,7 +877,11 @@ class MainActivity : Activity() {
             pool.shutdown()
             ui.post {
                 statusLoading = false
-                synchronized(devStatus) { devStatus.putAll(res) }
+                synchronized(devStatus) {
+                    devStatus.putAll(res)
+                    val now = System.currentTimeMillis()
+                    for ((u, v) in res) if (v != null) devStatusAt[u] = now else devStatusAt.remove(u)
+                }
                 if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) {
                     val j = org.json.JSONObject()
                     for ((u, v) in res) j.put(u, v ?: org.json.JSONObject.NULL)

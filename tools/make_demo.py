@@ -21,3 +21,6 @@ if assets.parent.is_dir():
     assets.mkdir(exist_ok=True)
     (assets / 'demo.html').write_text(html, encoding='utf-8')
 print('demo.html geschrieben,', len(html), 'Bytes')
+# gepackte Weboberfläche für die Firmware mit aktualisieren
+import runpy
+runpy.run_path(str(root / 'tools' / 'make_web_gz.py'))

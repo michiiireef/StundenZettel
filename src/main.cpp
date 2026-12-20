@@ -26,10 +26,11 @@
 #include "config.h"
 #include "motor.h"
 #include "web_ui.h"
+#include "web_ui_gz.h"  // dieselbe Oberfläche gzip-gepackt (tools/make_web_gz.py)
 #include "pwm.h"
 #include "ble.h"
 
-#define FW_VERSION "1.8.1"
+#define FW_VERSION "1.8.2"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -1408,8 +1409,19 @@ static void collectBody(AsyncWebServerRequest* req, uint8_t* data, size_t len, s
 }
 
 static void setupServer() {
+  // Oberfläche gzip-gepackt (~5x kleiner). Mit ETag: hat die App/der Browser sie schon,
+  // antwortet der ESP nur mit "304 – unverändert" und die Seite kommt sofort aus dem Speicher.
   server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
-    AsyncWebServerResponse* res = r->beginResponse(200, "text/html; charset=utf-8", (const uint8_t*)INDEX_HTML, strlen(INDEX_HTML));
+    if (r->hasHeader("If-None-Match") && r->header("If-None-Match") == INDEX_ETAG) {
+      AsyncWebServerResponse* res = r->beginResponse(304);
+      res->addHeader("ETag", INDEX_ETAG);
+      res->addHeader("Cache-Control", "no-cache");
+      r->send(res);
+      return;
+    }
+    AsyncWebServerResponse* res = r->beginResponse(200, "text/html; charset=utf-8", INDEX_HTML_GZ, sizeof(INDEX_HTML_GZ));
+    res->addHeader("Content-Encoding", "gzip");
+    res->addHeader("ETag", INDEX_ETAG);
     res->addHeader("Cache-Control", "no-cache");
     r->send(res);
   });
