@@ -63,6 +63,21 @@ object Net {
         try { c.responseCode in 200..499 } finally { c.disconnect() }
     } catch (e: Exception) { false }
 
+    /** Text einer Seite lesen (höchstens maxChars Zeichen), z.B. die Startseite eines Geräts. */
+    fun getText(base: String, path: String, timeoutMs: Int = 3000, maxChars: Int = 20000): String? = try {
+        val c = URL("$base$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        c.instanceFollowRedirects = true
+        try {
+            if (c.responseCode != 200) null else c.inputStream.bufferedReader().use { r ->
+                val buf = CharArray(maxChars); var n = 0
+                while (n < maxChars) { val k = r.read(buf, n, maxChars - n); if (k < 0) break; n += k }
+                String(buf, 0, n)
+            }
+        } finally { c.disconnect() }
+    } catch (e: Exception) { null }
+
     /** Beliebiges JSON lesen (z.B. /api/config). */
     fun getJson(base: String, path: String, timeoutMs: Int = 4000): JSONObject? = try {
         val c = URL("$base$path").openConnection() as HttpURLConnection

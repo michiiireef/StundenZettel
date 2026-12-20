@@ -65,12 +65,27 @@ object Reef {
                         container(items, c.optString("name").ifEmpty { "Behälter ${c.optInt("port")}" }, c, false)
                     }
                 }
-            } else out.put("kind", "web")
+            } else {
+                // Andere ReefManager-Geräte (FlowManager, LED, …) haben keine dieser Schnittstellen:
+                // an einer der übrigen ReefManager-APIs oder an der Startseite erkennen
+                val po = Net.getJson(url, "/api/po4/status", 2500)
+                val ph = if (po == null) Net.getJson(url, "/api/ph/live", 2500) else null
+                val ct = if (po == null && ph == null) Net.getJson(url, "/api/containers", 2500) else null
+                val rm = po != null || ph != null || ct != null || isReefManagerPage(Net.getText(url, "/", 3000))
+                out.put("kind", if (rm) "reefmanager" else "web")
+                po?.let { num(it, "last_po4")?.let { v -> item(items, "PO₄", "${fmt(v, 3)} mg/l", key = "po4", n = v) } }
+                if (ph?.optBoolean("success") == true) num(ph, "ph")?.let { item(items, "pH", fmt(it, 2), key = "ph", n = it) }
+            }
         }
         // erreichbar, wenn eine API geantwortet hat, sonst Webserver prüfen
         out.put("ok", out.optString("kind") != "web" || Net.probe(url, 2500))
         out.put("items", items)
         return out
+    }
+
+    private fun isReefManagerPage(html: String?): Boolean {
+        val t = html?.lowercase(Locale.ROOT) ?: return false
+        return listOf("reefmanager", "reef manager", "reef-manager", "multimate", "flowmanager", "flow manager").any { it in t }
     }
 
     /** Alle gespeicherten Nicht-Frostfutter-Geräte abfragen und das Ergebnis speichern. */
@@ -87,6 +102,7 @@ object Reef {
             // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)
             val k = r.optString("kind")
             if (k != "web" && d.optString("rk") != k) { d.put("rk", k); changed = true }
+            else if (k == "web" && d.optString("rk").isNotEmpty()) r.put("kind", d.optString("rk"))
         }
         if (changed) p.savedDevices = devs
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()

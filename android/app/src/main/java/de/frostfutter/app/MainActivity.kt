@@ -955,6 +955,8 @@ class MainActivity : Activity() {
                 reefLoading = false
                 loadReefCache(j)
                 renderSaved()
+                if (j != null && (web.url ?: "").startsWith("file:///android_asset/hub.html"))
+                    web.evaluateJavascript("window.hubReload&&hubReload();window.reefUpdate&&reefUpdate($j)", null)
             }
         }
     }
