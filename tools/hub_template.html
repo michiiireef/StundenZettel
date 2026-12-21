@@ -39,6 +39,7 @@
 .jbf{display:flex;align-items:center;gap:10px;margin-top:8px}.jbf div{flex:1;min-width:0}.jbf small{display:block;color:var(--mut)}
 #mBtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--glass2);color:var(--acc);display:grid;place-items:center;cursor:pointer;padding:0}#mBtn svg{width:22px;height:22px}
 #menu{position:fixed;z-index:20;top:calc(62px + env(safe-area-inset-top));right:12px;width:min(300px,calc(100vw - 24px));background:rgba(6,24,36,.97);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:8px;display:none;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;margin-top:12px}.sw button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:var(--txt);font:inherit;font-size:12.5px;cursor:pointer}.sw button i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}.sw button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 #menu.open{display:block}#menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;background:none;color:var(--txt);font:inherit;font-size:16px;text-align:left;border-radius:12px;cursor:pointer}
 #menu button:active,#menu button:hover{background:var(--glass2)}#menu svg{width:22px;height:22px;color:var(--acc);flex:0 0 auto}#menu .row{padding:6px 12px;margin:4px 0 0;border-top:1px solid var(--line)}#menu .row label{font-size:15px}
 #mShade{position:fixed;inset:0;z-index:19;display:none}#mShade.open{display:block}
@@ -68,11 +69,22 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <button onclick="menu(0);aqNew()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Aquarium anlegen</button>
  <button onclick="menu(0);A.hubDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Demo ansehen (ohne Gerät)</button>
  <button onclick="menu(0);A.widgetSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>Widget anpassen</button>
+ <button onclick="menu(0);lookOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.6-.4-1-.1-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg>Darstellung (Farben)</button>
  <div class="row"><label for="ntf">Benachrichtigungen<small class="mut" style="display:block">Alarm, Kühlung, wenig Futter, Messwerte</small></label><input type="checkbox" id="ntf" onchange="A.hubNotify(this.checked)"></div>
 </div>
 <main>
 <section id="t-hub" class="act">
 <div class="aqlist" id="aqList"></div>
+</section>
+
+<section id="t-look">
+<div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span>Darstellung</span></div>
+<div class="card"><h2 style="margin:0 0 4px">Zahlen &amp; Akzente</h2><div class="mut">Werte, Symbole, Knöpfe und Schalter</div><div class="sw" id="lkAcc"></div></div>
+<div class="card"><h2 style="margin:0 0 4px">Schrift</h2><div class="mut">Farbe der normalen Texte</div><div class="sw" id="lkTxt"></div>
+ <div class="row" style="margin-top:12px"><label for="lkSh">Schrift-Schatten<small class="mut" style="display:block">besser lesbar auf hellem oder buntem Hintergrund</small></label><input type="checkbox" id="lkSh" onchange="lookSet('shadow',this.checked)"></div></div>
+<div class="card"><div class="mut">Vorschau</div><div style="display:flex;align-items:baseline;gap:10px;margin:6px 0 10px"><b style="font-size:34px;color:var(--acc);font-variant-numeric:tabular-nums">7,45</b><span>dKH · Beispieltext</span></div><button class="b p" style="width:100%">Knopf</button></div>
+<div class="btns"><button class="b" onclick="lookReset()">Standard wiederherstellen</button></div>
+<div class="mut" style="margin:8px 4px">Gilt für die Startseite und die Seiten der Automaten in der App.</div>
 </section>
 
 <section id="t-ctl">
@@ -171,6 +183,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </main>
 <div id="toast"></div>
 
+<script src="theme.js"></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
@@ -252,7 +265,7 @@ const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v
 // Brücke zur App (im Browser-Test durch window.FAKE_APP ersetzt)
 const A=window.FrostfutterApp||window.FAKE_APP;
 let D={aqs:[],devices:[],status:{},reef:null,range:null,notify:false},aqE=null,curTab='hub';
-function load(){try{D=Object.assign(D,JSON.parse(A.hubGet()))}catch(e){}$('#ntf').checked=!!D.notify}
+function load(){lookLoad();try{D=Object.assign(D,JSON.parse(A.hubGet()))}catch(e){}$('#ntf').checked=!!D.notify}
 const save=()=>A.hubSave(JSON.stringify(D.aqs));
 const uid=()=>'aq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const dev=u=>D.devices.find(d=>d.url==u),aqNow=()=>D.aqs.find(a=>a.id==aqE);
@@ -263,7 +276,16 @@ const AUTN={frostfutter:'Frostfutter-Automat',plankton:'Plankton-Automat'};
 
 let aqC=null;
 function menu(on){const o=on===undefined?!$('#menu').classList.contains('open'):!!on;$('#menu').classList.toggle('open',o);$('#mShade').classList.toggle('open',o)}
-function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
+const LKA=[['Blau','#35d6ff'],['Türkis','#3fe0c8'],['Grün','#5be38a'],['Gelb','#ffe14a'],['Gold','#e2b23a'],['Orange','#ff9a3c'],['Rot','#ff4d5a'],['Dunkelrot','#b8242f'],['Pink','#ff6fb5'],['Violett','#b28cff'],['Weiß','#ffffff']],
+ LKT=[['Standard','#e8f6ff'],['Weiß','#ffffff'],['Creme','#fff3d6'],['Gelb','#fff07a'],['Gold','#f3cd6b'],['Hellgrau','#d6dde2']];
+let LK={};
+function lookLoad(){try{LK=JSON.parse(A.themeGet()||'{}')||{}}catch(e){LK={}}window.ffTheme&&ffTheme(LK)}
+function lookSw(el,list,key,def){$(el).innerHTML=list.map(([n,c])=>`<button class="${(LK[key]||def)==c?'on':''}" onclick="lookSet('${key}','${c}')" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('')}
+function lookDraw(){lookSw('#lkAcc',LKA,'acc','#35d6ff');lookSw('#lkTxt',LKT,'txt','#e8f6ff');$('#lkSh').checked=!!LK.shadow}
+function lookOpen(){lookDraw();show('look')}
+function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'||v===false)delete LK[k];ffTheme(LK);A.themeSet(JSON.stringify(LK));lookDraw()}
+function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
+function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
 window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if(curTab=='pump'&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)

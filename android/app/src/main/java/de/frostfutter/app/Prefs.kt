@@ -25,6 +25,11 @@ class Prefs(ctx: Context) {
                 ?: ff.firstOrNull()?.optString("url") ?: url
         }
 
+    /** Darstellung der App (JSON: acc, txt, shadow) */
+    var theme: String
+        get() = p.getString("theme", "{}") ?: "{}"
+        set(v) = p.edit().putString("theme", v).apply()
+
     var notify: Boolean
         get() = p.getBoolean("notify", false)
         set(v) = p.edit().putBoolean("notify", v).apply()

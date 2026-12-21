@@ -222,10 +222,12 @@ class MainActivity : Activity() {
             }
 
             override fun onPageCommitVisible(view: WebView, url: String) {
+                applyTheme(url)
                 loading.visibility = View.GONE  // sobald etwas zu sehen ist, nicht erst wenn alles geladen ist
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                applyTheme(url)
                 loading.visibility = View.GONE
                 if (openT0 > 0 && url.startsWith("http")) {
                     val dt = android.os.SystemClock.elapsedRealtime() - openT0
@@ -555,6 +557,14 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun hubNotify(on: Boolean) { ui.post { setNotify(on) } }
 
+            @android.webkit.JavascriptInterface
+            fun themeGet(): String = prefs.theme
+
+            @android.webkit.JavascriptInterface
+            fun themeSet(json: String) {
+                prefs.theme = runCatching { org.json.JSONObject(json).toString() }.getOrDefault("{}")
+            }
+
             /** Aus der Steuerung eines Automaten zurück zu den Aquarien */
             @android.webkit.JavascriptInterface
             fun home() { ui.post { showHub(null) } }
@@ -644,6 +654,14 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == BleSetup.REQ_PERM) bleSetup.resume()
+    }
+
+    private val themeJs by lazy { runCatching { assets.open("theme.js").bufferedReader().use { it.readText() } }.getOrDefault("") }
+
+    /** Gewählte Farben auch auf den Seiten der Automaten (und der Demo) anwenden. Die Startseite macht das selbst. */
+    private fun applyTheme(url: String) {
+        if (url.contains("hub.html") || themeJs.isEmpty()) return
+        web.evaluateJavascript("(function(){$themeJs;ffTheme(${prefs.theme})})()", null)
     }
 
     private val fwAsked = HashSet<String>()
