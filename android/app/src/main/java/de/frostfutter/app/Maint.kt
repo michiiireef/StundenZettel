@@ -72,7 +72,7 @@ object Maint {
                     else if (!d.optBoolean("maint", true)) null
                     else pool.submit {
                         // ohne Automat: Shelly schaltet sich selbst wieder ein, Tasmota schaltet der Wecker der App
-                        val ok = if (m == 0) Plug.set(d, true) else Plug.set(d, false, if (d.optInt("type") != 0) m * 60 else 0)
+                        val ok = if (m == 0) Plug.set(d, true) else Plug.set(d, false, if (d.optInt("type") in 1..2) m * 60 else 0)
                         if (!ok) synchronized(fail) { fail.put(d.optString("name")) }
                     }
                 else -> null
@@ -126,7 +126,7 @@ class MaintReceiver : BroadcastReceiver() {
                         // Tasmota ohne Automat: hier wieder einschalten
                         val ff = o.optString("feed")
                         val byFeeder = ff.isNotEmpty() && urls.contains(ff)
-                        if (!byFeeder && o.optBoolean("maint", true) && o.optInt("type") == 0) Plug.set(o, true)
+                        if (!byFeeder && o.optBoolean("maint", true) && o.optInt("type").let { it == 0 || it == 3 }) Plug.set(o, true)
                         continue
                     }
                     if (o.optString("kind") != "jebao") continue

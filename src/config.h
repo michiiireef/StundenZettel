@@ -42,13 +42,14 @@ struct NtcCfg {
 struct PlugCfg {
   bool     enabled;
   String   name;
-  uint8_t  type;      // 0 = Tasmota, 1 = Shelly Plus / Gen2+, 2 = Shelly Gen1
+  uint8_t  type;      // 0 = Tasmota, 1 = Shelly Plus / Gen2+, 2 = Shelly Gen1, 3 = Tapo (KLAP)
   String   host;      // IP-Adresse (optional :Port)
   uint8_t  ch;        // Relais 1..8 (Tasmota: 0 = "Power" ohne Nummer)
-  String   pass;      // Tasmota-Webpasswort (Benutzer admin), leer = keins
+  String   pass;      // Tasmota-Webpasswort (Benutzer admin) bzw. Tapo: Passwort des TP-Link-Kontos
   bool     feedPause; // beim Füttern ausschalten
   uint16_t pauseMin;  // wieder an x Minuten nach dem Ende der Fütterung
   bool     maint;     // bei Wartung (Aquarium sauber machen) ausschalten
+  String   user;      // nur Tapo: E-Mail des TP-Link-Kontos
 };
 
 struct SchedCfg {

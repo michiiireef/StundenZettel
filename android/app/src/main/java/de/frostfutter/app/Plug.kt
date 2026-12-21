@@ -11,9 +11,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * WLAN-Steckdosen als eigene Geräte der App (Tasmota, Shelly Plus/Gen2+, Shelly Gen1).
+ * WLAN-Steckdosen als eigene Geräte der App (Tasmota, Shelly Plus/Gen2+, Shelly Gen1, Tapo).
  * Gespeichert in Prefs.savedDevices mit kind = "plug":
- *  {name, url:"plug://IP/Relais", kind:"plug", type:0|1|2, ip, ch, pass, feed:<Automat-URL oder "">, feedOn, pauseMin, maint}
+ *  {name, url:"plug://IP/Relais", kind:"plug", type:0|1|2|3, ip, ch, user (nur Tapo), pass, feed:<Automat-URL oder "">, feedOn, pauseMin, maint}
  * Die Automatik (Futterpause, Wartung) läuft im zugeordneten Futterautomaten; die App überträgt ihm dazu die Liste.
  */
 object Plug {
@@ -54,6 +54,7 @@ object Plug {
                     if (e.has("Power")) out.put("w", e.optDouble("Power"))
                 }
             }
+            3 -> return Tapo.status(d, out)
             1 -> {
                 val r = js(get(ip, "/rpc/Switch.GetStatus?id=${(ch - 1).coerceAtLeast(0)}")) ?: return out
                 out.put("ok", true).put("on", onOf(r.opt("output")))
@@ -74,6 +75,7 @@ object Plug {
         val ip = d.optString("ip"); val ch = d.optInt("ch", 1)
         return when (d.optInt("type")) {
             0 -> get(ip, "/cm?cmnd=" + (if (ch > 0) "Power$ch" else "Power") + (if (on) "%20On" else "%20Off") + pw(d)) != null
+            3 -> Tapo.set(d, on)
             1 -> get(ip, "/rpc/Switch.Set?id=${(ch - 1).coerceAtLeast(0)}&on=$on" + (if (secs > 0) "&toggle_after=$secs" else "")) != null
             else -> get(ip, "/relay/${(ch - 1).coerceAtLeast(0)}?turn=" + (if (on) "on" else "off") + (if (secs > 0) "&timer=$secs" else "")) != null
         }
@@ -94,10 +96,11 @@ object Plug {
             val name = st.optString("DeviceName").ifEmpty { fn?.optString(0) ?: "Tasmota" }
             return JSONObject().put("ip", ip).put("type", 0).put("name", name).put("n", (fn?.length() ?: 1).coerceAtLeast(1))
         }
+        if (Tapo.probe(ip, timeout)) return JSONObject().put("ip", ip).put("type", 3).put("name", "Tapo").put("n", 1)
         return null
     }
 
-    /** Heimnetz (/24) nach Shelly- und Tasmota-Geräten durchsuchen. */
+    /** Heimnetz (/24) nach Shelly-, Tasmota- und Tapo-Geräten durchsuchen. */
     fun scan(ctx: Context): JSONArray {
         val out = JSONArray()
         val net = Net.wifiNetwork(ctx)
@@ -143,6 +146,7 @@ object Plug {
                     .put("host", d.optString("ip")).put("ch", d.optInt("ch", 1)).put("feedPause", d.optBoolean("feedOn"))
                     .put("pauseMin", d.optInt("pauseMin", 30)).put("maint", d.optBoolean("maint", true))
                 if (d.optString("pass").isNotEmpty()) o.put("pass", d.optString("pass"))
+                if (d.optString("user").isNotEmpty()) o.put("user", d.optString("user"))
                 arr.put(o)
             }
             if (!Net.post(u, "/api/config", JSONObject().put("plugs", arr).toString(), 5000)) fail.put(ff.optString("name"))

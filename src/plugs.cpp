@@ -1,9 +1,14 @@
-// WLAN-Steckdosen: Tasmota (HTTP /cm), Shelly Plus/Gen2 (RPC), Shelly Gen1 (/relay).
+// WLAN-Steckdosen: Tasmota (HTTP /cm), Shelly Plus/Gen2 (RPC), Shelly Gen1 (/relay), Tapo (KLAP, verschlüsselt).
 // Alle HTTP-Abfragen laufen in einem eigenen Task, damit Dosierung und Webserver nicht warten.
 #include "plugs.h"
 #include "config.h"
 #include <WiFi.h>
 #include <Preferences.h>
+#include <vector>
+#include <mbedtls/sha1.h>
+#include <mbedtls/sha256.h>
+#include <mbedtls/aes.h>
+#include <esp_random.h>
 
 namespace {
 
@@ -14,7 +19,8 @@ struct Job {
   uint8_t type;
   uint8_t ch;
   char host[64];
-  char pass[40];
+  char user[80];
+  char pass[64];
 };
 
 struct PlugRt {
@@ -25,6 +31,7 @@ struct PlugRt {
   volatile uint32_t resumeAt = 0; // millis(), 0 = Fütterung läuft noch
   volatile uint32_t lastOk = 0;
   volatile uint8_t fails = 0;
+  volatile bool authErr = false; // Tapo: Zugangsdaten falsch
 };
 
 PlugRt rt[MAX_PLUG];
@@ -83,6 +90,172 @@ String jsonVal(const String& s, const char* key) {
   return s.substring(i, e);
 }
 
+// ---------------------------------------------------------------- Tapo (KLAP)
+// Anmeldung: auth = SHA256(SHA1(E-Mail) + SHA1(Passwort)). handshake1/2 tauschen Zufallswerte aus,
+// danach sind Anfragen AES-128-CBC-verschlüsselt und mit SHA256 signiert. Sitzung gilt ca. 24 h.
+struct TapoSess {
+  bool ok = false;
+  char cookie[64];
+  uint8_t key[16], iv[12], sig[28];
+  int32_t seq;
+  uint32_t at;
+  uint32_t id;  // Prüfsumme aus Adresse+Konto: bei Änderung neu anmelden
+};
+TapoSess tsess[MAX_PLUG];
+
+struct Sha {
+  mbedtls_sha256_context c;
+  Sha() { mbedtls_sha256_init(&c); mbedtls_sha256_starts(&c, 0); }
+  ~Sha() { mbedtls_sha256_free(&c); }
+  Sha& add(const void* d, size_t n) { mbedtls_sha256_update(&c, (const uint8_t*)d, n); return *this; }
+  void out(uint8_t o[32]) { mbedtls_sha256_finish(&c, o); }
+};
+
+void be32(uint8_t* o, int32_t v) { o[0] = (uint32_t)v >> 24; o[1] = (uint32_t)v >> 16; o[2] = (uint32_t)v >> 8; o[3] = (uint32_t)v; }
+
+// HTTP-POST mit Binärdaten. out bekommt den Body, ck das Cookie TP_SESSIONID=...
+int httpPostBin(const char* hostPort, const String& path, const uint8_t* body, size_t len, const char* cookie,
+                std::vector<uint8_t>& out, String* ck) {
+  String host = hostPort;
+  uint16_t port = 80;
+  int c = host.indexOf(':');
+  if (c > 0) { port = host.substring(c + 1).toInt(); host = host.substring(0, c); }
+  WiFiClient cl;
+  cl.setTimeout(3);
+  if (!cl.connect(host.c_str(), port, 2500)) return -1;
+  String h = "POST " + path + " HTTP/1.1\r\nHost: " + host + "\r\nContent-Type: application/octet-stream\r\nContent-Length: " + String((unsigned)len) + "\r\n";
+  if (cookie && *cookie) h += String("Cookie: ") + cookie + "\r\n";
+  h += "Connection: close\r\n\r\n";
+  cl.print(h);
+  if (len) cl.write(body, len);
+  int code = -1;
+  long clen = -1;
+  uint32_t t0 = millis();
+  for (;;) {
+    String l = cl.readStringUntil('\n');
+    l.trim();
+    if (code < 0) {
+      if (!l.startsWith("HTTP/1.")) { cl.stop(); return -1; }
+      code = l.substring(9, 12).toInt();
+      continue;
+    }
+    if (!l.length()) break;
+    String lo = l; lo.toLowerCase();
+    if (lo.startsWith("content-length:")) clen = l.substring(15).toInt();
+    else if (ck && lo.startsWith("set-cookie:") && l.indexOf("TP_SESSIONID") >= 0) {
+      int s = l.indexOf("TP_SESSIONID"), e = l.indexOf(';', s);
+      *ck = l.substring(s, e < 0 ? l.length() : e);
+    }
+    if (millis() - t0 > 4000) { cl.stop(); return -1; }
+  }
+  out.clear();
+  while (millis() - t0 < 5000 && (clen < 0 || (long)out.size() < clen) && (cl.connected() || cl.available())) {
+    while (cl.available() && out.size() < 4096 && (clen < 0 || (long)out.size() < clen)) out.push_back(cl.read());
+    if (out.size() >= 4096) break;
+    delay(2);
+  }
+  cl.stop();
+  return code;
+}
+
+uint32_t tapoId(const Job& j) {
+  uint32_t h = 2166136261u;
+  for (const char* s : {j.host, j.user, j.pass}) for (; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
+  return h;
+}
+
+// 1 = angemeldet, 0 = nicht erreichbar, -1 = Zugangsdaten falsch
+int tapoLogin(const Job& j, TapoSess& s) {
+  s.ok = false;
+  uint8_t h1[20], h2[20], auth[32], local[16];
+  mbedtls_sha1((const uint8_t*)j.user, strlen(j.user), h1);
+  mbedtls_sha1((const uint8_t*)j.pass, strlen(j.pass), h2);
+  Sha().add(h1, 20).add(h2, 20).out(auth);
+  esp_fill_random(local, 16);
+  std::vector<uint8_t> r;
+  String ck;
+  if (httpPostBin(j.host, "/app/handshake1", local, 16, nullptr, r, &ck) != 200 || r.size() != 48 || !ck.length()) return 0;
+  const uint8_t* remote = r.data();
+  uint8_t chk[32];
+  Sha().add(local, 16).add(remote, 16).add(auth, 32).out(chk);
+  if (memcmp(chk, remote + 16, 32) != 0) return -1;
+  uint8_t rem[16];
+  memcpy(rem, remote, 16);
+  uint8_t p2[32];
+  Sha().add(rem, 16).add(local, 16).add(auth, 32).out(p2);
+  std::vector<uint8_t> r2;
+  if (httpPostBin(j.host, "/app/handshake2", p2, 32, ck.c_str(), r2, nullptr) != 200) return 0;
+  uint8_t t[32];
+  Sha().add("lsk", 3).add(local, 16).add(rem, 16).add(auth, 32).out(t);
+  memcpy(s.key, t, 16);
+  Sha().add("iv", 2).add(local, 16).add(rem, 16).add(auth, 32).out(t);
+  memcpy(s.iv, t, 12);
+  s.seq = (int32_t)(((uint32_t)t[28] << 24) | ((uint32_t)t[29] << 16) | ((uint32_t)t[30] << 8) | t[31]);
+  Sha().add("ldk", 3).add(local, 16).add(rem, 16).add(auth, 32).out(t);
+  memcpy(s.sig, t, 28);
+  strlcpy(s.cookie, ck.c_str(), sizeof s.cookie);
+  s.at = millis();
+  s.id = tapoId(j);
+  s.ok = true;
+  return 1;
+}
+
+bool tapoSend(const Job& j, TapoSess& s, const String& req, String& resp) {
+  s.seq++;
+  uint8_t ivf[16];
+  memcpy(ivf, s.iv, 12);
+  be32(ivf + 12, s.seq);
+  size_t n = req.length(), pl = 16 - n % 16, cl = n + pl;
+  std::vector<uint8_t> buf(32 + cl);
+  uint8_t* ct = buf.data() + 32;
+  memcpy(ct, req.c_str(), n);
+  memset(ct + n, (int)pl, pl);
+  mbedtls_aes_context a;
+  mbedtls_aes_init(&a);
+  mbedtls_aes_setkey_enc(&a, s.key, 128);
+  uint8_t iv[16];
+  memcpy(iv, ivf, 16);
+  mbedtls_aes_crypt_cbc(&a, MBEDTLS_AES_ENCRYPT, cl, iv, ct, ct);
+  uint8_t sb[4];
+  be32(sb, s.seq);
+  Sha().add(s.sig, 28).add(sb, 4).add(ct, cl).out(buf.data());
+  std::vector<uint8_t> r;
+  int code = httpPostBin(j.host, "/app/request?seq=" + String((long)s.seq), buf.data(), buf.size(), s.cookie, r, nullptr);
+  if (code != 200 || r.size() <= 32 || (r.size() - 32) % 16) { mbedtls_aes_free(&a); return false; }
+  size_t rl = r.size() - 32;
+  mbedtls_aes_setkey_dec(&a, s.key, 128);
+  memcpy(iv, ivf, 16);
+  mbedtls_aes_crypt_cbc(&a, MBEDTLS_AES_DECRYPT, rl, iv, r.data() + 32, r.data() + 32);
+  mbedtls_aes_free(&a);
+  uint8_t p = r[r.size() - 1];
+  if (p == 0 || p > 16 || p > rl) return false;
+  resp = "";
+  resp.reserve(rl - p);
+  for (size_t i = 0; i < rl - p; i++) resp += (char)r[32 + i];
+  return true;
+}
+
+// Anfrage an eine Tapo-Steckdose. 1 = Antwort in resp, 0 = nicht erreichbar, -1 = Anmeldung abgelehnt
+int tapoCall(const Job& j, const char* method, const char* params, String& resp) {
+  TapoSess& s = tsess[j.idx];
+  char req[160];
+  time_t now = time(nullptr);
+  if (now > 1700000000)
+    snprintf(req, sizeof req, "{\"method\":\"%s\",%s%s\"requestTimeMils\":%llu}", method, params ? params : "", params ? "," : "",
+             (unsigned long long)now * 1000ULL);
+  else
+    snprintf(req, sizeof req, "{\"method\":\"%s\"%s%s}", method, params ? "," : "", params ? params : "");
+  for (int attempt = 0; attempt < 2; attempt++) {
+    if (!s.ok || s.id != tapoId(j) || millis() - s.at > 20UL * 3600000UL) {
+      int l = tapoLogin(j, s);
+      if (l <= 0) return l;
+    }
+    if (tapoSend(j, s, req, resp)) return 1;
+    s.ok = false;  // Sitzung abgelaufen -> einmal neu anmelden
+  }
+  return 0;
+}
+
 int8_t parseOn(const String& v) {
   if (v.equalsIgnoreCase("ON") || v == "true" || v == "1") return 1;
   if (v.equalsIgnoreCase("OFF") || v == "false" || v == "0") return 0;
@@ -121,6 +294,19 @@ void doJob(const Job& j) {
       on = parseOn(jsonVal(body, "output"));
       String w = jsonVal(body, "apower");
       if (w.length()) watt = w.toFloat();
+    } else if (ok) on = j.action;
+  } else if (j.type == 3) {  // Tapo
+    String resp;
+    int rc = j.action == 9 ? tapoCall(j, "get_device_info", nullptr, resp)
+                           : tapoCall(j, "set_device_info", j.action == 1 ? "\"params\":{\"device_on\":true}" : "\"params\":{\"device_on\":false}", resp);
+    r.authErr = rc < 0;
+    ok = rc > 0 && jsonVal(resp, "error_code") == "0";
+    if (ok && j.action == 9) {
+      on = parseOn(jsonVal(resp, "device_on"));
+      if (tapoCall(j, "get_energy_usage", nullptr, resp) > 0 && jsonVal(resp, "error_code") == "0") {
+        String w = jsonVal(resp, "current_power");  // Milliwatt
+        if (w.length()) watt = w.toFloat() / 1000.0f;
+      }
     } else if (ok) on = j.action;
   } else {  // Shelly Gen1
     int id = j.ch > 0 ? j.ch - 1 : 0;
@@ -174,6 +360,7 @@ void enqueue(int i, uint8_t action, uint32_t secs = 0) {
   j.ch = p.ch;
   strlcpy(j.host, p.host.c_str(), sizeof j.host);
   strlcpy(j.pass, p.pass.c_str(), sizeof j.pass);
+  strlcpy(j.user, p.user.c_str(), sizeof j.user);
   xQueueSend(q, &j, pdMS_TO_TICKS(50));
 }
 
@@ -186,7 +373,7 @@ void saveMask() {
 void pause(int i) {
   const PlugCfg& p = cfg.plugs[i];
   // Shelly schaltet sich zur Sicherheit selbst wieder ein (Pause + 15 min), falls der Automat ausfällt
-  uint32_t safety = p.type != 0 ? (uint32_t)p.pauseMin * 60 + 900 : 0;
+  uint32_t safety = (p.type == 1 || p.type == 2) ? (uint32_t)p.pauseMin * 60 + 900 : 0;
   bool wasOff = rt[i].maint;
   rt[i].paused = true;
   rt[i].resumeAt = 0;
@@ -217,7 +404,7 @@ void plugsBegin() {
   nvs.begin("plugs", false);
   bootResume = nvs.getUChar("pause", 0);
   q = xQueueCreate(12, sizeof(Job));
-  xTaskCreatePinnedToCore(task, "plugs", 5120, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(task, "plugs", 8192, nullptr, 1, nullptr, 0);
 }
 
 void plugsFeedStart() {
@@ -278,7 +465,8 @@ void plugsMaint(uint16_t minutes) {
     bool wasOff = rt[i].maint || rt[i].paused;
     rt[i].maint = true;
     // Shelly schaltet sich zur Sicherheit selbst wieder ein (Wartung + 15 min)
-    if (!wasOff || p.type != 0) enqueue(i, 0, p.type != 0 ? (uint32_t)minutes * 60 + 900 : 0);
+    bool shelly = p.type == 1 || p.type == 2;
+    if (!wasOff || shelly) enqueue(i, 0, shelly ? (uint32_t)minutes * 60 + 900 : 0);
   }
   saveMask();
 }
@@ -296,6 +484,7 @@ void plugsStatus(JsonArray a) {
     o["host"] = cfg.plugs[i].host;
     o["ch"] = cfg.plugs[i].ch;
     o["on"] = rt[i].on;
+    if (rt[i].authErr) o["err"] = "Anmeldung abgelehnt";
     if (!isnan(rt[i].watt)) o["w"] = roundf(rt[i].watt * 10) / 10;
     o["paused"] = rt[i].paused;
     o["maint"] = rt[i].maint;

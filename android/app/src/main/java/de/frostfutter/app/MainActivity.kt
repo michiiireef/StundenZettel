@@ -336,8 +336,9 @@ class MainActivity : Activity() {
                 var idx = (0 until a.length()).firstOrNull { a.getJSONObject(it).optString("url") == (oldUrl ?: url) }
                 val prev = idx?.let { a.getJSONObject(it) }
                 val d = org.json.JSONObject().put("name", o.optString("name").take(30).ifEmpty { "Steckdose" }).put("url", url).put("kind", Plug.KIND)
-                    .put("type", o.optInt("type").coerceIn(0, 2)).put("ip", ip).put("ch", ch)
-                    .put("pass", if (o.has("pass") && o.optString("pass").isNotEmpty()) o.optString("pass").take(38) else prev?.optString("pass") ?: "")
+                    .put("type", o.optInt("type").coerceIn(0, 3)).put("ip", ip).put("ch", ch)
+                    .put("user", if (o.has("user")) o.optString("user").trim().take(80) else prev?.optString("user") ?: "")
+                    .put("pass", if (o.has("pass") && o.optString("pass").isNotEmpty()) o.optString("pass").take(64) else prev?.optString("pass") ?: "")
                     .put("feed", o.optString("feed")).put("feedOn", o.optBoolean("feedOn")).put("pauseMin", o.optInt("pauseMin", 30).coerceIn(1, 720))
                     .put("maint", o.optBoolean("maint", true))
                 if (idx == null && (0 until a.length()).any { a.getJSONObject(it).optString("url") == url }) idx = (0 until a.length()).first { a.getJSONObject(it).optString("url") == url }

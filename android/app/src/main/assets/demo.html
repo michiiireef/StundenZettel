@@ -631,7 +631,7 @@ B „NTC gegen 3,3 V“ (Platine CTRL v2.2):
 
 <section id="t-plug">
 <div class="ptitle">Steckdosen</div>
-<div class="mut" style="margin:-4px 2px 12px">Tipp: In der App kannst du Steckdosen unter <b>Aquarium → Steuerung → Steckdosen</b> verwalten, dann trägt die App sie hier automatisch ein.<br>WLAN-Steckdosen mit <b>Tasmota</b> oder <b>Shelly</b> schalten. Mit „Beim Füttern ausschalten“ geht z.B. der Abschäumer bei jeder Fütterung aus und nach der eingestellten Zeit automatisch wieder an. Das macht der Automat selbst, das Handy muss dafür nicht an sein.</div>
+<div class="mut" style="margin:-4px 2px 12px">Tipp: In der App kannst du Steckdosen unter <b>Aquarium → Steuerung → Steckdosen</b> verwalten, dann trägt die App sie hier automatisch ein.<br>WLAN-Steckdosen mit <b>Tasmota</b>, <b>Shelly</b> oder <b>Tapo</b> schalten. Mit „Beim Füttern ausschalten“ geht z.B. der Abschäumer bei jeder Fütterung aus und nach der eingestellten Zeit automatisch wieder an. Das macht der Automat selbst, das Handy muss dafür nicht an sein.</div>
 <div class="grid"><div class="card" id="mtCard">
  <h2>Wartung – Aquarium sauber machen</h2>
  <div class="pst" id="mtSt">Alle Steckdosen mit „Bei Wartung ausschalten“ gehen aus und nach der eingestellten Zeit automatisch wieder an.</div>
@@ -940,9 +940,10 @@ function buildPlugs(){let h='';for(let i=0;i<8;i++){const k=`plugs.${i}`;h+=`<di
  <div class="btns pbt"><button class="b p" onclick="plugCmd(${i},1)">Ein</button><button class="b" onclick="plugCmd(${i},0)">Aus</button><button class="b" id="pp${i}" onclick="plugCmd(${i},this.dataset.a==3?3:2)">Pause testen</button></div>
  <div class="row"><label>Aktiv</label><input type="checkbox" data-k="${k}.enabled"></div>
  <div class="row"><label>Name</label><input type="text" data-k="${k}.name" maxlength="24"></div>
- <div class="row"><label>Art</label><select data-k="${k}.type" data-n onchange="plugType(${i})"><option value="0">Tasmota</option><option value="1">Shelly Plus / Gen2 / Gen3</option><option value="2">Shelly (1. Generation)</option></select></div>
+ <div class="row"><label>Art</label><select data-k="${k}.type" data-n onchange="plugType(${i})"><option value="0">Tasmota</option><option value="1">Shelly Plus / Gen2 / Gen3</option><option value="2">Shelly (1. Generation)</option><option value="3">Tapo (P100 / P110 / P115)</option></select></div>
  <div class="row"><label>IP-Adresse</label><input type="text" data-k="${k}.host" placeholder="z.B. 192.168.178.70" inputmode="url" autocapitalize="off" spellcheck="false"></div>
- <div class="row"><label>Relais</label><div class="in"><input type="number" data-k="${k}.ch" min="0" max="8"><span class="unit">Nr.</span></div></div>
+ <div class="row prel"><label>Relais</label><div class="in"><input type="number" data-k="${k}.ch" min="0" max="8"><span class="unit">Nr.</span></div></div>
+ <div class="row ptap"><label>TP-Link-Konto</label><input type="email" data-k="${k}.user" placeholder="E-Mail wie in der Tapo-App" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
  <div class="row ptas"><label>Passwort</label><input type="password" data-k="${k}.pass" placeholder="nur falls in Tasmota gesetzt" autocomplete="off"></div>
  <div class="row"><label>Beim Füttern ausschalten</label><input type="checkbox" data-k="${k}.feedPause"></div>
  <div class="row"><label>Wieder an nach</label><div class="in"><input type="number" data-k="${k}.pauseMin" min="1" max="720"><span class="unit">min</span></div></div>
@@ -951,13 +952,13 @@ function buildPlugs(){let h='';for(let i=0;i<8;i++){const k=`plugs.${i}`;h+=`<di
  <div class="btns"><button class="b p" data-save>Speichern</button></div></div>`}$('#plugList').innerHTML=h}
 function maintGo(){const m=Math.max(1,Math.min(1440,+$('#mtMin').value||60));saveCfg({maint:{min:m}});cmd({cmd:'maint',min:m});toast('Wartung: Pumpen '+m+' min aus')}
 function maintStop(){cmd({cmd:'maint',min:0});toast('Wartung beendet')}
-function plugType(i){const t=+$(`[data-k="plugs.${i}.type"]`).value;$(`#pl${i} .ptas`).style.display=t==0?'':'none';$(`#pl${i} .pshe`).style.display=t==0?'none':''}
+function plugType(i){const t=+$(`[data-k="plugs.${i}.type"]`).value;$(`#pl${i} .ptas`).style.display=t==0||t==3?'':'none';$(`#pl${i} .ptap`).style.display=t==3?'':'none';$(`#pl${i} .prel`).style.display=t==3?'none':'';$(`#pl${i} .pshe`).style.display=t==1||t==2?'':'none';const pw=$(`[data-k="plugs.${i}.pass"]`);if(pw)pw.placeholder=C&&C.plugs&&C.plugs[i]&&C.plugs[i].hasPass?'unverändert (gespeichert)':t==3?'Passwort wie in der Tapo-App':'nur falls in Tasmota gesetzt'}
 function plugCmd(i,a){if(C&&C.plugs&&!C.plugs[i].enabled){toast('Erst „Aktiv“ anhaken und speichern');return}cmd({cmd:'plug',i,a});toast(a==1?'Wird eingeschaltet …':a==0?'Wird ausgeschaltet …':a==2?'Pause gestartet':'Pause beendet')}
 function plugShow(){const s=S;if(!s||!s.plugs||!C||!C.plugs)return;let on=0,act=0,pz=0;const firstFree=C.plugs.findIndex(c=>!c.enabled);
  s.plugs.forEach((p,i)=>{const c=C.plugs[i],e=$('#ps'+i);if(!e)return;$('#pn'+i).textContent=c.name||('Steckdose '+(i+1));
   const d=$('#pd'+i),b=$('#pp'+i);$('#pl'+i).style.display=c.enabled||i==firstFree?'':'none';if(!c.enabled){e.textContent='nicht eingerichtet';d.className='pdot';b.dataset.a='';b.textContent='Pause testen';return}act++;
   if(p.on==1)on++;if(p.paused)pz++;
-  let t=p.on==1?'An':p.on==0?'Aus':'nicht erreichbar';if(p.w!=null&&p.on>=0)t+=' · '+f(p.w,1)+' W';
+  let t=p.on==1?'An':p.on==0?'Aus':(p.err||'nicht erreichbar');if(p.w!=null&&p.on>=0)t+=' · '+f(p.w,1)+' W';
   if(p.maint)t+=' · Wartung';
   else if(p.paused)t+=p.left<0?' · Pause, Fütterung läuft':` · wieder an in ${Math.floor(p.left/60)}:${pad(p.left%60)} min`;
   else if(c.feedPause)t+=` · beim Füttern ${c.pauseMin} min aus`;
@@ -978,7 +979,7 @@ function fill(){$$('[data-k]').forEach(e=>{const v=getP(C,e.dataset.k);if(v===un
  $('#wpass').placeholder=C.wifi.hasPass?'unverändert (gespeichert)':'';
  $('#qMl').value=$('#qMl').value||C.dose.defaultMl;mlLbl();
  $$('.calSec').forEach(e=>e.value=C.pump.calSec);
- ledType();checkPins();calInfo();fanChart();ssShow();for(let i=0;i<8;i++){plugType(i);const pw=$(`[data-k="plugs.${i}.pass"]`);if(pw&&C.plugs)pw.placeholder=C.plugs[i].hasPass?"unverändert (gespeichert)":"nur falls in Tasmota gesetzt"}}
+ ledType();checkPins();calInfo();fanChart();ssShow();for(let i=0;i<8;i++)plugType(i)}
 function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.dataset.k,t=e.dataset.t;let v;
  if(t=='time'){const[h,m]=(e.value||'0:0').split(':');v=(+h)*60+(+m)}
  else if(t=='color')v=parseInt(e.value.slice(1),16);

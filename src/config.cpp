@@ -355,6 +355,7 @@ void configToJson(const Config& c, JsonObject o, bool withSecrets) {
     e["ch"] = p.ch;
     e["pass"] = withSecrets ? p.pass : String("");
     e["hasPass"] = p.pass.length() > 0;
+    e["user"] = p.user;
     e["feedPause"] = p.feedPause;
     e["pauseMin"] = p.pauseMin;
     e["maint"] = p.maint;
@@ -600,7 +601,7 @@ bool configFromJson(Config& c, JsonObjectConst o) {
     PlugCfg& p = c.plugs[i];
     rd(e["enabled"], p.enabled);
     if (!e["name"].isNull()) p.name = e["name"].as<String>().substring(0, 24);
-    rdClamp(e["type"], p.type, 0, 2);
+    rdClamp(e["type"], p.type, 0, 3);
     if (!e["host"].isNull()) {
       String h = e["host"].as<String>();
       h.trim();
@@ -609,8 +610,9 @@ bool configFromJson(Config& c, JsonObjectConst o) {
       p.host = h.substring(0, 60);
     }
     rdClamp(e["ch"], p.ch, 0, 8);
-    if (!e["pass"].isNull() && e["pass"].as<String>().length()) p.pass = e["pass"].as<String>().substring(0, 38);
+    if (!e["pass"].isNull() && e["pass"].as<String>().length()) p.pass = e["pass"].as<String>().substring(0, 63);
     if (e["clearPass"] | false) p.pass = "";
+    if (!e["user"].isNull()) { p.user = e["user"].as<String>(); p.user.trim(); p.user = p.user.substring(0, 79); }
     rd(e["feedPause"], p.feedPause);
     rdClamp(e["pauseMin"], p.pauseMin, 1, 720);
     rd(e["maint"], p.maint);
