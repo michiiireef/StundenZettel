@@ -20,6 +20,8 @@ object Tapo {
     private class Sess(val cookie: String, val key: ByteArray, val iv: ByteArray, var seq: Int, val sig: ByteArray, val at: Long)
 
     private val sessions = HashMap<String, Sess>()
+    private val tpap = HashMap<String, Tpap.Session>()
+    private val proto = HashMap<String, Boolean>()  // true = TPAP (Firmware ab 1.4), false = KLAP
 
     private fun sha1(b: ByteArray) = MessageDigest.getInstance("SHA-1").digest(b)
     private fun sha256(vararg parts: ByteArray): ByteArray {
@@ -50,8 +52,9 @@ object Tapo {
         } finally { c.disconnect() }
     } catch (e: Exception) { null }
 
-    /** Antwortet unter dieser Adresse eine Tapo-Steckdose? (handshake1 liefert genau 48 Bytes) */
+    /** Antwortet unter dieser Adresse eine Tapo-Steckdose? (TPAP: discover, KLAP: handshake1 liefert genau 48 Bytes) */
     fun probe(ip: String, timeout: Int = 1200): Boolean {
+        if (Tpap.discover(ip, timeout) != null) return true
         val seed = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val r = post(ip, "/app/handshake1", seed, null, timeout) ?: return false
         return r.code == 200 && r.body.size == 48
@@ -98,16 +101,32 @@ object Tapo {
         val req = JSONObject().put("method", method).put("requestTimeMils", System.currentTimeMillis())
         if (params != null) req.put("params", params)
         val key = "$ip|$user|" + pass.hashCode()  // neues Passwort -> neu anmelden
+        // Firmware ab 1.4 spricht TPAP (außer „Drittanbieter-Kompatibilität“ ist an), ältere KLAP
+        val isTpap = proto[key] ?: (Tpap.discover(ip, 2500) != null).also { proto[key] = it }
+        if (isTpap) {
+            for (attempt in 0..1) {
+                var t = tpap[key]
+                if (t == null || System.currentTimeMillis() - t.at > 20 * 3600_000L) {
+                    t = try { Tpap.connect(ip, pass) } catch (e: IllegalStateException) { null }
+                    if (t == null) { proto.remove(key); return null }
+                    tpap[key] = t
+                }
+                Tpap.send(t, req)?.let { return it }
+                tpap.remove(key)
+            }
+            proto.remove(key)
+            return null
+        }
         for (attempt in 0..1) {
             var s = sessions[key]
             if (s == null || System.currentTimeMillis() - s.at > 20 * 3600_000L) {
-                s = login(ip, user, pass) ?: return null
+                s = login(ip, user, pass) ?: run { proto.remove(key); return null }
                 sessions[key] = s
             }
             val r = runCatching { send(ip, s, req) }.getOrNull()
             if (r != null) return r
             sessions.remove(key)  // Sitzung abgelaufen o.ä. -> einmal neu anmelden
-            if (attempt == 1) return null
+            if (attempt == 1) { proto.remove(key); return null }
         }
         return null
     }

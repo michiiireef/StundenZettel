@@ -135,7 +135,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="row"><label for="peType">Art</label><select id="peType" onchange="plEdType()"><option value="1">Shelly Plus / Gen2 / Gen3 / Gen4</option><option value="2">Shelly (1. Generation)</option><option value="0">Tasmota</option><option value="3">Tapo (P100 / P110 / P115)</option></select></div>
  <div class="row"><label for="peIp">IP-Adresse</label><input type="text" id="peIp" inputmode="decimal" autocomplete="off"></div>
  <div class="row" id="peChR"><label for="peCh">Relais</label><div class="in"><input type="number" id="peCh" min="0" max="8"><span class="unit">Nr.</span></div></div>
- <div class="row" id="peUserR"><label for="peUser">TP-Link-Konto</label><input type="email" id="peUser" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="E-Mail wie in der Tapo-App"></div>
+ <div class="row" id="peUserR"><label for="peUser">TP-Link-Konto</label><input type="email" id="peUser" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="E-Mail (nur bei älterer Tapo-Firmware nötig)"></div>
  <div class="row" id="pePassR"><label for="pePass" id="pePassL">Passwort</label><input type="password" id="pePass" autocomplete="off" placeholder="nur falls in Tasmota gesetzt"></div>
  <h3>Automatik</h3>
  <div class="row"><label for="peFeed">Gesteuert von</label><select id="peFeed" onchange="plEdType()"></select></div>
@@ -219,11 +219,11 @@ let plHasPass=false;
 function plEdType(){const t=+$('#peType').value,fd=!!$('#peFeed').value;$('#pePassR').style.display=t==0||t==3?'':'none';$('#peUserR').style.display=t==3?'':'none';$('#peChR').style.display=t==3?'none':'';$('#pePassL').textContent=t==3?'TP-Link-Passwort':'Passwort';
  $('#pePass').placeholder=plHasPass?'unverändert (gespeichert)':t==3?'Passwort wie in der Tapo-App':'nur falls in Tasmota gesetzt';$$('.pefd').forEach(e=>e.style.display=fd?'':'none');
  $('#peHint').textContent=fd?'Der gewählte Automat schaltet die Steckdose beim Füttern und bei der Wartung selbst aus und wieder an – auch wenn das Handy aus ist. Ein Automat verwaltet bis zu 8 Steckdosen.':
-  'Ohne Automat schaltet die App die Steckdose bei der Wartung aus und wieder an.'+(t==0||t==3?' Tasmota/Tapo: dafür muss das Handy zur Endzeit im WLAN sein.':' Shelly schaltet sich nach der Wartungszeit selbst wieder ein.')+(t==3?' Tapo: Anmeldung mit deinem TP-Link-Konto, gespeichert nur auf dem Handy und im Automaten.':'')}
+  'Ohne Automat schaltet die App die Steckdose bei der Wartung aus und wieder an.'+(t==0||t==3?' Tasmota/Tapo: dafür muss das Handy zur Endzeit im WLAN sein.':' Shelly schaltet sich nach der Wartungszeit selbst wieder ein.')+(t==3?' Tapo: Anmeldung mit deinem TP-Link-Konto (neuere Tapo-Firmware braucht nur das Passwort), gespeichert nur auf dem Handy und im Automaten.':'')}
 function plEdClose(){$('#plEd').style.display='none';$('#plMain').style.display='';plE=null;plDraw()}
 function plEdSave(){const ip=$('#peIp').value.trim();if(!/^[0-9A-Za-z.\-]{3,60}(:\d+)?$/.test(ip)){toast('Bitte die IP-Adresse prüfen');return}
  const feed=$('#peFeed').value;if(feed){const n=D.devices.filter(d=>isPL(d)&&d.feed==feed&&d.url!=plE).length;if(n>=8){toast('Dieser Automat verwaltet schon 8 Steckdosen');return}}
- const ty=+$('#peType').value;if(ty==3&&(!$('#peUser').value.trim()||!$('#pePass').value&&!plHasPass)){toast('Tapo: bitte E-Mail und Passwort deines TP-Link-Kontos eintragen');return}
+ const ty=+$('#peType').value;if(ty==3&&!$('#pePass').value&&!plHasPass){toast('Tapo: bitte das Passwort deines TP-Link-Kontos eintragen');return}
  const o={name:$('#peName').value.trim()||'Steckdose',type:ty,ip,ch:ty==3?1:+$('#peCh').value||1,user:ty==3?$('#peUser').value.trim():'',feed,feedOn:$('#peFeedOn').checked,pauseMin:+$('#pePause').value||30,maint:$('#peMaint').checked};
  if($('#pePass').value)o.pass=$('#pePass').value;A.plugSave(aqC,plE||null,JSON.stringify(o));toast('Gespeichert');$('#plFound').innerHTML='';$('#plAdd').style.display='none';setTimeout(()=>{load();plEdClose()},150)}
 function plEdDel(){if(!plE)return;A.plugRemove(plE);delete PS[plE];toast('Steckdose entfernt');setTimeout(()=>{load();plEdClose()},150)}

@@ -943,7 +943,7 @@ function buildPlugs(){let h='';for(let i=0;i<8;i++){const k=`plugs.${i}`;h+=`<di
  <div class="row"><label>Art</label><select data-k="${k}.type" data-n onchange="plugType(${i})"><option value="0">Tasmota</option><option value="1">Shelly Plus / Gen2 / Gen3</option><option value="2">Shelly (1. Generation)</option><option value="3">Tapo (P100 / P110 / P115)</option></select></div>
  <div class="row"><label>IP-Adresse</label><input type="text" data-k="${k}.host" placeholder="z.B. 192.168.178.70" inputmode="url" autocapitalize="off" spellcheck="false"></div>
  <div class="row prel"><label>Relais</label><div class="in"><input type="number" data-k="${k}.ch" min="0" max="8"><span class="unit">Nr.</span></div></div>
- <div class="row ptap"><label>TP-Link-Konto</label><input type="email" data-k="${k}.user" placeholder="E-Mail wie in der Tapo-App" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
+ <div class="row ptap"><label>TP-Link-Konto</label><input type="email" data-k="${k}.user" placeholder="E-Mail (nur bei älterer Tapo-Firmware nötig)" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
  <div class="row ptas"><label>Passwort</label><input type="password" data-k="${k}.pass" placeholder="nur falls in Tasmota gesetzt" autocomplete="off"></div>
  <div class="row"><label>Beim Füttern ausschalten</label><input type="checkbox" data-k="${k}.feedPause"></div>
  <div class="row"><label>Wieder an nach</label><div class="in"><input type="number" data-k="${k}.pauseMin" min="1" max="720"><span class="unit">min</span></div></div>

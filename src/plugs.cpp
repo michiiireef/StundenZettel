@@ -1,7 +1,8 @@
-// WLAN-Steckdosen: Tasmota (HTTP /cm), Shelly Plus/Gen2 (RPC), Shelly Gen1 (/relay), Tapo (KLAP, verschlüsselt).
+// WLAN-Steckdosen: Tasmota (HTTP /cm), Shelly Plus/Gen2 (RPC), Shelly Gen1 (/relay), Tapo (KLAP oder TPAP, verschlüsselt).
 // Alle HTTP-Abfragen laufen in einem eigenen Task, damit Dosierung und Webserver nicht warten.
 #include "plugs.h"
 #include "config.h"
+#include "tpap.h"
 #include <WiFi.h>
 #include <Preferences.h>
 #include <vector>
@@ -100,6 +101,8 @@ struct TapoSess {
   int32_t seq;
   uint32_t at;
   uint32_t id;  // Prüfsumme aus Adresse+Konto: bei Änderung neu anmelden
+  int8_t proto = -1;  // -1 unbekannt, 0 = KLAP, 1 = TPAP (Tapo-Firmware ab 1.4)
+  TpapSess tp;
 };
 TapoSess tsess[MAX_PLUG];
 
@@ -112,51 +115,6 @@ struct Sha {
 };
 
 void be32(uint8_t* o, int32_t v) { o[0] = (uint32_t)v >> 24; o[1] = (uint32_t)v >> 16; o[2] = (uint32_t)v >> 8; o[3] = (uint32_t)v; }
-
-// HTTP-POST mit Binärdaten. out bekommt den Body, ck das Cookie TP_SESSIONID=...
-int httpPostBin(const char* hostPort, const String& path, const uint8_t* body, size_t len, const char* cookie,
-                std::vector<uint8_t>& out, String* ck) {
-  String host = hostPort;
-  uint16_t port = 80;
-  int c = host.indexOf(':');
-  if (c > 0) { port = host.substring(c + 1).toInt(); host = host.substring(0, c); }
-  WiFiClient cl;
-  cl.setTimeout(3);
-  if (!cl.connect(host.c_str(), port, 2500)) return -1;
-  String h = "POST " + path + " HTTP/1.1\r\nHost: " + host + "\r\nContent-Type: application/octet-stream\r\nContent-Length: " + String((unsigned)len) + "\r\n";
-  if (cookie && *cookie) h += String("Cookie: ") + cookie + "\r\n";
-  h += "Connection: close\r\n\r\n";
-  cl.print(h);
-  if (len) cl.write(body, len);
-  int code = -1;
-  long clen = -1;
-  uint32_t t0 = millis();
-  for (;;) {
-    String l = cl.readStringUntil('\n');
-    l.trim();
-    if (code < 0) {
-      if (!l.startsWith("HTTP/1.")) { cl.stop(); return -1; }
-      code = l.substring(9, 12).toInt();
-      continue;
-    }
-    if (!l.length()) break;
-    String lo = l; lo.toLowerCase();
-    if (lo.startsWith("content-length:")) clen = l.substring(15).toInt();
-    else if (ck && lo.startsWith("set-cookie:") && l.indexOf("TP_SESSIONID") >= 0) {
-      int s = l.indexOf("TP_SESSIONID"), e = l.indexOf(';', s);
-      *ck = l.substring(s, e < 0 ? l.length() : e);
-    }
-    if (millis() - t0 > 4000) { cl.stop(); return -1; }
-  }
-  out.clear();
-  while (millis() - t0 < 5000 && (clen < 0 || (long)out.size() < clen) && (cl.connected() || cl.available())) {
-    while (cl.available() && out.size() < 4096 && (clen < 0 || (long)out.size() < clen)) out.push_back(cl.read());
-    if (out.size() >= 4096) break;
-    delay(2);
-  }
-  cl.stop();
-  return code;
-}
 
 uint32_t tapoId(const Job& j) {
   uint32_t h = 2166136261u;
@@ -174,7 +132,7 @@ int tapoLogin(const Job& j, TapoSess& s) {
   esp_fill_random(local, 16);
   std::vector<uint8_t> r;
   String ck;
-  if (httpPostBin(j.host, "/app/handshake1", local, 16, nullptr, r, &ck) != 200 || r.size() != 48 || !ck.length()) return 0;
+  if (tpHttpPost(j.host, "/app/handshake1", local, 16, nullptr, r, &ck) != 200 || r.size() != 48 || !ck.length()) return 0;
   const uint8_t* remote = r.data();
   uint8_t chk[32];
   Sha().add(local, 16).add(remote, 16).add(auth, 32).out(chk);
@@ -184,7 +142,7 @@ int tapoLogin(const Job& j, TapoSess& s) {
   uint8_t p2[32];
   Sha().add(rem, 16).add(local, 16).add(auth, 32).out(p2);
   std::vector<uint8_t> r2;
-  if (httpPostBin(j.host, "/app/handshake2", p2, 32, ck.c_str(), r2, nullptr) != 200) return 0;
+  if (tpHttpPost(j.host, "/app/handshake2", p2, 32, ck.c_str(), r2, nullptr) != 200) return 0;
   uint8_t t[32];
   Sha().add("lsk", 3).add(local, 16).add(rem, 16).add(auth, 32).out(t);
   memcpy(s.key, t, 16);
@@ -195,7 +153,6 @@ int tapoLogin(const Job& j, TapoSess& s) {
   memcpy(s.sig, t, 28);
   strlcpy(s.cookie, ck.c_str(), sizeof s.cookie);
   s.at = millis();
-  s.id = tapoId(j);
   s.ok = true;
   return 1;
 }
@@ -220,7 +177,7 @@ bool tapoSend(const Job& j, TapoSess& s, const String& req, String& resp) {
   be32(sb, s.seq);
   Sha().add(s.sig, 28).add(sb, 4).add(ct, cl).out(buf.data());
   std::vector<uint8_t> r;
-  int code = httpPostBin(j.host, "/app/request?seq=" + String((long)s.seq), buf.data(), buf.size(), s.cookie, r, nullptr);
+  int code = tpHttpPost(j.host, "/app/request?seq=" + String((long)s.seq), buf.data(), buf.size(), s.cookie, r, nullptr);
   if (code != 200 || r.size() <= 32 || (r.size() - 32) % 16) { mbedtls_aes_free(&a); return false; }
   size_t rl = r.size() - 32;
   mbedtls_aes_setkey_dec(&a, s.key, 128);
@@ -245,14 +202,29 @@ int tapoCall(const Job& j, const char* method, const char* params, String& resp)
              (unsigned long long)now * 1000ULL);
   else
     snprintf(req, sizeof req, "{\"method\":\"%s\"%s%s}", method, params ? "," : "", params ? params : "");
-  for (int attempt = 0; attempt < 2; attempt++) {
-    if (!s.ok || s.id != tapoId(j) || millis() - s.at > 20UL * 3600000UL) {
-      int l = tapoLogin(j, s);
-      if (l <= 0) return l;
-    }
-    if (tapoSend(j, s, req, resp)) return 1;
-    s.ok = false;  // Sitzung abgelaufen -> einmal neu anmelden
+  uint32_t id = tapoId(j);
+  if (s.id != id) { s.id = id; s.ok = false; s.tp.ok = false; s.proto = -1; }  // Adresse/Konto geändert
+  if (s.proto < 0) {  // Welches Protokoll? Ab Firmware 1.4 TPAP, außer „Drittanbieter-Kompatibilität“ ist an
+    s.proto = tpapDiscover(j.host) > 0 ? 1 : 0;  // keine Antwort auf "discover" -> KLAP versuchen
   }
+  for (int attempt = 0; attempt < 2; attempt++) {
+    if (s.proto == 1) {
+      if (!s.tp.ok || millis() - s.tp.at > 20UL * 3600000UL) {
+        int l = tpapLogin(j.host, j.pass, s.tp);
+        if (l <= 0) { if (l == 0) s.proto = -1; return l; }
+      }
+      if (tpapSend(s.tp, req, resp)) return 1;
+      s.tp.ok = false;
+    } else {
+      if (!s.ok || millis() - s.at > 20UL * 3600000UL) {
+        int l = tapoLogin(j, s);
+        if (l <= 0) { if (l == 0) s.proto = -1; return l; }
+      }
+      if (tapoSend(j, s, req, resp)) return 1;
+      s.ok = false;  // Sitzung abgelaufen -> einmal neu anmelden
+    }
+  }
+  s.proto = -1;  // beim nächsten Mal Protokoll neu prüfen (z.B. nach Tapo-Firmware-Update)
   return 0;
 }
 
@@ -404,7 +376,7 @@ void plugsBegin() {
   nvs.begin("plugs", false);
   bootResume = nvs.getUChar("pause", 0);
   q = xQueueCreate(12, sizeof(Job));
-  xTaskCreatePinnedToCore(task, "plugs", 8192, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(task, "plugs", 12288, nullptr, 1, nullptr, 0);
 }
 
 void plugsFeedStart() {
