@@ -74,7 +74,8 @@ object Reef {
                 val ph = if (po == null) Net.getJson(url, "/api/ph/live", 2500) else null
                 val ct = if (po == null && ph == null) Net.getJson(url, "/api/containers", 2500) else null
                 val rm = po != null || ph != null || ct != null || isReefManagerPage(Net.getText(url, "/", 3000))
-                out.put("kind", if (rm) "reefmanager" else "web")
+                // nur der KH-/PO4-Messer hat /api/po4/status
+                out.put("kind", if (po != null) "multimate" else if (rm) "reefmanager" else "web")
                 po?.let { num(it, "last_po4")?.let { v -> item(items, "PO₄", "${fmt(v, 3)} mg/l", key = "po4", n = v) } }
                 if (ph?.optBoolean("success") == true) num(ph, "ph")?.let { item(items, "pH", fmt(it, 2), key = "ph", n = it) }
             }
@@ -200,9 +201,13 @@ object Reef {
             val r = read(d.optString("name"), d.optString("url"))
             res.put(r)
             // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)
-            val k = r.optString("kind")
+            var k = r.optString("kind")
+            // Ein KH-Messgerät bleibt eins, auch wenn es gerade misst und /api/kh/status zu spät antwortet
+            if (k == "reefmanager" && d.optString("rk") == "multimate" && !r.has("led")) { k = "multimate"; r.put("kind", k) }
             if (k != "web" && d.optString("rk") != k) { d.put("rk", k); changed = true }
             else if (k == "web" && d.optString("rk").isNotEmpty()) r.put("kind", d.optString("rk"))
+            // LED-Lampe merken, damit die App gleich nach dem Start ihre Übersicht öffnet
+            if (r.has("led") && !d.optBoolean("rl")) { d.put("rl", true); changed = true }
         }
         if (changed) p.savedDevices = devs
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()

@@ -396,7 +396,11 @@ const ICON_RM='{{ICON_RM}}';
 // LED-Lampen: erst die Übersicht in der App, von dort weiter zur Weboberfläche
 const reefDev=u=>((D.reef&&D.reef.devices)||[]).find(x=>x.url==u);
 let lU=null;
-function devTap(u){const r=reefDev(u);if(r&&r.led){lU=u;show('led');ledDraw()}else if(r&&r.kind=='multimate'&&A.reefDetail)khOpen(u);else A.hubOpen(u)}
+// Art aus der letzten Abfrage oder (gleich nach dem Start) aus der gespeicherten Geräteart
+function devTap(u){const r=reefDev(u),d=dev(u)||{};
+ if((r&&r.led)||d.rl){lU=u;show('led');ledDraw();if(!r||!r.led)A.reefRefresh();return}
+ if(A.reefDetail&&((r&&r.kind=='multimate')||d.rk=='multimate'||(r&&(r.items||[]).some(x=>x.k=='kh'||x.k=='po4')))){khOpen(u);return}
+ A.hubOpen(u)}
 // KH-/PO4-Messgerät: Werte, Verlauf der letzten 7 Tage, Behälter
 let kU=null,KD={};
 function khOpen(u){kU=u;show('kh');khDraw();khLoad()}
