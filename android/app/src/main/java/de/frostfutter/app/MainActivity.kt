@@ -44,6 +44,11 @@ class MainActivity : Activity() {
     private val found = HashSet<String>()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var currentBase: String? = null
+    // Tatsächlich geladene Adresse (z.B. IP statt name.local, das bei jeder Anfrage langsam aufgelöst wird)
+    private var loadBase: String? = null
+    private var loadFor: String? = null
+    private val netBase: String? get() = if (loadFor != null && loadFor == currentBase) loadBase else currentBase
+    private var openT0 = 0L
     private var currentType: String = "frostfutter"
     /** Geöffnetes Aquarium (id) oder null = Übersicht aller Aquarien */
     private var aqView: String? = null
@@ -211,13 +216,24 @@ class MainActivity : Activity() {
                 val u = req.url
                 val base = currentBase ?: return false
                 // Links zu anderen Seiten (z.B. Hilfe) im normalen Browser öffnen
-                if (u.scheme == "file" || u.toString().startsWith(base)) return false
+                if (u.scheme == "file" || u.toString().startsWith(base) || netBase?.let { u.toString().startsWith(it) } == true) return false
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, u)) }
                 return true
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                loading.visibility = View.GONE  // sobald etwas zu sehen ist, nicht erst wenn alles geladen ist
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 loading.visibility = View.GONE
+                if (openT0 > 0 && url.startsWith("http")) {
+                    val dt = android.os.SystemClock.elapsedRealtime() - openT0
+                    openT0 = 0
+                    if (dt > 2500) android.widget.Toast.makeText(this@MainActivity,
+                        "Laden dauerte " + String.format(java.util.Locale.GERMANY, "%.1f", dt / 1000.0) + " s (" + url.removePrefix("http://").trimEnd('/') + ")",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
                 runGoto()
                 // Einmal pro App-Start nachsehen, ob die App eine neuere Firmware mitbringt
                 if (url.startsWith("http") && currentBase != null && fwAsked.add(currentBase!!)) offerFirmware(force = false)
@@ -416,7 +432,7 @@ class MainActivity : Activity() {
                     if (savedKind(url) == "ff") {
                         prefs.url = url
                         // Gerade erst erreichbar gewesen (Status der Aquarien-Seite < 30 s alt)? Dann ohne erneute Prüfung sofort öffnen.
-                        val fresh = synchronized(devStatus) { devStatus[url] != null && System.currentTimeMillis() - (devStatusAt[url] ?: 0) < 30_000 }
+                        val fresh = synchronized(devStatus) { devStatus[url] != null && System.currentTimeMillis() - (devStatusAt[url] ?: 0) < 60_000 }
                         if (fresh) openDevice(url) else tryConnect(url, remember = true, ap = false)
                     } else openWeb(url)
                 }
@@ -636,8 +652,9 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, "In der Demo nicht möglich", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
+        val nb = netBase ?: base
         io.execute {
-            val s = Net.status(base, 4000)
+            val s = Net.status(nb, 4000)
             val fw = s?.optString("fw") ?: ""
             val busy = s != null && s.optString("phase", "idle") != "idle"
             val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
@@ -650,7 +667,7 @@ class MainActivity : Activity() {
                     return@post
                 }
                 if (force || Firmware.newer(bundled, fw)) {
-                    Firmware.install(this, base, fw, busy, type) {
+                    Firmware.install(this, nb, fw, busy, type) {
                         ui.postDelayed({ if (currentBase == base) web.reload() }, 15000)
                     }
                 }
@@ -678,7 +695,8 @@ class MainActivity : Activity() {
         message.visibility = View.GONE
         io.execute {
             val net = if (ap) Net.wifiNetwork(this) else null
-            val st = Net.status(url, 4000, net)
+            val f = if (ap) url else fastUrl(url)
+            val st = Net.status(f, 4000, net) ?: if (f != url) Net.status(url, 4000, net) else null
             val ok = st != null
             val type = st?.optString("type")?.ifEmpty { null } ?: "frostfutter"
             ui.post {
@@ -709,8 +727,26 @@ class MainActivity : Activity() {
         savedType(url)?.let { currentType = it }
         loading.visibility = View.VISIBLE
         web.clearHistory()
-        web.loadUrl("$url/")
+        // Seite bewusst unter der gespeicherten Adresse laden: Hintergrundbild und Darstellung
+        // sind im Browser-Speicher je Adresse abgelegt und gingen sonst verloren.
+        val nb = url
+        loadBase = nb
+        loadFor = url
+        openT0 = android.os.SystemClock.elapsedRealtime()
+        web.loadUrl("$nb/")
         showWeb()
+    }
+
+    /**
+     * Name.local wird bei jeder Anfrage per Multicast neu gesucht und ist dadurch oft sehr langsam.
+     * Kennt die App die IP des Automaten (aus der letzten Statusabfrage), fragt sie den Status direkt über die IP ab.
+     */
+    private fun fastUrl(url: String): String {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return url
+        if (uri.host?.endsWith(".local", true) != true) return url
+        val ip = synchronized(devStatus) { devStatus[url] }?.optJSONObject("wifi")?.optString("ip")
+            ?.takeIf { it.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) && it != "0.0.0.0" } ?: return url
+        return "http://" + ip + (if (uri.port > 0 && uri.port != 80) ":" + uri.port else "")
     }
 
     private fun openDemo() {
@@ -1006,7 +1042,7 @@ class MainActivity : Activity() {
         statusLoading = true
         io.execute {
             val pool = Executors.newFixedThreadPool(minOf(4, urls.size))
-            val futures = urls.associateWith { u -> pool.submit<org.json.JSONObject?> { Net.status(u, 2500) } }
+            val futures = urls.associateWith { u -> pool.submit<org.json.JSONObject?> { val f = fastUrl(u); Net.status(f, 2500) ?: if (f != u) Net.status(u, 2500) else null } }
             val res = futures.mapValues { runCatching { it.value.get() }.getOrNull() }
             pool.shutdown()
             ui.post {
@@ -1200,7 +1236,7 @@ class MainActivity : Activity() {
     @Deprecated("Activity-API")
     override fun onBackPressed() {
         if (web.visibility == View.VISIBLE) {
-            if (web.canGoBack() && !(web.url ?: "").startsWith(currentBase ?: "-")) web.goBack()
+            if (web.canGoBack() && !(web.url ?: "").startsWith(currentBase ?: "-") && !(web.url ?: "").startsWith(netBase ?: "-")) web.goBack()
             else if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) {
                 web.evaluateJavascript("window.hubBack?hubBack():0") { r ->
                     @Suppress("DEPRECATION")

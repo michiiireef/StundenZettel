@@ -1201,12 +1201,15 @@ function emergMute(){emMuted=true;emergSound(false);$('#emergBtn').style.display
 document.addEventListener('click',()=>{if(emAud&&emAud.state=='suspended')emAud.resume()});
 // ---------- Eigenes Hintergrundbild (nur lokal im Browser gespeichert)
 const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
-function bgApply(){const d=lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg'),gl=+(lsg('ffGlass')??45),ga=(100-gl)/100,rs=document.documentElement.style;
+let bgU=null,bgK='';
+function bgApply(full){const d=full===false?null:lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg'),gl=+(lsg('ffGlass')??45),ga=(100-gl)/100,rs=document.documentElement.style;
  rs.setProperty('--glass',`rgba(14,46,66,${ga})`);rs.setProperty('--glass2',`rgba(8,30,45,${Math.min(1,ga*1.27)})`);rs.setProperty('--gblur',Math.round(28*ga)+'px');rs.setProperty('--ga',ga);
  if($('#glass')){$('#glass').value=gl;$('#glassV').textContent=gl+' %'}
- el.style.display=d?'':'none';if(d){el.firstChild.style.backgroundImage=`url(${d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
+ if(full!==false){el.style.display=d?'':'none';if(!d&&bgU){URL.revokeObjectURL(bgU);bgU=null;bgK=''}}
+ if(d){const k=d.length+d.slice(-40);if(k!=bgK){bgK=k;if(bgU)URL.revokeObjectURL(bgU);try{const b=atob(d.slice(d.indexOf(',')+1)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);bgU=URL.createObjectURL(new Blob([a],{type:'image/jpeg'}))}catch(e){bgU=null}}
+  el.firstChild.style.backgroundImage=`url(${bgU||d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
  const sv=$('#sea');if(sv)sv.style.display=sea?'':'none';
- const pv=$('#bgPrev');if(pv){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${d})`:''}
+ const pv=$('#bgPrev');if(pv&&full!==false){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${bgU||d})`:''}
  if($('#bgDim')){$('#bgDim').value=dim;$('#bgBlur').value=blur;$('#bgSea').checked=sea;$('#bgDimV').textContent=dim+' %';$('#bgBlurV').textContent=blur?blur+' px':'aus'}
  // Widget auf dem Startbildschirm bekommt dasselbe Hintergrundbild (nur in der Android-App)
  const A=window.FrostfutterApp;if(A&&A.widgetBg){try{const sig=d?d.length+':'+d.slice(-40):'-',opt=dim+'/'+blur;
@@ -1219,7 +1222,8 @@ function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;c
   let ok=lss('ffBg',d);while(!ok&&q>.4){q-=.12;d=cv.toDataURL('image/jpeg',q);ok=lss('ffBg',d)}
   if(ok){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher des Browsers')};
  img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
-bgApply();
+// Erst die Seite zeigen, dann das (große) eigene Hintergrundbild laden
+bgApply(false);requestAnimationFrame(()=>setTimeout(()=>bgApply(),20));
 if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.display='';
 // ---- Weitere Geräte (ReefManager/MultiMate), Werte liefert die App
 const RA=(window.FrostfutterApp&&FrostfutterApp.reef)?FrostfutterApp:window.ffReefDemo;
@@ -1242,6 +1246,7 @@ if(window.FrostfutterApp&&FrostfutterApp.fwVersion&&FrostfutterApp.fwVersion()){
 
 let failCount=0;
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});S=await r.json();failCount=0;render()}catch(e){if(++failCount>2)$('#conn').classList.remove('on')}setTimeout(poll,1000)}
-loadCfg().then(poll);
+// Einstellungen und Status gleichzeitig holen (spart eine Runde zum Automaten)
+{const first=fetch('/api/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);loadCfg().then(async()=>{const s0=await first;if(s0){S=s0;try{render()}catch(e){}}setTimeout(poll,s0?1000:0)})}
 </script>
 </body></html>
