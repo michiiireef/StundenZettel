@@ -110,6 +110,11 @@ class Prefs(ctx: Context) {
         get() = p.getString("range", null)
         set(v) = p.edit().putString("range", v).apply()
 
+    /** true: Farbbereiche werden in der App eingestellt (nicht mehr vom Futterautomaten übernehmen) */
+    var rangeOwn: Boolean
+        get() = p.getBoolean("rangeOwn", false)
+        set(v) = p.edit().putBoolean("rangeOwn", v).apply()
+
     /** Aquarien: [{"id","name","devs":[url,…]}] */
     var aquariums: org.json.JSONArray
         get() = runCatching { org.json.JSONArray(p.getString("aqs", "[]")) }.getOrDefault(org.json.JSONArray())

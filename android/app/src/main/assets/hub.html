@@ -199,6 +199,7 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .lhead{display:flex;gap:12px;align-items:center}.lhead img{width:44px;height:44px;border-radius:12px}.lhead b{display:block;font-size:17px}.lhead small{color:var(--mut);font-size:12.5px}
 .lbig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px;text-align:center}.lbig small{display:block;color:var(--mut);font-size:12px}.lbig b{font-size:22px;font-weight:700;color:var(--acc)}.lbig b small{font-size:11.5px;font-weight:500;margin-top:2px}
 .lspec{padding:4px 0}.lbig .lv0 b{color:var(--ok)}.lbig .lv1 b{color:var(--warn,#ffb547)}.lbig .lv2 b{color:var(--bad,#ff6b6b)}
+.rbar2{display:flex;height:8px;border-radius:5px;overflow:hidden;margin:8px 0 4px}.rbar2 i{display:block;height:100%}
 .kch svg{display:block;width:100%;height:130px}.kch text{font-size:9px;fill:var(--mut)}.kst{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;color:var(--mut);margin-top:6px}.kst b{color:var(--txt);font-weight:600}
 .lspec{padding:4px 0}.lspec .spec{height:140px}
 .lch{margin:8px 0}.lch .t{display:flex;justify-content:space-between;font-size:14px}.lch .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:4px;overflow:hidden}.lch .bar i{display:block;height:100%;border-radius:5px}
@@ -380,6 +381,11 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  </div>
  <div id="kCharts" style="display:contents"></div>
  <div class="card" id="kContC"><h2>Behälter</h2><div id="kCont"></div></div>
+ <div class="card" id="kRangeC" style="display:none"><h2>Grenzwerte</h2>
+  <div class="mut">Bestimmen die Farben (grün, orange, rot) in der App und im Widget und wann du benachrichtigt wirst. Zwischen „Rot unter“ und „Grün von“ bzw. „Grün bis“ und „Rot über“ ist der Wert orange.</div>
+  <div id="kRange"></div>
+  <div class="btns"><button class="b p" onclick="rangeSave()">Grenzwerte speichern</button><button class="b" onclick="rangeReset()">Standard</button></div>
+ </div>
 </div>
 <div class="btns"><button class="b p" onclick="A.hubOpen(kU)">Weboberfläche öffnen</button><button class="b" onclick="khLoad()">Aktualisieren</button></div>
 </section>
@@ -515,7 +521,7 @@ function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('a
 window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if((curTab=='pump'||curTab=='led'||curTab=='kh')&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
-function reefLv(x){const g=D.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
+function reefLv(x){const g=Object.assign({},RDEF,D.range||{});if(typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
  const v=x.n;if(v>=g[p+'L']&&v<=g[p+'H'])return 0;if(v<g[p+'RL']||v>g[p+'RH'])return 2;return 1}
 
 const WATER=[['#1a9cc0','#0a587c','#052c45'],['#3f7fe0','#1c4296','#0a1d4d'],['#1fb59a','#0b6a66','#053a40'],['#7a6be0','#40359a','#1b1650']];
@@ -581,7 +587,23 @@ function devTap(u){const r=reefDev(u),d=dev(u)||{};
  A.hubOpen(u)}
 // KH-/PO4-Messgerät: Werte, Verlauf der letzten 7 Tage, Behälter
 let kU=null,KD={};
-function khOpen(u){kU=u;show('kh');khDraw();khLoad()}
+function khOpen(u){kU=u;kRK='';show('kh');khDraw();khLoad()}
+// Grenzwerte (Farbbereiche) für KH / PO4 / pH – werden in der App gespeichert
+const RDEF={khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:.01,poL:.03,poH:.08,poRH:.15,phRL:7.8,phL:8,phH:8.3,phRH:8.5},RST={kh:.1,po:.005,ph:.05},RLB=[['RL','Rot unter'],['L','Grün von'],['H','Grün bis'],['RH','Rot über']];
+let kRK='';
+function rangeDraw(ks){const key=ks.join();if(key==kRK)return;kRK=key;const g=Object.assign({},RDEF,D.range||{});
+ $('#kRangeC').style.display=ks.length?'':'none';
+ $('#kRange').innerHTML=ks.map(k=>{const p=KHM[k].r;return `<h3 style="text-transform:none;margin:14px 0 0">${KHM[k].l}</h3><div class="rbar2" id="rb-${p}"></div>`+RLB.map(([s2,l])=>`<div class="row"><label>${l}</label><div class="in"><input type="number" inputmode="decimal" id="rg-${p}${s2}" step="${RST[p]}" min="0" value="${g[p+s2]}" oninput="rangeBar('${p}')"><span class="unit">${KHM[k].u||'pH'}</span></div></div>`).join('')}).join('');
+ ks.forEach(k=>rangeBar(KHM[k].r))}
+function rangeVals(p){return RLB.map(([s2])=>parseFloat(String($('#rg-'+p+s2).value).replace(',','.')))}
+function rangeBar(p){const v=rangeVals(p),el=$('#rb-'+p);if(!el)return;if(v.some(x=>!isFinite(x))||!(v[0]<=v[1]&&v[1]<=v[2]&&v[2]<=v[3])){el.innerHTML='<i style="flex:1;background:#555"></i>';return}
+ const lo=v[0]-(v[3]-v[0])*.25,hi=v[3]+(v[3]-v[0])*.25,w=a=>Math.max(0,a)/(hi-lo)*100;
+ el.innerHTML=`<i style="width:${w(v[0]-lo)}%;background:var(--bad)"></i><i style="width:${w(v[1]-v[0])}%;background:var(--warn)"></i><i style="width:${w(v[2]-v[1])}%;background:var(--ok)"></i><i style="width:${w(v[3]-v[2])}%;background:var(--warn)"></i><i style="flex:1;background:var(--bad)"></i>`}
+function rangeSave(){const o={};let bad='';document.querySelectorAll('#kRange .rbar2').forEach(b=>{const p=b.id.slice(3),v=rangeVals(p);
+  if(v.some(x=>!isFinite(x))||!(v[0]<=v[1]&&v[1]<=v[2]&&v[2]<=v[3]))bad=p;else RLB.forEach(([s2],i)=>o[p+s2]=v[i])});
+ if(bad){toast('Bitte prüfen: die Werte müssen von oben nach unten größer werden');return}
+ D.range=Object.assign({},RDEF,D.range||{},o);A.rangeSet&&A.rangeSet(JSON.stringify(o));khDraw();toast('Grenzwerte gespeichert')}
+function rangeReset(){const ks=kRK.split(',').filter(Boolean);ks.forEach(k=>{const p=KHM[k].r;RLB.forEach(([s2])=>{$('#rg-'+p+s2).value=RDEF[p+s2]});rangeBar(p)})}
 function khLoad(){if(kU)A.reefDetail(kU)}
 window.reefDetail=o=>{if(o&&o.url){KD[o.url]=o;if(curTab=='kh'&&o.url==kU)khDraw()}};
 const KHM={kh:{l:'KH',u:'dKH',d:2,r:'kh'},ph:{l:'pH',u:'',d:2,r:'ph'},po4:{l:'PO₄',u:'mg/l',d:3,r:'po'},temp:{l:'Temperatur',u:'°C',d:1,r:null}};
@@ -603,6 +625,7 @@ function khDraw(){const d=dev(kU),o=KD[kU],r=reefDev(kU);$('#kTitle').textConten
  // vor dem ersten Laden: Werte aus der Übersicht
  let ms=o&&o.ok&&o.m?o.m:((r&&r.items)||[]).filter(x=>KHM[x.k]&&typeof x.n=='number').map(x=>({k:x.k,l:x.k=='temp'?x.l:KHM[x.k].l,v:x.n,u:KHM[x.k].u,d:KHM[x.k].d}));
  $('#kBig').innerHTML=ms.map(x=>{const lv=reefLv({k:x.k,n:x.v});return `<div class="${lv>=0?'lv'+lv:''}"><small>${escH(x.l)}</small><b>${fmtN(x.v,x.d)}</b><small>${escH(x.u)||'&nbsp;'}${x.set!=null?' · Soll '+fmtN(x.set,1):''}</small></div>`}).join('')||'<div class="mut">wird abgefragt …</div>';
+ rangeDraw([...new Set(ms.map(x=>x.k).filter(k=>KHM[k]&&KHM[k].r))]);
  const hs=ms.filter(x=>x.h&&x.h.length),lt=Math.max(0,...hs.map(x=>x.h[x.h.length-1][0]));
  $('#kLast').textContent=lt?'Letzter Messwert '+agoTxt(lt):(o&&!o.ok?'Gerät antwortet nicht':'');
  $('#kWarn').textContent=lt&&Date.now()/1000-lt>86400?'Achtung: seit über 24 Stunden kein neuer Messwert.':'';

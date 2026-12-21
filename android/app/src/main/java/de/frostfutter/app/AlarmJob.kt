@@ -172,7 +172,7 @@ class AlarmJob : JobService() {
             val p = Prefs(ctx)
             val devs = p.savedDevices
             if ((0 until devs.length()).none { devs.getJSONObject(it).optString("kind") != "ff" }) return
-            url?.let { Net.getJson(it, "/api/config", 5000)?.optJSONObject("range")?.let { r -> p.rangeJson = r.toString() } }
+            if (!p.rangeOwn) url?.let { Net.getJson(it, "/api/config", 5000)?.optJSONObject("range")?.let { r -> p.rangeJson = r.toString() } }
             val range = p.rangeJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
             val data = runCatching { JSONObject(Reef.readAll(ctx)).optJSONArray("devices") }.getOrNull() ?: return
             val now = HashSet<String>()

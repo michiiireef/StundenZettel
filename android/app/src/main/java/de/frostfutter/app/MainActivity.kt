@@ -609,6 +609,22 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Farbbereiche KH/PO4/pH aus der App speichern; die Futterautomaten bekommen sie zur Sicherheit mit */
+            @android.webkit.JavascriptInterface
+            fun rangeSet(json: String) {
+                val r = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+                val keys = listOf("kh", "po", "ph").flatMap { p -> listOf("RL", "L", "H", "RH").map { p + it } }
+                val o = org.json.JSONObject()
+                for (k in keys) r.optDouble(k).takeIf { it.isFinite() && it >= 0 && it <= 30 }?.let { o.put(k, it) }
+                if (o.length() == 0) return
+                val old = prefs.rangeJson?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject()
+                for (k in o.keys()) old.put(k, o.get(k))
+                prefs.rangeJson = old.toString(); prefs.rangeOwn = true
+                val a = prefs.savedDevices
+                val ff = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("kind") == "ff" }.map { it.optString("url") }
+                io.execute { val body = org.json.JSONObject().put("range", old).toString(); for (u in ff) runCatching { Net.post(u, "/api/config", body, 4000) } }
+            }
+
             /** Detailseite eines Messgeräts (KH/PO4): Werte, Verlauf, Behälter */
             @android.webkit.JavascriptInterface
             fun reefDetail(url: String) {

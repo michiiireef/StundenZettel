@@ -70,7 +70,7 @@ class StatusWidget : AppWidgetProvider() {
                     if (s2 != null) { p.widget2Json = s2.toString(); p.widget2Url = u2; p.widget2Ok = true }
                     else { if (p.widget2Url != u2) p.widget2Json = null; p.widget2Url = u2; p.widget2Ok = false }
                 }
-                if (s != null && url != null && "reef" in p.widgetItems)
+                if (s != null && url != null && "reef" in p.widgetItems && !p.rangeOwn)
                     runCatching { Net.getJson(url, "/api/config", 5000)?.optJSONObject("range")?.let { p.rangeJson = it.toString() } }
             }
             if ("reef" in p.widgetItems) runCatching { Reef.readAll(ctx) }
