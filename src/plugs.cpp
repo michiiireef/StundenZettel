@@ -59,7 +59,7 @@ bool httpGet(const char* hostPort, const String& path, String& body) {
   int c = host.indexOf(':');
   if (c > 0) { port = host.substring(c + 1).toInt(); host = host.substring(0, c); }
   WiFiClient cl;
-  cl.setTimeout(3);
+  cl.setTimeout(4000);  // Millisekunden (Arduino-Core 3.x)
   if (!cl.connect(host.c_str(), port, 2500)) return false;
   cl.print(String("GET ") + path + " HTTP/1.0\r\nHost: " + host + "\r\nConnection: close\r\n\r\n");
   uint32_t t0 = millis();

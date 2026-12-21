@@ -1071,7 +1071,7 @@ async function ota(){const fl=$('#fw').files[0];if(!fl){toast('Datei wählen');r
  if(S&&S.phase&&S.phase!=='idle'&&!confirm('Der Automat arbeitet gerade. Trotzdem jetzt aktualisieren?'))return;
  const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',fl);$('#fwMsg').textContent='Übertrage …';
  x.upload.onprogress=e=>{const p=e.loaded/e.total*100;$('#fwBar').style.width=p+'%';$('#fwMsg').textContent=p<100?`Übertrage … ${Math.round(p)} %`:'Wird geprüft und gespeichert …'};
- x.onload=()=>{const ok=x.status==200;$('#fwMsg').textContent=ok?'✓ Fertig – Automat startet neu (ca. 15 s), danach Seite neu laden.':'✗ '+x.responseText;toast(x.responseText);if(ok)setTimeout(()=>location.reload(),15000)};
+ x.onload=()=>{const ok=x.status==200;$('#fwMsg').textContent=ok?'✓ Fertig – Automat startet neu, die Seite lädt danach von selbst neu …':'✗ '+x.responseText;toast(x.responseText);if(ok){const t0=Date.now();const w=()=>fetch('/api/status',{cache:'no-store'}).then(r=>{if(r.ok)location.reload();else throw 0}).catch(()=>{if(Date.now()-t0<120000)setTimeout(w,2000);else $('#fwMsg').textContent='Automat antwortet nicht – bitte Seite neu laden.'});setTimeout(w,6000)}};
  x.onerror=()=>{$('#fwMsg').textContent='✗ Upload fehlgeschlagen – WLAN-Verbindung prüfen und nochmal versuchen.';toast('Upload fehlgeschlagen')};x.open('POST','/update');x.send(fd)}
 
 // ---------------------------------------------------------------- Status

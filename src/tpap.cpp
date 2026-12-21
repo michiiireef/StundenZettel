@@ -28,7 +28,7 @@ int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, si
   int c = host.indexOf(':');
   if (c > 0) { port = host.substring(c + 1).toInt(); host = host.substring(0, c); }
   WiFiClient cl;
-  cl.setTimeout(3);
+  cl.setTimeout(4000);  // Millisekunden (Arduino-Core 3.x)
   if (!cl.connect(host.c_str(), port, 2500)) return -1;
   String h = "POST " + path + " HTTP/1.1\r\nHost: " + host + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + String((unsigned)len) + "\r\n";
   if (cookie && *cookie) h += String("Cookie: ") + cookie + "\r\n";
