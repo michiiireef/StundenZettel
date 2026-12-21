@@ -92,27 +92,45 @@ object Reef {
     private fun readLed(url: String, out: JSONObject, items: JSONArray): Boolean {
         val j = Net.getJson(url, "/api/leds/status", 3000) ?: return false
         val leds = j.optJSONArray("leds") ?: return false
+        var w = 0.0; var util = 0.0; var nu = 0; var mw = 0.0
+        j.optJSONArray("power")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                w += o.optDouble("currentPowerW", 0.0).takeIf { it.isFinite() } ?: 0.0
+                mw += o.optDouble("maxPowerW", 0.0).takeIf { it.isFinite() } ?: 0.0
+                o.optDouble("utilization").takeIf { it.isFinite() }?.let { util += it; nu++ }
+            }
+        }
+        val bs = (0 until leds.length()).map { leds.optJSONObject(it)?.optDouble("brightness", 0.0)?.takeIf { v -> v.isFinite() } ?: 0.0 }
+        var avg = if (bs.isNotEmpty()) bs.sum() / bs.size else 0.0
+        // Beim Dimmen melden manche Lampen die Kanal-Helligkeit nicht (alle 0), die Leistung aber schon.
+        // Dann gilt das Licht nicht als aus, und das Spektrum wird mit der Auslastung geschätzt.
+        val est = avg < 0.05 && w >= 0.5
+        val eb = if (nu > 0) util / nu else if (mw > 0) w / mw * 100 else 50.0
+        if (est) avg = eb
         val ch = JSONArray(); val pk = JSONArray()
-        var sum = 0.0
         for (i in 0 until leds.length()) {
             val l = leds.optJSONObject(i) ?: continue
-            val b = l.optDouble("brightness", 0.0).takeIf { it.isFinite() } ?: 0.0
-            sum += b
+            val b = if (est) eb else bs[i]
             ch.put(JSONObject().put("n", l.optString("name")).put("c", l.optString("color", "#ffffff")).put("b", Math.round(b * 10) / 10.0))
             val ps = l.optJSONArray("peaks") ?: continue
             for (k in 0 until ps.length()) {
                 val q = ps.optJSONObject(k) ?: continue
-                val inten = q.optDouble("rel", 1.0) * b / 100.0
-                if (b > 0.05) pk.put(JSONObject().put("nm", q.optDouble("nm")).put("f", q.optDouble("fwhm", 25.0)).put("i", inten))
+                if (b > 0.05) pk.put(JSONObject().put("nm", q.optDouble("nm")).put("f", q.optDouble("fwhm", 25.0)).put("i", q.optDouble("rel", 1.0) * b / 100.0))
             }
         }
-        var w = 0.0
-        j.optJSONArray("power")?.let { a -> for (i in 0 until a.length()) w += a.optJSONObject(i)?.optDouble("currentPowerW", 0.0) ?: 0.0 }
         val led = JSONObject().put("ch", ch).put("pk", pk).put("mode", j.optString("mode"))
         if (w > 0) led.put("w", Math.round(w * 10) / 10.0)
+        if (mw > 0) led.put("mw", Math.round(mw))
+        if (est) led.put("est", true)
+        j.optJSONObject("activeProfileInfo")?.optString("modelName")?.takeIf { it.isNotBlank() }?.let { led.put("model", it.take(80)) }
         out.put("led", led)
-        val avg = if (ch.length() > 0) sum / ch.length() else 0.0
-        item(items, "Licht", if (avg < 0.05) "aus" else "${fmt(avg, 0)} %", key = "light", n = avg)
+        val txt = when {
+            avg < 0.05 && w < 0.5 -> "aus"
+            avg < 10 -> "${fmt(avg, 1)} %"
+            else -> "${fmt(avg, 0)} %"
+        }
+        item(items, "Licht", txt, key = "light", n = avg)
         if (w > 0) item(items, "Leistung", "${fmt(w, 0)} W", key = "power", n = w)
         return true
     }

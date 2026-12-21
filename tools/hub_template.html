@@ -18,6 +18,10 @@
 @media (prefers-reduced-motion:reduce){.aqf{animation:none}}
 .aqvals{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;padding:16px 12px 6px}.aqvals:empty{display:none}.aqvals div{text-align:center}.aqvals span{display:block;color:var(--mut);font-size:13px}.aqvals b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.aqvals small{display:block;font-size:12px;color:var(--mut)}
 .aqvals{display:flex;gap:2px;padding:16px 8px 6px}.aqvals div{flex:1 1 0;min-width:0}.aqvals span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.aqvals b{font-size:18px;white-space:nowrap}.aqvals small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.lhead{display:flex;gap:12px;align-items:center}.lhead img{width:44px;height:44px;border-radius:12px}.lhead b{display:block;font-size:17px}.lhead small{color:var(--mut);font-size:12.5px}
+.lbig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px;text-align:center}.lbig small{display:block;color:var(--mut);font-size:12px}.lbig b{font-size:22px;font-weight:700;color:var(--acc)}.lbig b small{font-size:11.5px;font-weight:500;margin-top:2px}
+.lspec{padding:4px 0}.lspec .spec{height:140px}
+.lch{margin:8px 0}.lch .t{display:flex;justify-content:space-between;font-size:14px}.lch .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:4px;overflow:hidden}.lch .bar i{display:block;height:100%;border-radius:5px}
 .aqspec{padding:4px 14px 6px}.aqspec .sph{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}.aqspec .sph b{color:var(--txt);font-weight:600}
 .aqspec .spec{display:block;width:100%;height:78px;margin-top:2px}.aqspec .spec text{font-size:9px;fill:var(--mut)}
 .aqspec .spch{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-top:2px}.aqspec .spch i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}.aqspec .spch b{color:var(--txt);font-weight:600}
@@ -169,6 +173,23 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </div>
 </section>
 
+<section id="t-led">
+<div class="ptitle"><button class="hback" onclick="hubBack()" aria-label="Zurück">‹</button><span id="lTitle">LED</span></div>
+<div class="grid">
+ <div class="card">
+  <div class="lhead"><img class="rm" src="{{ICON_RM}}" alt=""><div><b id="lName"></b><small id="lModel"></small></div></div>
+  <div class="lbig"><div><small>Licht</small><b id="lPct">–</b></div><div><small>Leistung</small><b id="lW">–</b></div><div><small>Betrieb</small><b id="lMode">–</b></div></div>
+  <div class="aqspec lspec" id="lSpec"></div>
+  <div class="mut" id="lEst"></div>
+ </div>
+ <div class="card">
+  <h2>Kanäle</h2>
+  <div id="lCh"></div>
+ </div>
+</div>
+<div class="btns"><button class="b p" onclick="A.hubOpen(lU)">Weboberfläche öffnen</button><button class="b" onclick="A.reefRefresh()">Aktualisieren</button></div>
+</section>
+
 <section id="t-pump">
 <div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span id="pTitle">Pumpe</span></div>
 <div class="grid">
@@ -296,8 +317,8 @@ function lookOpen(){lookDraw();show('look')}
 function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'||v===false)delete LK[k];ffTheme(LK);A.themeSet(JSON.stringify(LK));lookDraw()}
 function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
 function recOpen(){const l=D.devices.filter(isRF);$('#recList').innerHTML=l.length?l.map(d=>`<button class="au" onclick="A.recordDevice('${escH(d.url)}')"><div><b>${escH(d.name)}</b><span class="st">${escH(d.url.replace('http://',''))}</span></div>${CHEV}</button>`).join(''):'<div class="card mut">Noch keine fremden Geräte (z.B. ReefManager) hinzugefügt.</div>';show('rec')}
-function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
-window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if(curTab=='pump'&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
+function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='led'?'LED':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
+window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if((curTab=='pump'||curTab=='led')&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
 function reefLv(x){const g=D.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
@@ -352,10 +373,22 @@ function ctlDraw(){const a=D.aqs.find(x=>x.id==aqC);if(!a){show('hub');return}$(
  $('#cDevs').innerHTML=ff.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`).join('')
   +jb.map(d=>`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`).join('')
   +`<button class="au pl" onclick="plugsOpen()"><div class="pi">${PLUGI}</div><div><b>Steckdosen</b><span class="st" id="plSumT"></span></div>${CHEV}</button>`
-  +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)">${isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
+  +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
   +(ds.length?'':`<button class="none" onclick="aqEdit('${a.id}')">+ Gerät hinzufügen</button>`);
  hubLive(1);jbLive();plTile()}
 const ICON_RM='{{ICON_RM}}';
+// LED-Lampen: erst die Übersicht in der App, von dort weiter zur Weboberfläche
+const reefDev=u=>((D.reef&&D.reef.devices)||[]).find(x=>x.url==u);
+let lU=null;
+function devTap(u){const r=reefDev(u);if(r&&r.led){lU=u;show('led');ledDraw()}else A.hubOpen(u)}
+const LMODE={schedule:'Zeitplan',manual:'Manuell',auto:'Automatik',off:'Aus',demo:'Vorschau',storm:'Gewitter',moon:'Mondlicht'};
+function ledDraw(){const d=dev(lU),r=reefDev(lU);$('#lTitle').textContent=$('#lName').textContent=d?d.name:'LED';
+ if(!r||!r.ok||!r.led){$('#lSpec').innerHTML='<div class="mut">'+(r?'Die Lampe antwortet gerade nicht.':'wird abgefragt …')+'</div>';return}
+ const L=r.led,li=(r.items||[]).find(x=>x.k=='light');$('#lModel').textContent=L.model||'';
+ $('#lPct').textContent=li?li.v:'–';$('#lW').innerHTML=L.w!=null?Math.round(L.w)+' W'+(L.mw?'<small>von '+L.mw+' W</small>':''):'–';$('#lMode').textContent=LMODE[L.mode]||L.mode||'–';
+ $('#lSpec').innerHTML=specSvg(L,'led')||'<div class="mut" style="padding:20px 0;text-align:center">Licht aus</div>';
+ $('#lEst').textContent=L.est?'Die Lampe dimmt gerade. Sie meldet dabei keine Kanalwerte, darum ist das Spektrum aus der Leistung geschätzt.':'';
+ $('#lCh').innerHTML=(L.ch||[]).map(c=>`<div class="lch"><div class="t"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:${escH(c.c)}"></i>${escH(c.n)}</span><b>${(+c.b).toLocaleString('de-DE',{maximumFractionDigits:1})} %</b></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,+c.b))}%;background:${escH(c.c)}"></i></div></div>`).join('')||'<div class="mut">Keine Kanäle gemeldet.</div>'}
 // ReefManager-Geräte (KH-/PO4-Messgerät, Temperatur-/Behälter-Steuerung): Logo, auch wenn das Gerät gerade offline ist
 const isRM=d=>{const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);return (r&&(r.kind=='reefmanager'||r.kind=='multimate'))||d.rk=='reefmanager'||d.rk=='multimate'};
 const REEFI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21v-7M12 14c0-3-3-4-3-7M12 14c0-3 3-4 3-7M9 7V4M15 7V4M12 17c-3 0-5-2-6-4M12 17c3 0 5-2 6-4"/></svg>';
@@ -371,7 +404,7 @@ function hubLive(){$('#clock').textContent=new Date().toLocaleTimeString('de-DE'
   const b=$('#ab-'+a.id);if(b){b.style.display=al||lo||off?'':'none';b.textContent=al?'Alarm':lo?'Vorrat niedrig':'offline';b.className='badge '+(al||off?'bad':'warn')}})}
 setInterval(hubLive,1000);
 window.hubUpdate=st=>{Object.assign(D.status,st||{});hubLive()};
-window.reefUpdate=j=>{D.reef=j;if(curTab=='hub')hubDraw();else if(curTab=='ctl')ctlDraw()};
+window.reefUpdate=j=>{D.reef=j;if(curTab=='hub')hubDraw();else if(curTab=='ctl')ctlDraw();else if(curTab=='led')ledDraw()};
 window.hubReload=()=>{load();if(curTab=='aq'&&aqNow())aqForm();else if(curTab=='ctl')ctlDraw();else show('hub')};
 
 // Bearbeiten (jede Änderung wird sofort gespeichert)
@@ -414,7 +447,8 @@ function jbForm(a){const jb=a.devs.map(dev).filter(isJB);
 function jbDel(u){A.jebaoRemove(u);load();aqForm()}
 function jbRead(u,show_){if(show_)$('#pSt').textContent='wird abgefragt …';A.jebaoRead(u)}
 function pumpOpen(u){pU=u;const d=dev(u);$('#pName').textContent=d?d.name:'Pumpe';$('#pTitle').textContent=d?d.name:'Pumpe';show('pump');if(!JD[u])A.jebaoDescribe(u);pumpDraw();jbRead(u)}
-function jbSet(k,v){const o={};o[k]=v;$('#pSt').textContent='wird gesendet …';A.jebaoSet(pU,JSON.stringify(o))}
+// Wert sofort anzeigen; die Rückmeldung der Pumpe bestätigt oder korrigiert ihn danach
+function jbSet(k,v){const o={};o[k]=v;const r=JB[pU];if(r&&r.ok&&r.v){r.v[k]=v;pumpDraw()}$('#pSt').textContent='wird gesendet …';A.jebaoSet(pU,JSON.stringify(o))}
 function jbCtl(at,v,big){const n=at.n,lab=escH(JBL[n]||at.d||n),dis=at.w?'':' disabled';
  if(at.t=='bool'&&JBE[n])return `<div class="row"><label>${lab}</label><select${dis} onchange="jbSet('${n}',this.value=='1')">${JBE[n].map((x,i)=>`<option value="${i}"${(v?1:0)==i?' selected':''}>${x}</option>`).join('')}</select></div>`;
  if(at.t=='bool')return `<div class="row"><label>${lab}</label><input type="checkbox"${v?' checked':''}${dis} onchange="jbSet('${n}',this.checked)"></div>`;
@@ -448,7 +482,7 @@ load();try{D.reef=D.reef||null}catch(e){}
 show('hub');
 A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
-A.reefRefresh();setInterval(()=>{if(!document.hidden)A.reefRefresh()},60000);
+A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='led'||rfT%6==0)A.reefRefresh()},10000);
 // Jebao-Pumpen: Übersicht alle 20 s, geöffnete Pumpe alle 6 s
 let jbT=0;if(A.jebaoReadAll){A.jebaoReadAll();setInterval(()=>{if(document.hidden)return;jbT++;if(curTab=='pump'&&pU)A.jebaoRead(pU);else if((curTab=='hub'&&jbT%3==0)||curTab=='ctl')A.jebaoReadAll()},6000)}
 </script>

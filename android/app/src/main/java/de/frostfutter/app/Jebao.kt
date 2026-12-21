@@ -33,6 +33,7 @@ import java.net.URL
 object Jebao {
     const val UDP_PORT = 12414
     const val TCP_PORT = 12416
+    internal var tcpPort = TCP_PORT  // nur für Tests änderbar
     private val MAGIC = byteArrayOf(0, 0, 0, 3)
     const val DEFAULT_PK = "54114ccdac1e41c0bb17e222887c07ba"
 
@@ -220,12 +221,13 @@ object Jebao {
     }
 
     // ------------------------------------------------------------------ Sitzung
-    private class Session(ip: String, ctx: Context) : AutoCloseable {
+    private class Session(ip: String, bind: (Socket) -> Unit) : AutoCloseable {
         val s = Socket()
         private var seq = 0
+        var used = System.currentTimeMillis()
         init {
-            runCatching { Net.wifiNetwork(ctx)?.bindSocket(s) }
-            s.connect(InetSocketAddress(ip, TCP_PORT), 4000)
+            runCatching { bind(s) }
+            s.connect(InetSocketAddress(ip, tcpPort), 4000)
             s.soTimeout = 4000
         }
         private val inp = s.getInputStream()
@@ -342,10 +344,33 @@ object Jebao {
     private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private inline fun <T> one(ip: String, f: () -> T): T = synchronized(locks.getOrPut(ip) { Any() }) { f() }
 
+    /**
+     * Verbindung offen halten: Aufbau + Anmeldung kosten bei jedem Befehl spürbar Zeit.
+     * Eine Verbindung wird wiederverwendet, solange sie in den letzten 20 s benutzt wurde.
+     * Geht etwas schief, einmal mit frischer Verbindung neu versuchen.
+     */
+    private val conns = java.util.concurrent.ConcurrentHashMap<String, Session>()
+    private fun wifiBind(ctx: Context): (Socket) -> Unit = { s -> Net.wifiNetwork(ctx)?.bindSocket(s) }
+    internal fun forget(ip: String) { conns.remove(ip)?.close() }
+    private fun <T> session(bind: (Socket) -> Unit, ip: String, f: (Session) -> T): T = one(ip) {
+        var old = conns.remove(ip)
+        if (old != null && (old.s.isClosed || System.currentTimeMillis() - old.used > 20_000)) { old.close(); old = null }
+        val first = old != null
+        val s = old ?: Session(ip, bind).let { n -> try { n.login(); n } catch (e: Exception) { n.close(); throw e } }
+        try { f(s).also { s.used = System.currentTimeMillis(); conns[ip] = s } }
+        catch (e: Exception) {
+            s.close()
+            if (!first) throw e
+            Session(ip, bind).let { n -> try { n.login(); f(n).also { n.used = System.currentTimeMillis(); conns[ip] = n } } catch (e2: Exception) { n.close(); throw e2 } }
+        }
+    }
+
     /** Status lesen: {ok, v:{Name:Wert}} oder {ok:false, err} */
-    fun read(ctx: Context, ip: String, pk: String?): JSONObject = try {
-        val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
-        one(ip) { Session(ip, ctx).use { s -> s.login(); val raw = s.status(); JSONObject().put("ok", true).put("v", decode(sc, raw)).put("len", raw.size) } }
+    fun read(ctx: Context, ip: String, pk: String?): JSONObject =
+        schema(ctx, pk)?.let { read(it, ip, wifiBind(ctx)) } ?: JSONObject().put("ok", false).put("err", "Pumpenmodell unbekannt (Schema nicht geladen)")
+
+    internal fun read(sc: Schema, ip: String, bind: (Socket) -> Unit): JSONObject = try {
+        session(bind, ip) { s -> val raw = s.status(); JSONObject().put("ok", true).put("v", decode(sc, raw)).put("len", raw.size) }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
     }
@@ -357,10 +382,11 @@ object Jebao {
     }
 
     /** Werte setzen und danach neu lesen */
-    fun write(ctx: Context, ip: String, pk: String?, ch: JSONObject): JSONObject = try {
-        val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
-        one(ip) { Session(ip, ctx).use { s ->
-            s.login()
+    fun write(ctx: Context, ip: String, pk: String?, ch: JSONObject): JSONObject =
+        schema(ctx, pk)?.let { write(it, ip, ch, wifiBind(ctx)) } ?: JSONObject().put("ok", false).put("err", "Pumpenmodell unbekannt (Schema nicht geladen)")
+
+    internal fun write(sc: Schema, ip: String, ch: JSONObject, bind: (Socket) -> Unit): JSONObject = try {
+        session(bind, ip) { s ->
             val p0 = buildControl(sc, ch)
             val ack = s.control(p0)
             // übernommen? Bis zu 4-mal nachsehen – die Pumpe braucht manchmal etwas.
@@ -368,7 +394,7 @@ object Jebao {
             val keys = ch.keys().asSequence().filter { it != "SwitchON" && it != "Switch" && it != "switch" }.toList()
             var raw = ByteArray(0); var v = JSONObject(); var miss = keys
             for (i in 0 until 4) {
-                Thread.sleep(if (i == 0) 500 else 800)
+                Thread.sleep(if (i == 0) 250 else 600)
                 raw = s.status(); v = decode(sc, raw)
                 miss = keys.filter { v.has(it) && !same(v.get(it), ch.get(it)) }
                 if (miss.isEmpty()) break
@@ -376,7 +402,7 @@ object Jebao {
             val got = JSONObject(); for (k in miss) got.put(k, v.opt(k))
             JSONObject().put("ok", true).put("v", v).put("len", raw.size).put("sent", p0.size).put("ack", ack.joinToString("") { "%02x".format(it) })
                 .put("miss", JSONArray(miss)).put("got", got).put("timer", v.optBoolean("TimerON"))
-        } }
+        }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
     }

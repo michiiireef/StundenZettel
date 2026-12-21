@@ -67,6 +67,49 @@ class JebaoTest {
         }
     }
 
+    /** Pumpe zum Testen: meldet vor jeder Antwort eine alte Statusmeldung (0x04), zählt Verbindungen. */
+    @Test fun fakePump() {
+        val srv = java.net.ServerSocket(0)
+        var conns = 0
+        val st = ByteArray(401).also { it[2] = 30 }
+        Thread {
+            while (!srv.isClosed) {
+                val c = runCatching { srv.accept() }.getOrNull() ?: break
+                conns++
+                Thread {
+                    c.use { k ->
+                        val i = k.getInputStream(); val o = k.getOutputStream()
+                        try {
+                            while (true) {
+                                val m = ByteArray(4); var n = 0; while (n < 4) { val r = i.read(m, n, 4 - n); if (r < 0) throw java.io.EOFException(); n += r }
+                                var len = 0; var sh = 0; while (true) { val x = i.read(); len = len or ((x and 0x7F) shl sh); if (x and 0x80 == 0) break; sh += 7 }; val d = ByteArray(len); n = 0; while (n < len) n += i.read(d, n, len - n)
+                                val cmd = ((d[1].toInt() and 0xFF) shl 8) or (d[2].toInt() and 0xFF); val pl = d.copyOfRange(3, d.size)
+                                fun out(c2: Int, p: ByteArray) { o.write(Jebao.frame(c2, p)); o.flush() }
+                                when (cmd) {
+                                    0x06 -> out(0x07, b(0, 2, 0x41, 0x42))
+                                    0x08 -> out(0x09, b(0))
+                                    0x90 -> { out(0x91, b(4) + ByteArray(401)); out(0x91, b(3) + st) }   // alte Meldung zuerst
+                                    0x93 -> { val p0 = pl.copyOfRange(4, pl.size); st[2] = p0[1 + 8 + 2]; out(0x94, pl.copyOfRange(0, 4)) }
+                                }
+                            }
+                        } catch (_: Exception) {}
+                    }
+                }.start()
+            }
+        }.start()
+        Jebao.tcpPort = srv.localPort
+        try {
+            val r0 = Jebao.read(sc, "127.0.0.1") {}
+            assertEquals(30, r0.getJSONObject("v").getInt("Flow"))
+            val t = System.currentTimeMillis()
+            val w = Jebao.write(sc, "127.0.0.1", JSONObject().put("Flow", 79)) {}
+            assertEquals(w.toString(), 0, w.getJSONArray("miss").length())
+            assertEquals(79, w.getJSONObject("v").getInt("Flow"))
+            assert(System.currentTimeMillis() - t < 1500)
+            assertEquals(1, conns)   // Verbindung wurde wiederverwendet
+        } finally { Jebao.forget("127.0.0.1"); Jebao.tcpPort = Jebao.TCP_PORT; srv.close() }
+    }
+
     @Test fun decode() {
         val raw = ByteArray(401)
         raw[1] = 0b01100001; raw[0] = 0b00001010  // Bit-Gruppe Big-Endian: Bit 0 in Byte 1

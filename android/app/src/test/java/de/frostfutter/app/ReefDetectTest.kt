@@ -47,4 +47,15 @@ class ReefDetectTest {
         assertEquals(112.8, led.getDouble("w"), 0.01)
         assertEquals("25 %", r.getJSONArray("items").getJSONObject(0).getString("v"))
     }
+
+    /** Beim Dimmen: Kanäle melden 0 %, es fließt aber Strom -> nicht "aus" */
+    @Test fun ledGedimmt() = serve("<html>LED</html>", mapOf("/api/leds/status" to
+        "{\"mode\":\"schedule\",\"leds\":[{\"name\":\"Royal Blue\",\"brightness\":0,\"peaks\":[]}],\"power\":[{\"currentPowerW\":9.6,\"utilization\":4}]}")) {
+        assertEquals("4,0 %", Reef.read("LED", it).getJSONArray("items").getJSONObject(0).getString("v"))
+    }
+
+    @Test fun ledAus() = serve("<html>LED</html>", mapOf("/api/leds/status" to
+        "{\"mode\":\"schedule\",\"leds\":[{\"name\":\"Royal Blue\",\"brightness\":0,\"peaks\":[]}],\"power\":[{\"currentPowerW\":0}]}")) {
+        assertEquals("aus", Reef.read("LED", it).getJSONArray("items").getJSONObject(0).getString("v"))
+    }
 }
