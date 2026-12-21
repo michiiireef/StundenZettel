@@ -1212,7 +1212,7 @@ function reefLv(x){const g=typeof C!='undefined'&&C&&C.range;if(!g||typeof x.n!=
 function rangeBars(){const fm=v=>String(v).replace('.',',');['kh','po','ph'].forEach(p=>{const el=$('#rbar-'+p);if(!el)return;const v=['RL','L','H','RH'].map(k=>$(`[data-k="range.${p}${k}"]`).value);
  el.innerHTML='<div class="rseg"><i class="r"></i><i class="o"></i><i class="g"></i><i class="o"></i><i class="r"></i></div><div class="rlab">'+v.map((x,i)=>`<span style="left:${(i+1)*20}%">${fm(x)}</span>`).join('')+'</div>'})}
 function reefOpen(u){if(RA&&RA.openUrl)RA.openUrl(u)}
-if(RA){$('#rangeCard').style.display='';try{reefUpdate(JSON.parse(RA.reef()))}catch(e){}RA.reefRefresh();setInterval(()=>{if(!document.hidden)RA.reefRefresh()},60000)}
+if(RA){try{reefUpdate(JSON.parse(RA.reef()))}catch(e){}RA.reefRefresh();setInterval(()=>{if(!document.hidden)RA.reefRefresh()},60000)}
 
 if(window.FrostfutterApp&&FrostfutterApp.fwVersion&&FrostfutterApp.fwVersion()){$('#fwApp').style.display='';$('#fwAppTxt').innerHTML=`In der App enthalten: Firmware <b>${FrostfutterApp.fwVersion()}</b>`}
 
