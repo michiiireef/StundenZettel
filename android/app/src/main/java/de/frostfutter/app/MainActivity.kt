@@ -553,7 +553,9 @@ class MainActivity : Activity() {
                     val r = Jebao.write(this@MainActivity, Jebao.ipOf(url), jbPk(d), ch)
                     jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
                     if (r.optBoolean("ok") && (r.optJSONArray("miss")?.length() ?: 0) > 0) ui.post {
-                        web.evaluateJavascript("window.hubToast&&hubToast('Die Pumpe hat den Wert nicht übernommen')", null)
+                        val t = if (r.optBoolean("timer")) "Das Zeitprogramm der Pumpe ist an und gibt die Werte vor. Schalte es auf der Pumpen-Seite aus."
+                            else "Die Pumpe hat den Wert nicht übernommen. Details stehen ganz unten auf der Pumpen-Seite."
+                        web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote(t) + ")", null)
                     }
                     if (!r.optBoolean("ok")) ui.post { web.evaluateJavascript("window.hubToast&&hubToast(" + org.json.JSONObject.quote("Pumpe: " + r.optString("err")) + ")", null) }
                 }

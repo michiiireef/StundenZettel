@@ -46,6 +46,27 @@ class JebaoTest {
         assertEquals(4, v.getInt("AutoMode")); assertEquals(42, v.getInt("Flow"))
     }
 
+    /** Wavemaker Pro: Flow hat dort id 4 (nicht 8) – Flag und Wert müssen passen */
+    @Test fun proFlow() {
+        val pro = Jebao.parseSchema(JSONObject(File("src/main/assets/jebao/50dbc92221fd4d33ae69a1fedd43b555.json").readText()))
+        val p = Jebao.buildControl(pro, JSONObject().put("Flow", 79))
+        val nf = pro.writable.maxOf { it.id } / 8 + 1
+        assertEquals(1 shl 4, p[1 + nf - 1].toInt() and 0xFF)
+        assertEquals(79, p[1 + nf + 2].toInt())
+        val m = Jebao.buildControl(pro, JSONObject().put("Mode", 6))
+        assertEquals(6, m[1 + nf + 1].toInt())
+        assertEquals(9, Jebao.UINT_ENUM[pro.pk]!!["Mode"]!!.size)
+    }
+
+    /** alle mitgelieferten Modelle lassen sich lesen */
+    @Test fun allSchemas() {
+        for (f in File("src/main/assets/jebao").listFiles()!!.filter { it.name.endsWith(".json") }) {
+            val x = Jebao.parseSchema(JSONObject(f.readText()))
+            assertEquals(f.name.removeSuffix(".json"), x.pk)
+            Jebao.buildControl(x, JSONObject())
+        }
+    }
+
     @Test fun decode() {
         val raw = ByteArray(401)
         raw[1] = 0b01100001; raw[0] = 0b00001010  // Bit-Gruppe Big-Endian: Bit 0 in Byte 1

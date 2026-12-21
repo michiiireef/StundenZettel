@@ -245,11 +245,29 @@ object Jebao {
             if (r.isEmpty() || r.last().toInt() != 0) throw java.io.IOException("Anmeldung abgelehnt")
         }
 
+        /** Alles verwerfen, was die Pumpe von sich aus geschickt hat (alte Statusmeldungen, Quittungen). */
+        fun drain() {
+            s.soTimeout = 150
+            try { while (true) readFrame(inp) } catch (_: Exception) {} finally { s.soTimeout = 4000 }
+        }
+
+        /**
+         * Status lesen. Die Pumpe schickt zwischendurch von sich aus Meldungen (0x04), die älter
+         * sein können als die Antwort auf unsere Frage. Darum: vorher leeren und die direkte
+         * Antwort (0x03) bevorzugen; nur wenn keine kommt, die letzte Meldung nehmen.
+         */
         fun status(): ByteArray {
+            drain()
             send(0x0090, byteArrayOf(0x02))
-            val p = expect(0x0091).payload
-            if (p.isEmpty() || (p[0].toInt() != 3 && p[0].toInt() != 4)) throw java.io.IOException("Unerwarteter Status")
-            return p.copyOfRange(1, p.size)
+            var last: ByteArray? = null
+            repeat(6) {
+                val f = try { readFrame(inp) } catch (e: java.net.SocketTimeoutException) { return last ?: throw java.io.IOException("Keine Antwort") }
+                if (f.cmd != 0x0091 || f.payload.isEmpty()) return@repeat
+                val a = f.payload[0].toInt()
+                if (a == 3) return f.payload.copyOfRange(1, f.payload.size)
+                if (a == 4) last = f.payload.copyOfRange(1, f.payload.size)
+            }
+            return last ?: throw java.io.IOException("Unerwarteter Status")
         }
 
         fun control(p0: ByteArray): ByteArray {
@@ -320,29 +338,45 @@ object Jebao {
         return byteArrayOf(1) + flags + vals
     }
 
+    /** Je Pumpe nur eine Verbindung gleichzeitig – das kleine WLAN-Modul verkraftet keine zwei. */
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private inline fun <T> one(ip: String, f: () -> T): T = synchronized(locks.getOrPut(ip) { Any() }) { f() }
+
     /** Status lesen: {ok, v:{Name:Wert}} oder {ok:false, err} */
     fun read(ctx: Context, ip: String, pk: String?): JSONObject = try {
         val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
-        Session(ip, ctx).use { s -> s.login(); val raw = s.status(); JSONObject().put("ok", true).put("v", decode(sc, raw)).put("len", raw.size) }
+        one(ip) { Session(ip, ctx).use { s -> s.login(); val raw = s.status(); JSONObject().put("ok", true).put("v", decode(sc, raw)).put("len", raw.size) } }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
+    }
+
+    private fun same(a: Any?, b: Any?): Boolean {
+        if (a is Boolean || b is Boolean) return a.toString() == b.toString()
+        val x = a.toString().toDoubleOrNull(); val y = b.toString().toDoubleOrNull()
+        return if (x != null && y != null) Math.abs(x - y) < 0.01 else a.toString() == b.toString()
     }
 
     /** Werte setzen und danach neu lesen */
     fun write(ctx: Context, ip: String, pk: String?, ch: JSONObject): JSONObject = try {
         val sc = schema(ctx, pk) ?: throw java.io.IOException("Pumpenmodell unbekannt (Schema nicht geladen)")
-        Session(ip, ctx).use { s ->
+        one(ip) { Session(ip, ctx).use { s ->
             s.login()
             val p0 = buildControl(sc, ch)
             val ack = s.control(p0)
-            Thread.sleep(600)
-            val raw = s.status()
-            val v = decode(sc, raw)
-            // übernommen? (Ein/Aus meldet die Pumpe nicht zuverlässig zurück – nicht prüfen)
-            val miss = ch.keys().asSequence().filter { it != "SwitchON" && v.has(it) && v.get(it).toString() != ch.get(it).toString().let { x -> if (ch.get(it) is Boolean) x else x.toDoubleOrNull()?.let { d -> if (d == Math.floor(d)) d.toLong().toString() else x } ?: x } }.toList()
+            // übernommen? Bis zu 4-mal nachsehen – die Pumpe braucht manchmal etwas.
+            // (Ein/Aus meldet sie nicht zuverlässig zurück – nicht prüfen)
+            val keys = ch.keys().asSequence().filter { it != "SwitchON" && it != "Switch" && it != "switch" }.toList()
+            var raw = ByteArray(0); var v = JSONObject(); var miss = keys
+            for (i in 0 until 4) {
+                Thread.sleep(if (i == 0) 500 else 800)
+                raw = s.status(); v = decode(sc, raw)
+                miss = keys.filter { v.has(it) && !same(v.get(it), ch.get(it)) }
+                if (miss.isEmpty()) break
+            }
+            val got = JSONObject(); for (k in miss) got.put(k, v.opt(k))
             JSONObject().put("ok", true).put("v", v).put("len", raw.size).put("sent", p0.size).put("ack", ack.joinToString("") { "%02x".format(it) })
-                .put("miss", JSONArray(miss))
-        }
+                .put("miss", JSONArray(miss)).put("got", got).put("timer", v.optBoolean("TimerON"))
+        } }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("err", e.message ?: e.javaClass.simpleName)
     }
@@ -356,10 +390,15 @@ object Jebao {
             val o = JSONObject().put("n", x.name).put("d", x.display).put("t", x.type).put("w", x.writable).put("f", x.fault)
                 .put("min", x.min).put("max", x.max)
             x.enums?.let { o.put("en", JSONArray(it)) }
+            if (x.enums == null && x.type == "uint8") UINT_ENUM[sc.pk]?.get(x.name)?.let { o.put("t", "enum").put("en", JSONArray(it)).put("de", true) }
             a.put(o)
         }
         return JSONObject().put("ok", true).put("model", sc.name).put("attrs", a)
     }
+
+    /** Modelle, deren Wellenmodus eine Zahl statt einer Liste ist (Werte laut Datenpunkt-Beschreibung). */
+    private val PRO_MODES = listOf("Puls-Welle", "Sinus-Welle", "Konstante Strömung", "Zufalls-Welle", "Gezeiten", "Nährstoff-Welle", "Zirkulation", "Futterpause", "Eigene Welle")
+    val UINT_ENUM = mapOf("50dbc92221fd4d33ae69a1fedd43b555" to mapOf("Mode" to PRO_MODES, "AutoMode" to PRO_MODES))
 
     fun ipOf(url: String) = url.removePrefix("jebao://").substringBefore('/')
 }

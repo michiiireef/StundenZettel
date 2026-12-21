@@ -565,19 +565,20 @@ function aqForm(){const a=aqNow(),im=lsg('ffAqImg_'+a.id),p=$('#aqPrev');p.class
  $('#aqReef').innerHTML=D.devices.filter(isRF).map(d=>{const o=D.aqs.find(x=>x!=a&&x.devs.includes(d.url));return `<div class="row"><label>${escH(d.name)}${o?` <span class="mut">(in ${escH(o.name)})</span>`:''}</label><input type="checkbox" aria-label="${escH(d.name)}" data-u="${escH(d.url)}" ${a.devs.includes(d.url)?'checked':''} onchange="devSet(this.dataset.u,this.checked)"></div>`}).join('')||'<div class="mut">Noch keine weiteren Geräte gespeichert.</div>'}
 // ---------------- Jebao-Pumpen
 const PUMPI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8c0-3 1.5-5.6 4-6.3 1.4 2.4.4 5.4-2.2 7.2M14 13.3c2.6 1.5 4.1 4.1 3.4 6.6-2.8 0-4.9-2.3-5.2-5.4M9.9 13c-2.6 1.5-5.6 1.5-7.4-.3 1.4-2.4 4.5-3.1 7.3-1.8"/></svg>';
-const JBL={SwitchON:'Pumpe läuft',PulseTide:'Wellenart',FeedSwitch:'Futterpause aktiv',TimerON:'Zeitprogramm der Pumpe',Mode:'Modus',Linkage:'Verbund',Flow:'Strömung',Frequency:'Frequenz',FeedTime:'Dauer der Futterpause',
+const JBL={SwitchON:'Pumpe läuft',PulseTide:'Wellenart',FeedSwitch:'Futterpause aktiv',TimerON:'Zeitprogramm der Pumpe',Mode:'Modus',Linkage:'Verbund',Flow:'Strömung',Frequency:'Frequenz',FeedTime:'Dauer der Futterpause',Motor_Speed:'Drehzahl',Cust_Wav_Freq:'Frequenz eigene Welle',Auto_Cust_Wav_Freq:'Zeitprogramm: Frequenz eigene Welle',AutoGears:'Zeitprogramm: Stufe',
  AutoMode:'Zeitprogramm: Modus',AutoFlow:'Zeitprogramm: Strömung',AutoFreq:'Zeitprogramm: Frequenz',AutoFeedTime:'Zeitprogramm: Futterpause',AutoPulseTide:'Zeitprogramm: Wellenart',
  Fault_Overcurrent:'Überstrom / Kurzschluss',Fault_Overvoltage:'Überspannung',Fault_OverTemp:'Motor zu heiß',Fault_Undervoltage:'Unterspannung',Fault_Lockedrotor:'Motor blockiert',Fault_no_liveload:'Läuft ohne Last (trocken?)',Fault_UART:'Modul-Verbindungsfehler'};
-const JBE={Mode:['Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung'],Linkage:['Einzeln','Master','Slave'],AutoMode:['Stopp','Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung','Futterpause'],PulseTide:['Puls','Gezeiten'],AutoPulseTide:['Puls','Gezeiten']};
+const JBE={Mode:['Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung'],Linkage:['Einzeln','Master','Slave','Slave (abwechselnd)'],AutoMode:['Stopp','Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung','Futterpause'],PulseTide:['Puls','Gezeiten'],AutoPulseTide:['Puls','Gezeiten']};
 const JBU={Flow:'%',Frequency:'%',FeedTime:'min',AutoFlow:'%',AutoFreq:'%',AutoFeedTime:'min'};
 let JB={},JD={},pU=null,jbBusy=0;
-const jbName=(n,i)=>(JBE[n]&&JBE[n][i])||i;
+// Modelle mit eigener Liste (z.B. Wavemaker Pro) haben Vorrang vor den Standard-Namen
+const jbName=(n,i,u)=>{const a=JD[u||pU]&&JD[u||pU].attrs&&JD[u||pU].attrs.find(x=>x.n==n&&x.de);return(a&&a.en[i])||(JBE[n]&&JBE[n][i])||i};
 const jbFaults=v=>Object.keys(v||{}).filter(k=>k.startsWith('Fault_')&&v[k]);
 function jbLine(r){if(!r)return['wird abgefragt …',''];if(!r.ok)return[r.err&&/Kopplung/.test(r.err)?'nicht im Kopplungsmodus':'offline','bad'];const v=r.v||{},fl=jbFaults(v);
  if(fl.length)return['Störung: '+fl.map(k=>JBL[k]||k).join(', '),'bad'];if(v.FeedSwitch)return['Futterpause','warn'];if(v.SwitchON===false&&!v.Flow)return['aus',''];
- return[(v.Flow!=null?'Strömung '+v.Flow+' %':'läuft')+(v.Mode!=null?' · '+jbName('Mode',v.Mode):''),'ok']}
+ return[(v.Flow!=null?'Strömung '+v.Flow+' %':'läuft')+(v.Mode!=null?' · '+jbName('Mode',v.Mode,r.u):''),'ok']}
 function jbLive(){D.devices.filter(isJB).forEach(d=>{const e=$('#js-'+ue(d.url));if(!e)return;const[t,c]=jbLine(JB[d.url]);e.textContent=t;e.className='st '+c})}
-let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
+let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});Object.keys(m||{}).forEach(u=>{if(m[u])m[u].u=u});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
 window.jebaoDesc=(u,o)=>{JD[u]=o;if(curTab=='pump'&&u==pU)pumpDraw()};
 window.jebaoFound=list=>{jbBusy=0;const b=$('#jbScanB');b.disabled=false;b.textContent='Pumpen im WLAN suchen';const a=aqNow();
  const known=new Set(D.devices.filter(isJB).map(d=>d.url));list=(list||[]).filter(x=>!known.has('jebao://'+x.ip));
@@ -595,7 +596,7 @@ function jbSet(k,v){const o={};o[k]=v;$('#pSt').textContent='wird gesendet …';
 function jbCtl(at,v,big){const n=at.n,lab=escH(JBL[n]||at.d||n),dis=at.w?'':' disabled';
  if(at.t=='bool'&&JBE[n])return `<div class="row"><label>${lab}</label><select${dis} onchange="jbSet('${n}',this.value=='1')">${JBE[n].map((x,i)=>`<option value="${i}"${(v?1:0)==i?' selected':''}>${x}</option>`).join('')}</select></div>`;
  if(at.t=='bool')return `<div class="row"><label>${lab}</label><input type="checkbox"${v?' checked':''}${dis} onchange="jbSet('${n}',this.checked)"></div>`;
- if(at.t=='enum'){const en=at.en||[];return `<div class="row"><label>${lab}</label><select${dis} onchange="jbSet('${n}',+this.value)">${en.map((x,i)=>`<option value="${i}"${v==i?' selected':''}>${escH(jbName(n,i)==i?x:jbName(n,i))}</option>`).join('')}</select></div>`}
+ if(at.t=='enum'){const en=at.en||[];return `<div class="row"><label>${lab}</label><select${dis} onchange="jbSet('${n}',+this.value)">${en.map((x,i)=>`<option value="${i}"${v==i?' selected':''}>${escH(at.de?x:(jbName(n,i)==i?x:jbName(n,i)))}</option>`).join('')}</select></div>`}
  if(at.t=='uint8'){const u=JBU[n]||'';if(!at.w)return `<div class="row"><label>${lab}</label><span class="pval">${v==null?'–':v} ${u}</span></div>`;
   return `<div class="row"><label>${lab} <b class="pval" id="pv-${n}">${v==null?'–':v} ${u}</b></label><input type="range" min="${at.min}" max="${at.max}" value="${v==null?at.min:v}" oninput="$('#pv-${n}').textContent=this.value+' ${u}'" onchange="jbSet('${n}',+this.value)"></div>`}
  return ''}
@@ -603,12 +604,12 @@ function pumpDraw(){const r=JB[pU],ds=JD[pU],[t,c]=jbLine(r);$('#pSt').textConte
  if(!ds){$('#pMain').innerHTML='<div class="mut">Modell wird geladen …</div>';return}if(!ds.ok){$('#pMain').innerHTML='<div class="mut">Für dieses Pumpenmodell konnte die Beschreibung nicht geladen werden (Internet nötig, nur beim ersten Mal).</div>';return}
  const v=(r&&r.ok&&r.v)||{},at=Object.fromEntries(ds.attrs.map(a=>[a.n,a])),used=new Set(),row=n=>{if(!at[n])return'';used.add(n);return jbCtl(at[n],v[n])};
  // Hinweis: den Ein/Aus-Zustand meldet die Pumpe nicht immer richtig zurück
- $('#pMain').innerHTML=row('SwitchON')+row('Mode')+row('PulseTide')+row('Flow')+row('Frequency')+(at.SwitchON?'<div class="mut">Ein/Aus wird zuverlässig gesendet, die Rückmeldung der Pumpe stimmt aber nicht immer.</div>':'');
+ $('#pMain').innerHTML=(v.TimerON?'<div class="fault" style="background:rgba(255,190,60,.12);color:#ffd27a">Das Zeitprogramm der Pumpe ist an. Die Pumpe richtet sich nach ihrem Zeitplan'+(v.AutoFlow!=null?' (gerade '+v.AutoFlow+' %)':'')+'. Damit die Strömung von hier gilt, unten das Zeitprogramm ausschalten.</div>':'')+row('SwitchON')+row('Mode')+row('PulseTide')+row('Flow')+row('Motor_Speed')+row('Frequency')+(at.SwitchON?'<div class="mut">Ein/Aus wird zuverlässig gesendet, die Rückmeldung der Pumpe stimmt aber nicht immer.</div>':'');
  $('#pFeed').innerHTML=row('FeedTime')+(at.FeedSwitch?(used.add('FeedSwitch'),`<div class="btns"><button class="b p" onclick="jbSet('FeedSwitch',true)">Futterpause starten</button><button class="b" onclick="jbSet('FeedSwitch',false)">Beenden</button></div>`):'<div class="mut">Diese Pumpe hat keine Futterpause.</div>');
  const rest=ds.attrs.filter(a=>!used.has(a.n)&&!a.f&&!/^Auto/.test(a.n)),auto=ds.attrs.filter(a=>/^Auto/.test(a.n)&&!used.has(a.n));
  $('#pMore').innerHTML=rest.map(a=>jbCtl(a,v[a.n])).join('')+(auto.length&&v.TimerON?'<div class="mut" style="margin-top:10px">Aktuell im Zeitprogramm:</div>'+auto.map(a=>jbCtl(Object.assign({},a,{w:false}),a.t=='enum'?v[a.n]:v[a.n])).join(''):'');
  const fl=jbFaults(v);$('#pFault').innerHTML=fl.length?fl.map(k=>`<div class="fault">⚠ ${escH(JBL[k]||k)}</div>`).join(''):(r&&r.ok?'<div class="mut" style="margin-top:8px">Keine Störung gemeldet.</div>':'');
- const w=JW[pU];$('#pModel').textContent=(ds.model?'Modell: '+ds.model:'')+(ds.pk?' ('+ds.pk.slice(0,8)+')':' (Modell nicht erkannt)')+(r&&r.len?' · Status '+r.len+' Byte':'')+(r&&!r.ok&&r.err?' · Fehler: '+r.err:'')+(w?' · Letzter Befehl: '+w.sent+' Byte, Antwort '+(w.ack||'leer')+(w.miss&&w.miss.length?', nicht übernommen: '+w.miss.join(', '):', übernommen'):'')}
+ const w=JW[pU];$('#pModel').textContent=(ds.model?'Modell: '+ds.model:'')+(ds.pk?' ('+ds.pk.slice(0,8)+')':' (Modell nicht erkannt)')+(r&&r.len?' · Status '+r.len+' Byte':'')+(r&&!r.ok&&r.err?' · Fehler: '+r.err:'')+(w?' · Letzter Befehl: '+w.sent+' Byte, Antwort '+(w.ack||'leer')+(w.miss&&w.miss.length?', nicht übernommen: '+w.miss.map(k=>k+(w.got&&w.got[k]!=null?' (Pumpe meldet '+w.got[k]+')':'')).join(', ')+(w.timer?' · Zeitprogramm an':''):', übernommen'):'')}
 function aqName(v){aqNow().name=v.trim()||'Aquarium';save()}
 function devName(u,v){const d=dev(u);if(!d)return;d.name=v.trim()||(isFF(d)?AUTN[typ(d)]:u);A.hubRename(u,d.name)}
 function devSet(u,on){D.aqs.forEach(a=>a.devs=a.devs.filter(x=>x!=u));if(on)aqNow().devs.push(u);save();aqForm()}
