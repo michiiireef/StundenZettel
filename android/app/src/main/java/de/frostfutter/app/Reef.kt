@@ -65,6 +65,8 @@ object Reef {
                         container(items, c.optString("name").ifEmpty { "Behälter ${c.optInt("port")}" }, c, false)
                     }
                 }
+            } else if (readLed(url, out, items)) {
+                out.put("kind", "reefmanager")
             } else {
                 // Andere ReefManager-Geräte (FlowManager, LED, …) haben keine dieser Schnittstellen:
                 // an einer der übrigen ReefManager-APIs oder an der Startseite erkennen
@@ -81,6 +83,38 @@ object Reef {
         out.put("ok", out.optString("kind") != "web" || Net.probe(url, 2500))
         out.put("items", items)
         return out
+    }
+
+    /**
+     * ReefManager-LED: /api/leds/status liefert je Kanal Name, Farbe, Helligkeit (%) und die Spitzen des Spektrums
+     * (nm, Breite, Anteil), dazu die aktuelle Leistung. Ergebnis in out.led: {ch:[{n,c,b}], w, pk:[{nm,f,i}]}.
+     */
+    private fun readLed(url: String, out: JSONObject, items: JSONArray): Boolean {
+        val j = Net.getJson(url, "/api/leds/status", 3000) ?: return false
+        val leds = j.optJSONArray("leds") ?: return false
+        val ch = JSONArray(); val pk = JSONArray()
+        var sum = 0.0
+        for (i in 0 until leds.length()) {
+            val l = leds.optJSONObject(i) ?: continue
+            val b = l.optDouble("brightness", 0.0).takeIf { it.isFinite() } ?: 0.0
+            sum += b
+            ch.put(JSONObject().put("n", l.optString("name")).put("c", l.optString("color", "#ffffff")).put("b", Math.round(b * 10) / 10.0))
+            val ps = l.optJSONArray("peaks") ?: continue
+            for (k in 0 until ps.length()) {
+                val q = ps.optJSONObject(k) ?: continue
+                val inten = q.optDouble("rel", 1.0) * b / 100.0
+                if (b > 0.05) pk.put(JSONObject().put("nm", q.optDouble("nm")).put("f", q.optDouble("fwhm", 25.0)).put("i", inten))
+            }
+        }
+        var w = 0.0
+        j.optJSONArray("power")?.let { a -> for (i in 0 until a.length()) w += a.optJSONObject(i)?.optDouble("currentPowerW", 0.0) ?: 0.0 }
+        val led = JSONObject().put("ch", ch).put("pk", pk).put("mode", j.optString("mode"))
+        if (w > 0) led.put("w", Math.round(w * 10) / 10.0)
+        out.put("led", led)
+        val avg = if (ch.length() > 0) sum / ch.length() else 0.0
+        item(items, "Licht", if (avg < 0.05) "aus" else "${fmt(avg, 0)} %", key = "light", n = avg)
+        if (w > 0) item(items, "Leistung", "${fmt(w, 0)} W", key = "power", n = w)
+        return true
     }
 
     private fun isReefManagerPage(html: String?): Boolean {
