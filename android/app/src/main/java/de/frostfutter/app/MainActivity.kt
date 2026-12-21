@@ -245,6 +245,10 @@ class MainActivity : Activity() {
 
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (req.isForMainFrame && !req.url.toString().startsWith("file:")) {
+                    if (android.os.SystemClock.elapsedRealtime() < otaUntil) {  // Automat startet nach dem Update neu
+                        ui.postDelayed({ if (currentBase != null) view.reload() }, 3000)
+                        return
+                    }
                     showHub("Verbindung verloren: ${err.description}")
                 }
             }
@@ -643,6 +647,7 @@ class MainActivity : Activity() {
     }
 
     private val fwAsked = HashSet<String>()
+    @Volatile private var otaUntil = 0L  // nach einem Update: Verbindungsfehler beim Neustart nicht als „verloren“ werten
     private var pendingToast: String? = null
 
     /** Prüft die Firmware des Automaten und bietet die in der App enthaltene neuere Version an. */
@@ -668,7 +673,13 @@ class MainActivity : Activity() {
                 }
                 if (force || Firmware.newer(bundled, fw)) {
                     Firmware.install(this, nb, fw, busy, type) {
-                        ui.postDelayed({ if (currentBase == base) web.reload() }, 15000)
+                        // Neustart abwarten: erst neu laden, wenn der Automat wieder antwortet
+                        otaUntil = android.os.SystemClock.elapsedRealtime() + 120_000
+                        io.execute {
+                            Thread.sleep(6000)
+                            while (android.os.SystemClock.elapsedRealtime() < otaUntil && Net.status(nb, 3000) == null) Thread.sleep(2000)
+                            ui.post { otaUntil = 0; if (currentBase == base) web.reload() }
+                        }
                     }
                 }
             }

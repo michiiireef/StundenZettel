@@ -77,16 +77,17 @@ object Firmware {
                 }
             }
             ui.post {
+                if (act.isFinishing || act.isDestroyed) return@post
                 act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                dlg.dismiss()
-                AlertDialog.Builder(act, android.R.style.Theme_Material_Dialog_Alert)
+                runCatching { dlg.dismiss() }
+                if (ok) onDone()
+                runCatching { AlertDialog.Builder(act, android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(if (ok) "✓ Update erfolgreich" else "✗ Update fehlgeschlagen")
                     .setMessage(
-                        if (ok) "Der Automat startet jetzt mit Firmware $ver neu. Die Seite lädt in ca. 15 s neu."
+                        if (ok) "Der Automat startet jetzt mit Firmware $ver neu. Die Seite lädt von selbst neu, sobald er wieder antwortet."
                         else "$answer\n\nDie bisherige Firmware läuft unverändert weiter. Bitte WLAN prüfen und nochmal versuchen."
                     )
-                    .setPositiveButton("OK", null).show()
-                if (ok) onDone()
+                    .setPositiveButton("OK", null).show() }
             }
         }.start()
     }
