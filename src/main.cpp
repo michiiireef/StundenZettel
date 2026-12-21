@@ -31,7 +31,7 @@
 #include "ble.h"
 #include "plugs.h"
 
-#define FW_VERSION "1.9.3"
+#define FW_VERSION "1.9.4"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -43,6 +43,13 @@ static Preferences prefs;
 static const char* resetText = "";   // Grund des letzten Neustarts
 static uint32_t bootCount = 0, brownoutCount = 0;
 static uint32_t ledStartAt = 0;      // LEDs erst kurz nach dem Start, dann sanft hochfahren
+// LEDs beim Update ruhig halten: Während Flash-Schreibzugriffen wird nichts an die LEDs gesendet
+// (die WS2812 halten dann einfach das letzte Bild), und ein Software-Neustart lässt sie an.
+static volatile bool otaBusy = false;
+static volatile uint32_t otaLastData = 0;
+#define LED_HOLD_MAGIC 0x4C454448UL
+RTC_NOINIT_ATTR static uint32_t ledHoldMagic;  // überlebt einen Software-Neustart
+static bool ledHold = false;
 #define LED_START_DELAY 1500
 #define LED_RAMP_MS     2500
 // Wichtig: den Konstruktor mit Parametern nehmen. Nur er legt beim ESP32 (Core 3.x) den internen
@@ -703,6 +710,10 @@ static inline void ledRX(int i, int n, int& r, int& x) {
 
 static void ledsUpdate() {
   if (cfg.ledPin < 0 || cfg.ledCount == 0) return;
+  if (otaBusy) {  // Update läuft: letztes Bild stehen lassen (abgebrochene Übertragung nach 20 s freigeben)
+    if (millis() - otaLastData < 20000) return;
+    otaBusy = false;
+  }
   // Strombegrenzung: bei Vollweiß ca. 60 mA je LED -> Helligkeit so deckeln, dass ledMaxMa nicht überschritten wird
   static uint8_t lastBri = 0;
   uint32_t cap = (uint32_t)cfg.ledMaxMa * 255UL / max<uint32_t>(1, (uint32_t)cfg.ledCount * 60UL);
@@ -1482,8 +1493,11 @@ static void setupServer() {
     bool ok = !Update.hasError();
     r->send(ok ? 200 : 500, "text/plain", ok ? "OK – Neustart..." : "Update fehlgeschlagen");
     if (ok) rebootAt = millis() + 1000;
+    else otaBusy = false;
   }, [](AsyncWebServerRequest* r, const String& fn, size_t index, uint8_t* data, size_t len, bool final) {
+    otaLastData = millis();
     if (index == 0) {
+      otaBusy = true;
       pumpM.stopNow();
       stirM.stopNow();
       otaScanReset();
@@ -1494,6 +1508,7 @@ static void setupServer() {
     otaScan(data, len);
     if (otaType == 2) {
       Update.abort();
+      otaBusy = false;
       Serial.printf("[ota] abgelehnt: Firmware für %s\n", otaFound);
       return;
     }
@@ -1502,6 +1517,7 @@ static void setupServer() {
       if (otaType == 0) {
 #if DEVICE_PLANKTON
         Update.abort();  // ohne Kennung: keine Plankton-Firmware
+        otaBusy = false;
         Serial.println("[ota] abgelehnt: keine Geraetekennung");
         return;
 #else
@@ -1509,7 +1525,7 @@ static void setupServer() {
 #endif
       }
       if (Update.end(true)) Serial.printf("[ota] Fertig: %u Bytes\n", (unsigned)(index + len));
-      else Update.printError(Serial);
+      else { Update.printError(Serial); otaBusy = false; }
     }
   });
 
@@ -1542,7 +1558,7 @@ void setup() {
     esp_reset_reason_t rr = esp_reset_reason();
     switch (rr) {
       case ESP_RST_POWERON:  resetText = "Strom eingeschaltet"; break;
-      case ESP_RST_SW:       resetText = "Neustart per Software/Update"; break;
+      case ESP_RST_SW:       resetText = "Neustart per Software/Update"; ledHold = ledHoldMagic == LED_HOLD_MAGIC; break;
       case ESP_RST_PANIC:    resetText = "Absturz (Firmware-Fehler)"; break;
       case ESP_RST_INT_WDT:
       case ESP_RST_TASK_WDT:
@@ -1592,10 +1608,16 @@ void setup() {
       analogSetPinAttenuation(cfg.ntc[i].pin, ADC_11db);  // Messbereich bis ca. 3,1 V
     }
 
+  ledHoldMagic = 0;
   ledsApplyCfg();
-  ledStartAt = millis();
-  strip.clear();
-  strip.show();
+  if (ledHold) {
+    // Neustart nach Update/Einstellung: LEDs leuchten noch -> nicht ausschalten, ohne Pause und Hochfahren weiter
+    ledStartAt = millis() - (LED_START_DELAY + LED_RAMP_MS);
+  } else {
+    ledStartAt = millis();
+    strip.clear();
+    strip.show();
+  }
 
   bleStart();  // vor dem WLAN, damit die App das Gerät auch während des Verbindens findet
   wifiBegin();
@@ -1671,8 +1693,7 @@ void loop() {
   if (rebootAt && (int32_t)(now - rebootAt) >= 0) {
     stirM.stopNow();
     pumpM.stopNow();
-    strip.clear();
-    strip.show();
+    ledHoldMagic = LED_HOLD_MAGIC;  // LEDs nicht ausschalten, nach dem Start direkt weiter
     delay(100);
     ESP.restart();
   }
