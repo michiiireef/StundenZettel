@@ -78,6 +78,20 @@ object Net {
         } finally { c.disconnect() }
     } catch (e: Exception) { null }
 
+    /** Binärdaten lesen (z.B. /api/temperature/history.bin), höchstens maxBytes. */
+    fun getBytes(base: String, path: String, timeoutMs: Int = 5000, maxBytes: Int = 4_000_000): ByteArray? = try {
+        val c = URL("$base$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        try {
+            if (c.responseCode != 200) null else c.inputStream.use { i ->
+                val o = java.io.ByteArrayOutputStream(); val b = ByteArray(8192)
+                while (o.size() < maxBytes) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n) }
+                o.toByteArray()
+            }
+        } finally { c.disconnect() }
+    } catch (e: Exception) { null }
+
     /** Beliebiges JSON lesen (z.B. /api/config). */
     fun getJson(base: String, path: String, timeoutMs: Int = 4000): JSONObject? = try {
         val c = URL("$base$path").openConnection() as HttpURLConnection

@@ -70,4 +70,18 @@ class ReefDetectTest {
         assertEquals(1_700_000_000L + 999 * 3600L, last.getLong(0))
         assert(s.getJSONArray(0).getLong(0) >= last.getLong(0) - 7 * 86400L)
     }
+
+    /** Temperatur-/pH-Verlauf des ReefManagers: 8-Byte-Datensätze, Little-Endian */
+    @Test fun binVerlauf() {
+        val bb = java.nio.ByteBuffer.allocate(8 * 3).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bb.putInt(1_700_000_000).putShort(812).putShort(2540.toShort())
+        bb.putInt(1_700_000_600).putShort(0).putShort(0x8000.toShort())      // ungültig
+        bb.putInt(1_700_001_200).putShort(815).putShort(2552.toShort())
+        val t = Reef.binSeries(bb.array(), 6) { it != 0 && it != 0x8000 }
+        assertEquals(2, t.length())
+        assertEquals(25.52, t.getJSONArray(1).getDouble(1), 0.001)
+        val p = Reef.binSeries(bb.array(), 4) { it in 1..1400 }
+        assertEquals(8.12, p.getJSONArray(0).getDouble(1), 0.001)
+        assertEquals(0, Reef.binSeries(ByteArray(5), 6) { true }.length())
+    }
 }

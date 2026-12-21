@@ -159,29 +159,73 @@ object Reef {
     private fun arr(url: String, path: String): JSONArray? =
         Net.getText(url, path, 5000, 2_000_000)?.let { runCatching { JSONArray(it) }.getOrNull() }
 
-    /** Detailansicht eines KH-/PO4-Messgeräts (MultiMate): Verlauf und Behälter. Nicht auf dem Haupt-Thread. */
+    /**
+     * Verlauf aus einer .bin-Datei des ReefManagers: Datensätze zu 8 Byte (Little-Endian),
+     * Zeit (u32, s) bei 0, pH×100 (u16) bei 4, Temperatur×100 (u16) bei 6.
+     */
+    internal fun binSeries(b: ByteArray?, off: Int, ok: (Int) -> Boolean): JSONArray {
+        val a = JSONArray()
+        if (b == null || b.size % 8 != 0) return series(a, "v")
+        val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until b.size / 8) {
+            val t = bb.getInt(i * 8).toLong() and 0xFFFFFFFFL
+            val v = bb.getShort(i * 8 + off).toInt() and 0xFFFF
+            if (t > 0 && ok(v)) a.put(JSONObject().put("t", t).put("v", v / 100.0))
+        }
+        return series(a, "v")
+    }
+
+    private fun m(k: String, l: String, v: Double, u: String, d: Int, h: JSONArray?) =
+        JSONObject().put("k", k).put("l", l).put("v", v).put("u", u).put("d", d).also { if (h != null && h.length() > 0) it.put("h", h) }
+
+    private fun cont(cs: JSONArray, n: String, x: JSONObject?, waste: Boolean) {
+        if (x == null) return
+        val cur = x.optDouble("current", Double.NaN); val max = x.optDouble("max", Double.NaN)
+        if (!cur.isFinite() || !max.isFinite() || max <= 0) return
+        val o = JSONObject().put("n", n).put("cur", cur).put("max", max).put("waste", waste)
+        x.optDouble("days").takeIf { it.isFinite() && it >= 0 }?.let { o.put("days", it) }
+        cs.put(o)
+    }
+
+    /**
+     * Detailansicht: Messwerte mit 7-Tage-Verlauf und Behälter.
+     * KH-/PO4-Messgerät (MultiMate) oder ReefManager-Steuerung (Temperatur, pH).
+     * Ergebnis: {ok, m:[{k,l,v,u,d,h:[[t,v]…]}], cont:[{n,cur,max,waste,days?}]}. Nicht auf dem Haupt-Thread.
+     */
     fun detail(url: String): JSONObject {
         val o = JSONObject().put("url", url)
+        val ms = JSONArray(); val cs = JSONArray()
         val kh = Net.getJson(url, "/api/kh/status", 3000)
         val po = Net.getJson(url, "/api/po4/status", 3000)
-        if (kh == null && po == null) return o.put("ok", false)
-        o.put("ok", true)
-        kh?.let { num(it, "last_kh")?.let { v -> o.put("kh", v) }; if (it.optBoolean("ph_enabled")) num(it, "last_ph")?.let { v -> o.put("ph", v) } }
-        po?.let { num(it, "last_po4")?.let { v -> o.put("po4", v) } }
-        val h = JSONObject()
-        if (kh != null) arr(url, "/api/kh/history")?.let { a -> h.put("kh", series(a, "v")); if (o.has("ph")) h.put("ph", series(a, "p")) }
-        if (po != null) arr(url, "/api/po4/history")?.let { a -> h.put("po4", series(a, "po4")) }
-        o.put("hist", h)
-        Net.getJson(url, "/api/containers", 3000)?.let { c ->
-            val cs = JSONArray()
-            for ((k, n) in listOf("reagent" to "Reagenz", "waste" to "Abwasser")) {
-                val x = c.optJSONObject(k) ?: continue
-                val cur = x.optDouble("current", Double.NaN); val max = x.optDouble("max", Double.NaN)
-                if (cur.isFinite() && max.isFinite() && max > 0) cs.put(JSONObject().put("n", n).put("cur", cur).put("max", max).put("waste", k == "waste"))
+        if (kh != null || po != null) {
+            val ha = if (kh != null) arr(url, "/api/kh/history") else null
+            kh?.let {
+                num(it, "last_kh")?.let { v -> ms.put(m("kh", "KH", v, "dKH", 2, ha?.let { a -> series(a, "v") })) }
+                if (it.optBoolean("ph_enabled")) num(it, "last_ph")?.let { v -> ms.put(m("ph", "pH", v, "", 2, ha?.let { a -> series(a, "p") })) }
             }
-            o.put("cont", cs)
+            po?.let { num(it, "last_po4")?.let { v -> ms.put(m("po4", "PO₄", v, "mg/l", 3, arr(url, "/api/po4/history")?.let { a -> series(a, "po4") })) } }
+            Net.getJson(url, "/api/containers", 3000)?.let { c -> cont(cs, "Reagenz", c.optJSONObject("reagent"), false); cont(cs, "Abwasser", c.optJSONObject("waste"), true) }
+        } else {
+            val t = Net.getJson(url, "/api/temperature/status", 3000)
+            val controls = t?.optJSONArray("controls") ?: return o.put("ok", false)
+            val th = binSeries(Net.getBytes(url, "/api/temperature/history.bin"), 6) { it != 0 && it != 0x8000 }
+            for (i in 0 until controls.length()) {
+                val c = controls.optJSONObject(i) ?: continue
+                val v = num(c, "currentTemp") ?: continue
+                val x = m("temp", c.optString("name").ifEmpty { "Temperatur" }, v, "°C", 2, if (i == 0) th else null)
+                for (key in listOf("targetTemp", "target", "setpoint", "setTemp")) num(c, key)?.let { x.put("set", it) }
+                ms.put(x)
+            }
+            Net.getJson(url, "/api/ph/live", 3000)?.let { p ->
+                if (p.optBoolean("success")) num(p, "ph")?.let { v ->
+                    ms.put(m("ph", "pH", v, "", 2, binSeries(Net.getBytes(url, "/api/ph/history.bin"), 4) { it in 1..1400 }))
+                }
+            }
+            Net.getJson(url, "/api/containers", 3000)?.optJSONArray("containers")?.let { a ->
+                for (i in 0 until a.length()) { val c = a.optJSONObject(i) ?: continue; cont(cs, c.optString("name").ifEmpty { "Behälter ${c.optInt("port")}" }, c, false) }
+            }
         }
-        return o
+        return o.put("ok", true).put("m", ms).put("cont", cs)
     }
 
     private fun isReefManagerPage(html: String?): Boolean {
@@ -208,6 +252,9 @@ object Reef {
             else if (k == "web" && d.optString("rk").isNotEmpty()) r.put("kind", d.optString("rk"))
             // LED-Lampe merken, damit die App gleich nach dem Start ihre Übersicht öffnet
             if (r.has("led") && !d.optBoolean("rl")) { d.put("rl", true); changed = true }
+            // Messgerät/Steuerung mit Werten (Temperatur, KH, pH, PO4) -> eigene Übersicht in der App
+            val its = r.optJSONArray("items")
+            if (!d.optBoolean("rd") && its != null && (0 until its.length()).any { its.optJSONObject(it)?.optString("k") in setOf("temp", "kh", "ph", "po4") }) { d.put("rd", true); changed = true }
         }
         if (changed) p.savedDevices = devs
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()
