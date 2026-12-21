@@ -75,6 +75,12 @@
         <receiver android:name=".MaintReceiver" android:exported="false" />
 
         <provider
+            android:name=".ShareFiles"
+            android:authorities="de.frostfutter.app.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
             android:name=".WidgetImages"
             android:authorities="de.frostfutter.app.widgetimg"
             android:exported="false"

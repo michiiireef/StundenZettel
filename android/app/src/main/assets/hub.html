@@ -248,6 +248,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <button onclick="menu(0);A.hubDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Demo ansehen (ohne Gerät)</button>
  <button onclick="menu(0);A.widgetSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>Widget anpassen</button>
  <button onclick="menu(0);lookOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.6-.4-1-.1-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg>Darstellung (Farben)</button>
+ <button onclick="menu(0);recOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg>Gerät untersuchen</button>
  <div class="row"><label for="ntf">Benachrichtigungen<small class="mut" style="display:block">Alarm, Kühlung, wenig Futter, Messwerte</small></label><input type="checkbox" id="ntf" onchange="A.hubNotify(this.checked)"></div>
 </div>
 <main>
@@ -263,6 +264,12 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="card"><div class="mut">Vorschau</div><div style="display:flex;align-items:baseline;gap:10px;margin:6px 0 10px"><b style="font-size:34px;color:var(--acc);font-variant-numeric:tabular-nums">7,45</b><span>dKH · Beispieltext</span></div><button class="b p" style="width:100%">Knopf</button></div>
 <div class="btns"><button class="b" onclick="lookReset()">Standard wiederherstellen</button></div>
 <div class="mut" style="margin:8px 4px">Gilt für die Startseite und die Seiten der Automaten in der App.</div>
+</section>
+
+<section id="t-rec">
+<div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span>Gerät untersuchen</span></div>
+<div class="card"><div class="mut">Die App öffnet das Gerät 30 Sekunden lang und merkt sich, welche Daten seine Seite abfragt. Danach entsteht ein Text-Bericht, den du teilen kannst (z.B. an Claude), damit die Werte des Geräts in die App eingebaut werden können. Es werden nur Daten gelesen, nichts verändert. WLAN-Passwörter und Einstellungs-Adressen werden nicht abgefragt.</div></div>
+<div class="devs" id="recList"></div>
 </section>
 
 <section id="t-ctl">
@@ -463,7 +470,8 @@ function lookDraw(){lookSw('#lkAcc',LKA,'acc','#35d6ff');lookSw('#lkTxt',LKT,'tx
 function lookOpen(){lookDraw();show('look')}
 function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'||v===false)delete LK[k];ffTheme(LK);A.themeSet(JSON.stringify(LK));lookDraw()}
 function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
-function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
+function recOpen(){const l=D.devices.filter(isRF);$('#recList').innerHTML=l.length?l.map(d=>`<button class="au" onclick="A.recordDevice('${escH(d.url)}')"><div><b>${escH(d.name)}</b><span class="st">${escH(d.url.replace('http://',''))}</span></div>${CHEV}</button>`).join(''):'<div class="card mut">Noch keine fremden Geräte (z.B. ReefManager) hinzugefügt.</div>';show('rec')}
+function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
 window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if(curTab=='pump'&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
@@ -478,10 +486,10 @@ function aqScene(i){const w=WATER[i%WATER.length];return `<svg class="aqsvg" vie
 <g fill="none" stroke-linecap="round"><g stroke="#ff7a5c" stroke-width="7"><path d="M62 176v-34M62 160l-15-16M62 156l15-20M47 144v-12M77 136v-12"/></g><g stroke="#ffc65c" stroke-width="5"><path d="M304 160v-38M304 146l-17-16M304 140l16-20M287 130v-11M320 120v-10"/></g><g stroke="#c58bff" stroke-width="5"><path d="M252 178c-6-14 4-20-2-34M262 178c-2-14 8-20 4-36M272 178c2-12 12-18 12-30"/></g><g stroke="#3fe0a0" stroke-width="4"><path d="M128 178c-8-16 4-24-4-42M137 178c-3-18 8-26 3-46M146 180c2-14 12-20 10-38"/></g></g>
 <g fill="#ff9db0"><ellipse cx="102" cy="168" rx="19" ry="10"/><ellipse cx="346" cy="172" rx="21" ry="10"/></g><g fill="#ffd3dc"><circle cx="95" cy="165" r="2.500"/><circle cx="104" cy="163" r="2.500"/><circle cx="111" cy="168" r="2.500"/><circle cx="338" cy="169" r="2.500"/><circle cx="348" cy="167" r="2.500"/><circle cx="356" cy="172" r="2.500"/></g>
 <g class="aqf"><path d="M172 96c10-13 32-13 42 0-10 13-32 13-42 0zM174 96l-14-9v18z" fill="#ffd84d"/><circle cx="205" cy="93" r="2" fill="#07202e"/></g><g class="aqf b"><path d="M236 62c8-9 24-9 32 0-8 9-24 9-32 0zM266 62l11-7v14z" fill="#8ad8ff"/><circle cx="243" cy="60" r="1.700" fill="#07202e"/></g><g class="aqf"><path d="M204 136c7-8 20-8 27 0-7 8-20 8-27 0zM205 136l-9-6v12z" fill="#ff8a4c"/><path d="M214 130.500v11M222 130.500v11" stroke="#fff" stroke-width="2.500"/><circle cx="227" cy="134" r="1.400" fill="#07202e"/></g></svg>`}
-function aqVals(a){const v={},ord=['kh','ph','po4'];let h='';
+function aqVals(a){const v={},ord=['temp','kh','ph','po4'];let h='';
  ((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&a.devs.includes(d.url)).forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&!v[x.k])v[x.k]=x}));
  ord.forEach(k=>{const x=v[k];if(!x)return;const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x);
-  h+=`<div class="${lv>=0?'lv'+lv:''}"><span>${escH(x.l)}</span><b>${escH(m[1])}</b><small>${escH(m[2])||'&nbsp;'}</small></div>`});
+  h+=`<div class="${lv>=0?'lv'+lv:''}"><span>${escH(k=='temp'?'Temp.':x.l)}</span><b>${escH(m[1])}</b><small>${escH(m[2])||'&nbsp;'}</small></div>`});
  // Füllstand der Futterautomaten (wird in hubLive aktualisiert)
  a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div id="fv-${ue(d.url)}"><span>${escH(d.name||'Automat')}</span><b>–</b><small>Vorrat</small></div>`});
  return h}

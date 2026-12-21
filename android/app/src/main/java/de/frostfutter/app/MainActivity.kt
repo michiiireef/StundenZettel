@@ -212,6 +212,11 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false
         }
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): android.webkit.WebResourceResponse? {
+                Recorder.note(req.method ?: "GET", req.url.toString())
+                return null
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val u = req.url
                 val base = currentBase ?: return false
@@ -614,6 +619,12 @@ class MainActivity : Activity() {
                     runCatching { WidgetBg.save(this@MainActivity, data, dim, blur) }
                     StatusWidget.renderAll(this@MainActivity)
                 }
+            }
+
+            /** Schnittstelle eines Geräts aufzeichnen: Seite öffnen, 30 s mitschreiben, Bericht teilen. */
+            @android.webkit.JavascriptInterface
+            fun recordDevice(url: String) {
+                ui.post { startRecording(url.trimEnd('/')) }
             }
 
             @android.webkit.JavascriptInterface
@@ -1248,6 +1259,35 @@ class MainActivity : Activity() {
             renderSaved()
         }
         b.show()
+    }
+
+    private fun startRecording(base: String) {
+        if (!base.startsWith("http")) return
+        val set = Recorder.newSet()
+        Recorder.seen = set
+        android.widget.Toast.makeText(this, "Aufzeichnung läuft (30 s) – Seite bitte offen lassen, ruhig auch ein paar Unterseiten antippen", android.widget.Toast.LENGTH_LONG).show()
+        openWeb(base)
+        ui.postDelayed({
+            Recorder.seen = null
+            android.widget.Toast.makeText(this, "Aufzeichnung fertig – Bericht wird erstellt …", android.widget.Toast.LENGTH_LONG).show()
+            io.execute {
+                val text = runCatching { Recorder.report(base, set.toList()) }.getOrElse { "Fehler beim Erstellen: $it" }
+                val name = "Schnittstelle-" + (Uri.parse(base).host ?: "geraet").replace(Regex("[^A-Za-z0-9.-]"), "_") + ".txt"
+                val ok = runCatching { Recorder.file(this, name).writeText(text) }.isSuccess
+                ui.post {
+                    if (!ok) { android.widget.Toast.makeText(this, "Bericht konnte nicht gespeichert werden", android.widget.Toast.LENGTH_LONG).show(); return@post }
+                    val u = Recorder.uri(this, name)
+                    val i = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, u)
+                        putExtra(Intent.EXTRA_SUBJECT, name)
+                        clipData = android.content.ClipData.newRawUri(name, u)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching { startActivity(Intent.createChooser(i, "Bericht teilen")) }
+                }
+            }
+        }, 30_000)
     }
 
     /** Weboberfläche eines anderen Geräts (z.B. ReefManager) in der App öffnen. */
