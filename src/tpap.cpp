@@ -18,6 +18,9 @@
 #include <mbedtls/base64.h>
 #include <esp_random.h>
 
+const char* tpLastErr = "";
+#define FAIL(msg, rc) do { tpLastErr = msg; return rc; } while (0)
+
 int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, size_t len, const char* cookie,
                std::vector<uint8_t>& out, String* ck, const char* ctype) {
   String host = hostPort;
@@ -34,6 +37,7 @@ int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, si
   if (len) cl.write(body, len);
   int code = -1;
   long clen = -1;
+  bool chunked = false;
   uint32_t t0 = millis();
   for (;;) {
     String l = cl.readStringUntil('\n');
@@ -46,6 +50,7 @@ int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, si
     if (!l.length()) break;
     String lo = l; lo.toLowerCase();
     if (lo.startsWith("content-length:")) clen = l.substring(15).toInt();
+    else if (lo.startsWith("transfer-encoding:") && lo.indexOf("chunked") > 0) chunked = true;
     else if (ck && lo.startsWith("set-cookie:") && l.indexOf("TP_SESSIONID") >= 0) {
       int s = l.indexOf("TP_SESSIONID"), e = l.indexOf(';', s);
       *ck = l.substring(s, e < 0 ? l.length() : e);
@@ -59,6 +64,21 @@ int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, si
     delay(2);
   }
   cl.stop();
+  if (chunked) {  // "Transfer-Encoding: chunked": Längenzeilen entfernen
+    std::vector<uint8_t> d;
+    size_t i = 0;
+    while (i < out.size()) {
+      size_t e = i;
+      while (e + 1 < out.size() && !(out[e] == '\r' && out[e + 1] == '\n')) e++;
+      if (e + 1 >= out.size()) break;
+      unsigned long n = strtoul(String((const char*)&out[i]).substring(0, e - i).c_str(), nullptr, 16);
+      i = e + 2;
+      if (n == 0 || i + n > out.size()) break;
+      d.insert(d.end(), out.begin() + i, out.begin() + i + n);
+      i += n + 2;
+    }
+    out.swap(d);
+  }
   return code;
 }
 
@@ -101,8 +121,9 @@ int login(const char* host, const String& params, JsonDocument& doc) {
   String body = "{\"method\":\"login\",\"params\":" + params + "}";
   std::vector<uint8_t> r;
   int code = tpHttpPost(host, "/", (const uint8_t*)body.c_str(), body.length(), nullptr, r, nullptr, "application/json");
-  if (code != 200 || r.empty()) return -1;
-  if (deserializeJson(doc, (const char*)r.data(), r.size())) return -1;
+  if (code < 0) FAIL("keine Verbindung", -1);
+  if (code != 200 || r.empty()) { static char m[24]; snprintf(m, sizeof m, "HTTP %d", code); FAIL(m, -1); }
+  if (deserializeJson(doc, (const char*)r.data(), r.size())) FAIL("Antwort unlesbar", -1);
   return doc["error_code"] | -1;
 }
 
@@ -190,7 +211,8 @@ int tpapLogin(const char* host, const char* pass, TpapSess& s) {
   JsonDocument doc;
   if (login(host, "{\"sub_method\":\"discover\"}", doc) != 0) return 0;
   JsonObject tp = doc["result"]["tpap"];
-  if (tp.isNull() || (tp["tls"] | 0) != 0) return 0;  // TLS-Variante wird nicht unterstützt
+  if (tp.isNull()) FAIL("kein TPAP", 0);
+  if ((tp["tls"] | 0) != 0) FAIL("TPAP über TLS nicht unterstützt", 0);
   {
     String h = host;
     int port = tp["port"] | 80;
@@ -210,7 +232,7 @@ int tpapLogin(const char* host, const char* pass, TpapSess& s) {
   int e = login(s.host, String("{\"sub_method\":\"pake_register\",\"username\":\"") + uhex + "\",\"user_random\":\"" + b64(ur, 32) +
                 "\",\"cipher_suites\":[1],\"encryption\":[\"aes_128_ccm\"],\"passcode_type\":\"userpw\"}", doc);
   if (e < 0 && doc.isNull()) return 0;
-  if (e != 0) return -1;
+  if (e != 0) { static char m[32]; snprintf(m, sizeof m, "Anmeldung: Fehler %d", e); FAIL(m, -1); }
   JsonObject r = doc["result"];
   int pid = r["extra_crypt"]["params"]["passwd_id"] | -1;
   char cred[64];
@@ -219,13 +241,13 @@ int tpapLogin(const char* host, const char* pass, TpapSess& s) {
     mbedtls_sha1((const uint8_t*)pass, strlen(pass), h);
     tohex(h, 20, cred);
   } else if (pid == 4) strlcpy(cred, pass, sizeof cred);
-  else return 0;
+  else FAIL("unbekannte Passwort-Art", 0);
   std::vector<uint8_t> devRandom, salt, devShare;
-  if (!d64(r["dev_random"].as<const char*>(), devRandom) || !d64(r["dev_salt"].as<const char*>(), salt) || !d64(r["dev_share"].as<const char*>(), devShare)) return 0;
+  if (!d64(r["dev_random"].as<const char*>(), devRandom) || !d64(r["dev_salt"].as<const char*>(), salt) || !d64(r["dev_share"].as<const char*>(), devShare)) FAIL("Anmeldedaten unvollständig", 0);
   int iters = r["iterations"] | 0;
-  if (iters < 1 || iters > 100000) return 0;
+  if (iters < 1 || iters > 100000) FAIL("Anmeldedaten unvollständig", 0);
   uint8_t w[80];
-  if (mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const uint8_t*)cred, strlen(cred), salt.data(), salt.size(), iters, 80, w)) return 0;
+  if (mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const uint8_t*)cred, strlen(cred), salt.data(), salt.size(), iters, 80, w)) FAIL("PBKDF2 fehlgeschlagen", 0);
   uint8_t ctx[32];
   {
     mbedtls_sha256_context c;
@@ -237,24 +259,25 @@ int tpapLogin(const char* host, const char* pass, TpapSess& s) {
     mbedtls_sha256_free(&c);
   }
   uint8_t share[65], confirm[32], ke[32], kcb[32];
-  if (!prove(w, ctx, devShare, share, confirm, ke, kcb)) return 0;
+  if (!prove(w, ctx, devShare, share, confirm, ke, kcb)) FAIL("SPAKE2+ fehlgeschlagen", 0);
   doc.clear();
   e = login(s.host, "{\"sub_method\":\"pake_share\",\"user_share\":\"" + b64(share, 65) + "\",\"user_confirm\":\"" + b64(confirm, 32) + "\"}", doc);
   if (e < 0 && doc.isNull()) return 0;
-  if (e != 0) return -1;  // -2203 = Passwort falsch
+  if (e != 0) { static char m[32]; snprintf(m, sizeof m, "Passwort falsch (%d)", e); FAIL(m, -1); }
   JsonObject sr = doc["result"];
   std::vector<uint8_t> dc;
   uint8_t expect[32];
   mbedtls_md_hmac(sha256md(), kcb, 32, share, 65, expect);
-  if (!d64(sr["dev_confirm"].as<const char*>(), dc) || dc.size() != 32 || memcmp(dc.data(), expect, 32) != 0) return -1;
+  if (!d64(sr["dev_confirm"].as<const char*>(), dc) || dc.size() != 32 || memcmp(dc.data(), expect, 32) != 0) FAIL("Gerät nicht bestätigt", -1);
   const char* stok = sr["stok"];
-  if (!stok || strlen(stok) >= sizeof s.stok) return 0;
+  if (!stok || strlen(stok) >= sizeof s.stok) FAIL("kein stok", 0);
   strlcpy(s.stok, stok, sizeof s.stok);
   mbedtls_hkdf(sha256md(), (const uint8_t*)"tp-kdf-salt-aes128-key", 22, ke, 32, (const uint8_t*)"tp-kdf-info-aes128-key", 22, s.key, 16);
   mbedtls_hkdf(sha256md(), (const uint8_t*)"tp-kdf-salt-aes128-iv", 21, ke, 32, (const uint8_t*)"tp-kdf-info-aes128-iv", 21, s.nonce, 12);
   s.seq = sr["start_seq"] | 0;
   s.at = millis();
   s.ok = true;
+  tpLastErr = "";
   return 1;
 }
 
@@ -275,12 +298,14 @@ bool tpapSend(TpapSess& s, const String& req, String& resp) {
   if (ok) {
     int code = tpHttpPost(s.host, String("/stok=") + s.stok + "/ds", buf.data(), buf.size(), nullptr, r, nullptr);
     ok = code == 200 && r.size() >= 20 && memcmp(r.data(), sb, 4) == 0;
+    if (!ok) { static char m[40]; snprintf(m, sizeof m, "Anfrage: HTTP %d, %u Byte", code, (unsigned)r.size()); tpLastErr = m; }
   }
   if (ok) {
     size_t pl = r.size() - 20;
     std::vector<uint8_t> p(pl + 1, 0);
     ok = mbedtls_ccm_auth_decrypt(&c, pl, nonce, 12, nullptr, 0, r.data() + 4, p.data(), r.data() + 4 + pl, 16) == 0;
     if (ok) resp = String((const char*)p.data());
+    else tpLastErr = "Antwort nicht entschlüsselbar";
   }
   mbedtls_ccm_free(&c);
   return ok;

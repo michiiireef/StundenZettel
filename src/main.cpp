@@ -31,7 +31,7 @@
 #include "ble.h"
 #include "plugs.h"
 
-#define FW_VERSION "1.9.7"
+#define FW_VERSION "1.9.8"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";

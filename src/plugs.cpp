@@ -33,6 +33,7 @@ struct PlugRt {
   volatile uint32_t lastOk = 0;
   volatile uint8_t fails = 0;
   volatile bool authErr = false; // Tapo: Zugangsdaten falsch
+  char why[48] = "";              // Tapo: Grund, warum es nicht klappt (Anzeige)
 };
 
 PlugRt rt[MAX_PLUG];
@@ -218,9 +219,10 @@ int tapoCall(const Job& j, const char* method, const char* params, String& resp)
     } else {
       if (!s.ok || millis() - s.at > 20UL * 3600000UL) {
         int l = tapoLogin(j, s);
-        if (l <= 0) { if (l == 0) s.proto = -1; return l; }
+        if (l <= 0) { if (l == 0) s.proto = -1; tpLastErr = l < 0 ? "KLAP: Zugangsdaten falsch" : "KLAP: keine Antwort"; return l; }
       }
       if (tapoSend(j, s, req, resp)) return 1;
+      tpLastErr = "KLAP: Anfrage fehlgeschlagen";
       s.ok = false;  // Sitzung abgelaufen -> einmal neu anmelden
     }
   }
@@ -273,6 +275,9 @@ void doJob(const Job& j) {
                            : tapoCall(j, "set_device_info", j.action == 1 ? "\"params\":{\"device_on\":true}" : "\"params\":{\"device_on\":false}", resp);
     r.authErr = rc < 0;
     ok = rc > 0 && jsonVal(resp, "error_code") == "0";
+    if (ok) r.why[0] = 0;
+    else if (rc > 0) snprintf(r.why, sizeof r.why, "Fehler %s", jsonVal(resp, "error_code").c_str());
+    else strlcpy(r.why, tpLastErr, sizeof r.why);
     if (ok && j.action == 9) {
       on = parseOn(jsonVal(resp, "device_on"));
       if (tapoCall(j, "get_energy_usage", nullptr, resp) > 0 && jsonVal(resp, "error_code") == "0") {
@@ -456,7 +461,8 @@ void plugsStatus(JsonArray a) {
     o["host"] = cfg.plugs[i].host;
     o["ch"] = cfg.plugs[i].ch;
     o["on"] = rt[i].on;
-    if (rt[i].authErr) o["err"] = "Anmeldung abgelehnt";
+    if (rt[i].authErr) o["err"] = rt[i].why[0] ? String("Anmeldung abgelehnt: ") + rt[i].why : String("Anmeldung abgelehnt");
+    else if (rt[i].on < 0 && rt[i].why[0]) o["err"] = String("nicht erreichbar: ") + rt[i].why;
     if (!isnan(rt[i].watt)) o["w"] = roundf(rt[i].watt * 10) / 10;
     o["paused"] = rt[i].paused;
     o["maint"] = rt[i].maint;

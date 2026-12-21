@@ -20,3 +20,4 @@ int tpHttpPost(const char* hostPort, const String& path, const uint8_t* body, si
 int tpapDiscover(const char* host);                                // 1 = TPAP, 0 = anderes Protokoll, -1 = nicht erreichbar
 int tpapLogin(const char* host, const char* pass, TpapSess& s);    // 1 = ok, 0 = nicht erreichbar, -1 = Passwort falsch
 bool tpapSend(TpapSess& s, const String& req, String& resp);       // verschlüsselte Anfrage
+extern const char* tpLastErr;                                      // letzter Fehler (zur Anzeige)
