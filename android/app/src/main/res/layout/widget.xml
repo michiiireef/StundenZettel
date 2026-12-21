@@ -194,6 +194,9 @@
                 android:shadowColor="#B3000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
         </LinearLayout>
     </LinearLayout>
+        <ImageView android:id="@+id/spec" android:layout_width="match_parent" android:layout_height="96dp"
+            android:layout_marginTop="8dp" android:scaleType="fitXY" android:visibility="gone"
+            android:contentDescription="Lichtspektrum" />
     </LinearLayout>
 
     <LinearLayout android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="wrap_content"

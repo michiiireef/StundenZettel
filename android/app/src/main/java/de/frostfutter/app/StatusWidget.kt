@@ -104,7 +104,7 @@ class StatusWidget : AppWidgetProvider() {
                 else v.setImageViewBitmap(R.id.bg, WidgetBg.render(ctx, w, h, 600))
                 v.setInt(R.id.root, "setBackgroundColor", Color.TRANSPARENT)
             }
-            runCatching { WidgetImages.cleanup(ctx, "bg_${id}_", keep); WidgetImages.cleanup(ctx, "r${id}_", keep) }
+            runCatching { WidgetImages.cleanup(ctx, "bg_${id}_", keep); WidgetImages.cleanup(ctx, "r${id}_", keep); WidgetImages.cleanup(ctx, "spec${id}_", keep) }
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), flags))
             v.setOnClickPendingIntent(
@@ -421,6 +421,7 @@ class StatusWidget : AppWidgetProvider() {
             val devs = reefDevs(p) ?: return
             val range = p.rangeJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
             val rings = ArrayList<Triple<String, WidgetRings.Ring, String>>()
+            var specLed: Pair<String, JSONObject>? = null
             for (k in 0 until devs.length()) {
                 val d = devs.optJSONObject(k) ?: continue
                 val url = d.optString("url")
@@ -428,10 +429,25 @@ class StatusWidget : AppWidgetProvider() {
                     rings += Triple(d.optString("name"), WidgetRings.Ring(Float.NaN, WidgetRings.GREY, WidgetRings.GREY, "off", "line"), url)
                     continue
                 }
+                d.optJSONObject("led")?.let { led -> if (specLed == null) specLed = d.optString("name") to led }
                 val items = d.optJSONArray("items") ?: continue
                 for (j in 0 until items.length()) {
                     val it = items.optJSONObject(j) ?: continue
+                    if (it.optString("k") in setOf("light", "power")) continue  // steht im Spektrum-Bild
                     rings += Triple(it.optString("l"), reefRing(it, range), url)
+                }
+            }
+            specLed?.let { (name, led) ->
+                runCatching {
+                    val mgr = AppWidgetManager.getInstance(ctx)
+                    val dens = ctx.resources.displayMetrics.density
+                    val wDp = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 300
+                    val w = ((wDp - 28) * dens).toInt().coerceAtLeast(200); val h = (96 * dens).toInt()
+                    val fn = "spec${id}_" + Integer.toHexString(WidgetSpec.signature(led, w, h)) + ".png"
+                    val uri = if (WidgetImages.has(ctx, fn)) WidgetImages.uri(ctx, fn) else WidgetImages.put(ctx, fn, WidgetSpec.render(name, led, w, h, dens), jpeg = false)
+                    if (uri != null) { v.setImageViewUri(R.id.spec, uri); keep += fn } else v.setImageViewBitmap(R.id.spec, WidgetSpec.render(name, led, w / 2, h / 2, dens / 2))
+                    v.setViewVisibility(R.id.reefBox, View.VISIBLE)
+                    v.setViewVisibility(R.id.spec, View.VISIBLE)
                 }
             }
             if (rings.isEmpty()) return
