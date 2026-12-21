@@ -135,6 +135,54 @@ object Reef {
         return true
     }
 
+    /** Verlauf als [[Zeit (s), Wert], …] der letzten [days] Tage, höchstens [maxN] Punkte (gleichmäßig ausgedünnt). */
+    internal fun series(arr: JSONArray?, field: String, days: Int = 7, maxN: Int = 240): JSONArray {
+        val pts = ArrayList<Pair<Long, Double>>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val t = o.optLong("t", 0); val v = o.optDouble(field, Double.NaN)
+            if (t > 0 && v.isFinite() && v > 0) pts += t to v
+        }
+        pts.sortBy { it.first }
+        val from = (pts.lastOrNull()?.first ?: 0) - days * 86400L
+        val l = pts.filter { it.first >= from }
+        val step = maxOf(1.0, l.size / maxN.toDouble())
+        val out = JSONArray()
+        var x = 0.0
+        while (x < l.size) { val p = l[x.toInt()]; out.put(JSONArray().put(p.first).put(Math.round(p.second * 1000) / 1000.0)); x += step }
+        if (l.isNotEmpty() && (out.length() == 0 || out.getJSONArray(out.length() - 1).getLong(0) != l.last().first))
+            out.put(JSONArray().put(l.last().first).put(Math.round(l.last().second * 1000) / 1000.0))
+        return out
+    }
+
+    private fun arr(url: String, path: String): JSONArray? =
+        Net.getText(url, path, 5000, 2_000_000)?.let { runCatching { JSONArray(it) }.getOrNull() }
+
+    /** Detailansicht eines KH-/PO4-Messgeräts (MultiMate): Verlauf und Behälter. Nicht auf dem Haupt-Thread. */
+    fun detail(url: String): JSONObject {
+        val o = JSONObject().put("url", url)
+        val kh = Net.getJson(url, "/api/kh/status", 3000)
+        val po = Net.getJson(url, "/api/po4/status", 3000)
+        if (kh == null && po == null) return o.put("ok", false)
+        o.put("ok", true)
+        kh?.let { num(it, "last_kh")?.let { v -> o.put("kh", v) }; if (it.optBoolean("ph_enabled")) num(it, "last_ph")?.let { v -> o.put("ph", v) } }
+        po?.let { num(it, "last_po4")?.let { v -> o.put("po4", v) } }
+        val h = JSONObject()
+        if (kh != null) arr(url, "/api/kh/history")?.let { a -> h.put("kh", series(a, "v")); if (o.has("ph")) h.put("ph", series(a, "p")) }
+        if (po != null) arr(url, "/api/po4/history")?.let { a -> h.put("po4", series(a, "po4")) }
+        o.put("hist", h)
+        Net.getJson(url, "/api/containers", 3000)?.let { c ->
+            val cs = JSONArray()
+            for ((k, n) in listOf("reagent" to "Reagenz", "waste" to "Abwasser")) {
+                val x = c.optJSONObject(k) ?: continue
+                val cur = x.optDouble("current", Double.NaN); val max = x.optDouble("max", Double.NaN)
+                if (cur.isFinite() && max.isFinite() && max > 0) cs.put(JSONObject().put("n", n).put("cur", cur).put("max", max).put("waste", k == "waste"))
+            }
+            o.put("cont", cs)
+        }
+        return o
+    }
+
     private fun isReefManagerPage(html: String?): Boolean {
         val t = html?.lowercase(Locale.ROOT) ?: return false
         return listOf("reefmanager", "reef manager", "reef-manager", "multimate", "flowmanager", "flow manager").any { it in t }

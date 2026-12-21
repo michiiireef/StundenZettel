@@ -58,4 +58,16 @@ class ReefDetectTest {
         "{\"mode\":\"schedule\",\"leds\":[{\"name\":\"Royal Blue\",\"brightness\":0,\"peaks\":[]}],\"power\":[{\"currentPowerW\":0}]}")) {
         assertEquals("aus", Reef.read("LED", it).getJSONArray("items").getJSONObject(0).getString("v"))
     }
+
+    /** Verlauf: nur letzte 7 Tage, ungültige Punkte raus, sortiert, letzter Punkt immer dabei */
+    @Test fun verlauf() {
+        val a = org.json.JSONArray()
+        for (k in 0 until 1000) a.put(JSONObject().put("t", 1_700_000_000L + k * 3600L).put("v", 7.0 + k % 5 / 10.0))
+        a.put(JSONObject().put("t", 0).put("v", 7.0)); a.put(JSONObject().put("t", 1_700_000_000L).put("v", 0))
+        val s = Reef.series(a, "v")
+        assert(s.length() in 160..242)
+        val last = s.getJSONArray(s.length() - 1)
+        assertEquals(1_700_000_000L + 999 * 3600L, last.getLong(0))
+        assert(s.getJSONArray(0).getLong(0) >= last.getLong(0) - 7 * 86400L)
+    }
 }

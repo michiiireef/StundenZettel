@@ -609,6 +609,16 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Detailseite eines Messgeräts (KH/PO4): Werte, Verlauf, Behälter */
+            @android.webkit.JavascriptInterface
+            fun reefDetail(url: String) {
+                if (!url.startsWith("http")) return
+                io.execute {
+                    val j = runCatching { Reef.detail(url) }.getOrElse { org.json.JSONObject().put("url", url).put("ok", false) }
+                    jsCall("reefDetail", j.toString())
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun openUrl(url: String) {
                 if (url.startsWith("http://") || url.startsWith("https://")) ui.post { web.loadUrl(url) }
