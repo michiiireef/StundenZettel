@@ -58,6 +58,8 @@
 .pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}
 .plsw{width:62px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;padding:0}.plsw i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#cfe3ef;transition:left .2s}.plsw.on{background:var(--ok);border-color:var(--ok)}.plsw.on i{left:29px;background:#fff}
 .mgi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(160deg,#1d5f8a,#0a2c44);color:#9fe3ff}.mgi svg{width:28px;height:28px}
+#cDevs .au.drag{position:relative;z-index:5;transition:none;box-shadow:0 14px 34px rgba(0,0,0,.55);outline:2px solid var(--acc);scale:1.02}
+#cDevs.sorting .au:not(.drag){transition:transform .15s}#cDevs .au{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 .mgbig{grid-template-columns:repeat(3,1fr)!important}.mgbig .no b{color:var(--mut)}
 .mgbig>div{position:relative}.mgpen{position:absolute;top:-4px;right:2px;width:26px;height:26px;border-radius:50%;border:1px solid var(--acc);background:rgba(0,0,0,.25);color:var(--acc);display:grid;place-items:center;padding:0;cursor:pointer}.mgpen svg{width:13px;height:13px}
 #mRefD{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px}#mRefD.open{display:flex}
@@ -138,7 +140,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 
 <section id="t-ctl">
 <div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span id="cTitle">Steuerung</span></div>
-<div class="aq"><div class="devs" id="cDevs"></div></div>
+<div class="aq"><div class="devs" id="cDevs"></div></div><div class="mut" style="text-align:center;font-size:12.5px;margin:4px 0 10px">Lange drücken und ziehen zum Verschieben</div>
 <div class="btns"><button class="b" onclick="aqEdit(aqC)">Geräte hinzufügen / bearbeiten</button></div>
 </section>
 
@@ -596,12 +598,16 @@ function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqIm
 function aqOpen(id){aqCtl(id)}
 function aqCtl(id){aqC=id;A.hubCur(id);show('ctl')}
 // Steuerung eines Aquariums: alle seine Geräte zum Auswählen
-function ctlDraw(){const a=D.aqs.find(x=>x.id==aqC);if(!a){show('hub');return}$('#cTitle').textContent=a.name||'Aquarium';
+function ctlDraw(){if($('#cDevs').classList.contains('sorting'))return;const a=D.aqs.find(x=>x.id==aqC);if(!a){show('hub');return}$('#cTitle').textContent=a.name||'Aquarium';
  const ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
- $('#cDevs').innerHTML=ff.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`).join('')
-  +jb.map(d=>`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`).join('')
-  +`<button class="au pl" onclick="plugsOpen()"><div class="pi">${PLUGI}</div><div><b>Steckdosen</b><span class="st" id="plSumT"></span></div>${CHEV}</button>`
-  +rf.map(d=>`<button class="au" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${isMG(d)?`<div class="pi mgi">${MGI}</div>`:isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`).join('')
+ const it=[];const P=(k,h)=>it.push([k,h.replace('<button ',`<button data-k="${escH(k)}" `)]);
+ ff.forEach(d=>P(d.url,`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`));
+ jb.forEach(d=>P(d.url,`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`));
+ P('plugs',`<button class="au pl" onclick="plugsOpen()"><div class="pi">${PLUGI}</div><div><b>Steckdosen</b><span class="st" id="plSumT"></span></div>${CHEV}</button>`);
+ rf.forEach(d=>P(d.url,`<button class="au" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${isMG(d)?`<div class="pi mgi">${MGI}</div>`:isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`));
+ // eigene Reihenfolge (lange drücken und ziehen), neue Geräte hinten
+ const o=a.order||[],ix=k=>{const i=o.indexOf(k);return i<0?1e4:i};it.forEach((x,i)=>x.push(i));it.sort((x,y)=>ix(x[0])-ix(y[0])||x[2]-y[2]);
+ $('#cDevs').innerHTML=it.map(x=>x[1]).join('')
   +(ds.length?'':`<button class="none" onclick="aqEdit('${a.id}')">+ Gerät hinzufügen</button>`);
  hubLive(1);jbLive();plTile()}
 const ICON_RM='{{ICON_RM}}';
@@ -609,6 +615,25 @@ const ICON_RM='{{ICON_RM}}';
 const reefDev=u=>((D.reef&&D.reef.devices)||[]).find(x=>x.url==u);
 let lU=null;
 // Art aus der letzten Abfrage oder (gleich nach dem Start) aus der gespeicherten Geräteart
+// Steuerung: lange drücken, dann ziehen zum Verschieben
+(()=>{let t=null,el=null,sy=0,dy=0,moved=false,blk=false;const box=()=>$('#cDevs');
+ const end=()=>{clearTimeout(t);t=null;if(!el)return;el.classList.remove('drag');el.style.transform='';box().classList.remove('sorting');
+  const a=D.aqs.find(x=>x.id==aqC);if(a&&moved){a.order=[...box().querySelectorAll('[data-k]')].map(b=>b.dataset.k);save();toast('Reihenfolge gespeichert')}el=null};
+ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#cDevs [data-k]');blk=false;if(!b)return;sy=e.clientY;clearTimeout(t);
+  t=setTimeout(()=>{el=b;moved=false;dy=0;b.classList.add('drag');box().classList.add('sorting');blk=true;if(navigator.vibrate)navigator.vibrate(25)},450)});
+ document.addEventListener('pointermove',e=>{if(!el){if(t&&Math.abs(e.clientY-sy)>10){clearTimeout(t);t=null}return}e.preventDefault();
+  dy=e.clientY-sy;el.style.transform=`translateY(${dy}px)`;
+  const sib=[...box().querySelectorAll('[data-k]')].filter(x=>x!==el),r=el.getBoundingClientRect(),mid=r.top+r.height/2;
+  for(const x of sib){const q=x.getBoundingClientRect();
+   if(x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING&&mid<q.top+q.height/2){const h=el.offsetTop;box().insertBefore(el,x);sy+=el.offsetTop-h;moved=true;break}
+   if(x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING&&mid>q.top+q.height/2){const h=el.offsetTop;box().insertBefore(el,x.nextSibling);sy+=el.offsetTop-h;moved=true}}
+  el.style.transform=`translateY(${e.clientY-sy}px)`},{passive:false});
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+ document.addEventListener('touchmove',e=>{if(el)e.preventDefault()},{passive:false});
+ // nach dem Ziehen kein Öffnen auslösen
+ document.addEventListener('click',e=>{if(blk&&e.target.closest&&e.target.closest('#cDevs')){e.stopPropagation();e.preventDefault()}blk=false},true);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#cDevs'))e.preventDefault()});
+})();
 function devTap(u){const r=reefDev(u),d=dev(u)||{};
  // KH/Ca/Mg-Messgerät (Reef Analyser): eigene Seite in der App, Weboberfläche von dort
  if((r&&r.kind=='messgeraet')||d.rk=='messgeraet'){if(A.meterStatus)mgOpen(u);else A.hubOpen(u);return}
