@@ -674,12 +674,15 @@ function cloudDraw(fill){const o=CI;if(fill){$('#clOn').checked=!!o.an;$('#clHos
  $('#clDev').innerHTML=clDevs().map(d=>{const id=(o.ids||{})[d.url.replace(/\/$/,'')],st=(D.status&&D.status[d.url])||MS[d.url],c=st&&st.cloud,on=id&&o.online?o.online[id]:undefined;
   const t=!c?(id?'eingerichtet':'noch nicht übertragen'):!c.an?'Fernzugriff am Gerät aus':c.verbunden?'mit der Cloud verbunden':c.fehler?escH(c.fehler):'verbindet …';
   const k=(c&&c.verbunden)||on===true?'ok':c&&c.an&&c.fehler?'bad':'';
-  return `<div class="mgld"><b>${escH(d.name)}</b><span class="mut ${k}" style="text-align:right;flex:1">${t}${on===false?' · gerade offline':''}</span></div>`}).join('')||'<div class="mut">Noch keine Automaten oder Reef Analyser angelegt.</div>'}
+  const w=clWhy[d.url];
+  return `<div class="mgld"><b>${escH(d.name)}</b><span class="mut ${w?'bad':k}" style="text-align:right;flex:1">${w?'Übertragen fehlgeschlagen: '+escH(w):t+(on===false?' · gerade offline':'')}</span></div>`}).join('')||'<div class="mut">Noch keine Automaten oder Reef Analyser angelegt.</div>'}
 function cloudSave(){const port=parseInt($('#clPort').value)||8883,host=$('#clHost').value.trim().replace(/^[a-z]+:\/\//i,'').replace(/[\/:].*$/,'');
  if($('#clOn').checked&&!host){toast('Server eintragen');return}
  A.cloudSave(JSON.stringify({an:$('#clOn').checked,host,port,user:$('#clUser').value.trim(),pass:$('#clPass').value}));$('#clHost').value=host;$('#clSt').textContent='Verbinde …'}
 function cloudPush(){if(!CI.an||!CI.host){toast('Erst den Server eintragen und speichern');return}const l=clDevs().map(d=>d.url);if(!l.length)return;$('#clSt').textContent='Übertrage auf '+l.length+' Gerät(e) …';A.cloudPush(JSON.stringify(l))}
-window.cloudPushed=r=>{const ok=r.filter(x=>x.ok).length;toast(ok==r.length?'Auf alle Geräte übertragen':ok+' von '+r.length+' übertragen'+(r.some(x=>!x.ok)?' – nicht erreicht: '+r.filter(x=>!x.ok).map(x=>(dev(x.url)||{}).name||x.url).join(', ')+' (nur im Heimnetz, Firmware aktuell?)':''));
+let clWhy={};
+window.cloudPushed=r=>{const ok=r.filter(x=>x.ok).length;r.forEach(x=>clWhy[x.url]=x.ok?'':x.why||'nicht erreichbar');
+ toast(ok==r.length?'Auf alle Geräte übertragen':ok+' von '+r.length+' übertragen – Grund steht beim Gerät');
  r.forEach(x=>{if(x.s){if(x.s.type=='messgeraet')MS[x.url]=x.s;else{D.status=D.status||{};D.status[x.url]=x.s}}});if(A.cloudInfo)CI=JSON.parse(A.cloudInfo());cloudDraw(0)};
 function devTap(u){const r=reefDev(u),d=dev(u)||{};
  // KH/Ca/Mg-Messgerät (Reef Analyser): eigene Seite in der App, Weboberfläche von dort
