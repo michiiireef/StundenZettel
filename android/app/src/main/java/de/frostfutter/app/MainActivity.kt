@@ -644,13 +644,28 @@ class MainActivity : Activity() {
 
             /** Befehl an das Messgerät, nur auf ausdrückliches Antippen (Messungen bewegen Pumpen und Chemie) */
             @android.webkit.JavascriptInterface
-            fun meterCmd(url: String, cmd: String, id: Int) {
-                if (!url.startsWith("http") || cmd !in setOf("alle", "test", "stopp", "weiter", "leeren")) return
+            fun meterCmd(url: String, cmd: String, id: Int, w: String, extra: String) {
+                val ok = setOf("alle", "test", "stopp", "weiter", "leeren", "abfallleer", "beckennull", "wechsel", "einmessen", "schlauch",
+                    "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
+                    "sensor", "wlan", "voll", "groesse")
+                if (!url.startsWith("http") || cmd !in ok) return
                 io.execute {
-                    val (code, txt) = Net.postForm(url, "/api/befehl", mapOf("cmd" to cmd, "id" to id.toString(), "w" to "0"), 6000)
+                    val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
+                    runCatching { val e = org.json.JSONObject(extra); for (k in listOf("ssid", "pass", "n")) if (e.has(k)) form[k] = e.optString(k) }
+                    val (code, txt) = Net.postForm(url, "/api/befehl", form, 8000)
                     jsCall("meterCmdDone", org.json.JSONObject().put("url", url).put("cmd", cmd).put("ok", code == 200).put("msg", txt.take(200)).toString())
                     val s = Net.meter(url, 5000)
                     jsCall("meterStatus", org.json.JSONObject().put("url", url).put("ok", s != null).apply { if (s != null) put("s", s) }.toString())
+                }
+            }
+
+            /** Titrationskurve eines Tests (0 = KH, 1 = Ca, 2 = Mg) */
+            @android.webkit.JavascriptInterface
+            fun meterCurve(url: String, id: Int) {
+                if (!url.startsWith("http")) return
+                io.execute {
+                    val k = Net.getJson(url, "/api/kurve?id=$id", 8000)
+                    jsCall("meterCurve", org.json.JSONObject().put("url", url).put("id", id).put("ok", k != null).apply { if (k != null) put("k", k) }.toString())
                 }
             }
 

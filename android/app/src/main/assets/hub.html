@@ -239,6 +239,15 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .mgbig{grid-template-columns:repeat(3,1fr)!important}.mgbig .no b{color:var(--mut)}
 .mgst{font-weight:600}.mgerr{color:var(--bad);font-weight:600;margin-top:4px}.mgerr:empty,.mgwarn:empty{display:none}.mgwarn{color:var(--warn);margin-top:6px}
 .mgseg .b{flex:1}.mgstop{background:#b93643!important;border-color:transparent!important;color:#fff!important}
+.mgtabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);scrollbar-width:none}.mgtabs::-webkit-scrollbar{display:none}
+.mgtabs button{flex:1 1 0;min-width:0;background:none;border:0;border-radius:12px;padding:9px 2px;color:var(--mut);font:inherit;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;font-weight:600;cursor:pointer;white-space:nowrap}.mgtabs button.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e}
+.mgseg .b.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e;border-color:transparent}
+#mCh{position:relative;touch-action:pan-y;margin-top:10px}#mSv{display:block;width:100%}#mSv text{fill:var(--mut);font-size:11px}
+#mTip{position:absolute;top:6px;pointer-events:none;background:rgba(4,32,47,.95);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
+.mglg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:6px}.mglg i{display:inline-block;width:16px;border-top:3px solid;vertical-align:middle;margin-right:5px}
+#t-mg .row{flex-wrap:nowrap}#t-mg .row>label{flex:1 1 auto;min-width:0}#t-mg .row>.in{flex:0 1 110px;min-width:70px}#t-mg .row>button{flex:0 0 auto}#t-mg .row>select{flex:1 1 auto}#t-mg .row input[type=range]{flex:0 1 140px}
+.mgr{margin:6px 0 4px}.mgr .in{flex:1 1 80px}
+.mgpl{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--txt);background:none;border:0;border-top:1px solid var(--line);padding:10px 4px;cursor:pointer}.mgpl:first-child{border-top:0}.mgpl span{color:var(--mut);font-size:13px;text-align:right}.mgpl em{color:var(--warn);font-style:normal}.mgpl.on b{color:var(--acc)}
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
 .mgh{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.mgh:first-child{border-top:0}.mgh span{color:var(--mut)}
@@ -259,6 +268,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #menu{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(6,24,36,.8);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border-color:rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.3)}
 .mtask,.mtrun{box-shadow:inset 0 1px 0 rgba(255,220,150,.15)}
 </style></head><body>
+<div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div>
 <header><h1><span id="devName">Meine Aquarien</span></h1><span id="clock"></span><button id="mBtn" onclick="menu()" aria-label="Menü" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
 <div id="mShade" onclick="menu(0)"></div>
@@ -277,6 +287,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 
 <section id="t-look">
 <div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span>Darstellung</span></div>
+<div class="card" id="lkBg"></div>
 <div class="card"><h2 style="margin:0 0 4px">Zahlen &amp; Akzente</h2><div class="mut">Werte, Symbole, Knöpfe und Schalter</div><div class="sw" id="lkAcc"></div></div>
 <div class="card"><h2 style="margin:0 0 4px">Schrift</h2><div class="mut">Farbe der normalen Texte</div><div class="sw" id="lkTxt"></div>
  <div class="row" style="margin-top:12px"><label for="lkSh">Schrift-Schatten<small class="mut" style="display:block">besser lesbar auf hellem oder buntem Hintergrund</small></label><input type="checkbox" id="lkSh" onchange="lookSet('shadow',this.checked)"></div></div>
@@ -382,28 +393,84 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 
 <section id="t-mg">
 <div class="ptitle"><button class="hback" onclick="hubBack()" aria-label="Zurück">‹</button><span id="mTitle">Messgerät</span></div>
-<div class="grid">
- <div class="card">
-  <div class="lhead"><div class="pi mgi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg></div><div style="flex:1;min-width:0"><b id="mName"></b><small id="mSub"></small></div><span class="dot" id="mDot"></span></div>
-  <div class="lbig mgbig" id="mBig"></div>
- </div>
+<div class="card">
+ <div class="lhead"><div class="pi mgi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg></div><div style="flex:1;min-width:0"><b id="mName"></b><small id="mSub"></small></div><span class="dot" id="mDot"></span></div>
+ <div class="lbig mgbig" id="mBig"></div>
+</div>
+<div class="mgtabs" id="mTabs"><button data-p="home" onclick="mgTab('home')">Messung</button><button data-p="kurve" onclick="mgTab('kurve')">Kurven</button><button data-p="beh" onclick="mgTab('beh')">Behälter</button><button data-p="pump" onclick="mgTab('pump')">Pumpen</button><button data-p="set" onclick="mgTab('set')">Optionen</button></div>
+
+<div class="mgp" data-p="home">
  <div class="card"><h2>Messung</h2>
   <div id="mSt" class="mgst">wird abgefragt …</div><div id="mErr" class="mgerr"></div><div id="mWarn" class="mgwarn"></div>
   <button class="b p" id="mWeiter" style="display:none;width:100%;margin-top:10px" onclick="mgCmd('weiter',M&&M.warteNr)"></button>
   <div class="btns"><button class="b p" onclick="mgRun('alle')">Alle messen</button></div>
   <div class="btns mgseg"><button class="b" onclick="mgRun('test',0)">KH</button><button class="b" onclick="mgRun('test',1)">Ca</button><button class="b" onclick="mgRun('test',2)">Mg</button></div>
-  <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button></div>
+  <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button><button class="b" onclick="mgCmd('leeren')">Röhrchen leeren</button></div>
  </div>
- <div class="card"><h2>Behälter</h2><div id="mCont"></div></div>
  <div class="card"><h2>Letzte Messungen</h2><div id="mHist"></div></div>
+</div>
+
+<div class="mgp" data-p="kurve">
+ <div class="card"><h2>Titrationskurve</h2>
+  <div class="btns mgseg" id="mEl" style="margin:0 0 10px"><button class="b" onclick="mgEl(0)">KH</button><button class="b" onclick="mgEl(1)">Ca</button><button class="b" onclick="mgEl(2)">Mg</button></div>
+  <select id="mAn" aria-label="Anzeige" onchange="mgMal()"></select>
+  <div id="mCh"><svg id="mSv"></svg><div id="mTip"></div></div><div class="mglg" id="mLg"></div><div class="mut" id="mKt" style="margin-top:8px"></div>
+  <div class="btns"><button class="b" onclick="mgCurve()">Aktualisieren</button></div>
+ </div>
+</div>
+
+<div class="mgp" data-p="beh">
+ <div class="card"><h2>Reagenzien</h2><div id="mCont"></div></div>
+ <div class="card"><h2>Abfall und Beckenwasser</h2><div id="mAbf"></div>
+  <div class="btns"><button class="b mgstop" onclick="confirm('Ist der Abfallbehälter wirklich leer?')&&mgCmd('abfallleer')">Abfall geleert</button></div>
+  <div class="mgc" style="margin-top:12px"><div class="hd"><b>Beckenwasser entnommen</b><span id="mBw"></span></div></div>
+  <div class="btns"><button class="b" onclick="mgCmd('beckennull')">Zurücksetzen</button></div>
+  <div class="row" style="margin-top:12px"><label>Größe Abfallbehälter</label><div class="in"><input id="mAx" inputmode="decimal"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('abfallmax',0,mgNum('#mAx'))">OK</button></div>
+ </div>
+ <div class="card"><h2>Reagenzwechsel</h2>
+  <select id="mRw" aria-label="Reagenz" onchange="mgDraw()"></select><div class="mut" id="mRs" style="margin:8px 0"></div>
+  <div class="mut">Automatisch: Schlauch leeren, Zeit zum Flaschentausch, Schlauch befüllen. Geführt: Den Tausch bestätigst du per Knopf. Der Schlauch muss dabei im Röhrchen hängen.</div>
+  <div class="row"><select id="mRp" aria-label="Pause"><option value="5">5 s Pause</option><option value="10" selected>10 s Pause</option><option value="20">20 s Pause</option><option value="30">30 s Pause</option><option value="60">60 s Pause</option></select><button class="b p" onclick="mgCmd('wechsel',$('#mRw').value,$('#mRp').value)">Automatisch</button></div>
+  <div class="btns"><button class="b" onclick="mgCmd('wechsel',$('#mRw').value,0)">Geführt</button><button class="b" onclick="mgCmd('einmessen',$('#mRw').value)">Schlauch einmessen</button></div>
+  <div class="btns"><button class="b" onclick="mgCmd('schlauch',$('#mRw').value,0)">Nur leeren</button><button class="b" onclick="mgCmd('schlauch',$('#mRw').value,1)">Nur befüllen</button></div>
+ </div>
+</div>
+
+<div class="mgp" data-p="pump">
+ <div class="card"><h2>Anschlüsse</h2><div class="mut" style="margin-bottom:8px">Antippen zum Einstellen.</div><div id="mPl"></div></div>
+ <div class="card"><h2 id="mPt">Pumpe</h2>
+  <div class="mut" id="mPr"></div>
+  <div class="row"><label for="mPda">Pumpe angeschlossen</label><input type="checkbox" id="mPda" onchange="mgCmd('dran',mPI,+this.checked)"></div>
+  <div class="row"><label for="mPiv">Richtung invertieren</label><input type="checkbox" id="mPiv" onchange="mgCmd('umkehr',mPI,+this.checked)"></div>
+  <div class="row"><label for="mPsa">Anlauf-Rampe (Soft-Start)<small class="mut" style="display:block">nach dem Umstellen neu kalibrieren</small></label><input type="checkbox" id="mPsa" onchange="mgCmd('sanft',mPI,+this.checked)"></div>
+  <h3>Kalibrieren</h3>
+  <div class="mut">Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
+  <div class="row"><label>Schritte</label><div class="in"><input id="mPn" type="number" value="20000"></div><button class="b" onclick="mgCmd('kallauf',mPI,$('#mPn').value)">Lauf starten</button></div>
+  <div class="row"><label>Gefördert</label><div class="in"><input id="mPm" inputmode="decimal"><span class="unit">ml</span></div><button class="b p" onclick="mgCmd('kalwert',mPI,mgNum('#mPm'),{n:$('#mPn').value})">Speichern</button></div>
+  <div class="btns" id="mPeB"><button class="b" onclick="mgCmd('entlueften',mPI)">Entlüften</button></div>
+ </div>
+</div>
+
+<div class="mgp" data-p="set">
  <div class="card"><h2>Gerät</h2>
   <div class="row" style="flex-wrap:nowrap"><label style="flex:0 0 auto">Name</label><input type="text" id="mRen" maxlength="24" onchange="devName(mU,this.value);mgDraw()" style="flex:1;min-width:0"></div>
   <div class="mut" id="mInfo"></div>
   <div class="btns" id="mFwB" style="display:none"><button class="b p" onclick="A.meterFirmware(mU)" id="mFw"></button></div>
-  <div class="mut" style="margin-top:10px">Pumpen kalibrieren, Reagenzwechsel, Titrationskurven und WLAN stellst du in der Weboberfläche des Geräts ein.</div>
  </div>
+ <div class="card"><h2>Tests kalibrieren</h2><div class="mut">Direkt nach einer Messung den Referenzwert (z.B. vom Labor) eintragen. Erst Ca, dann Mg.</div><div id="mTe"></div></div>
+ <div class="card"><h2>Automatik und Warnungen</h2>
+  <div class="row"><label>Messen alle<small class="mut" style="display:block">0 = nur von Hand</small></label><div class="in"><input id="mIv" type="number" min="0" max="168"><span class="unit">h</span></div><button class="b" onclick="mgCmd('intervall',0,$('#mIv').value)">OK</button></div>
+  <div class="row"><label>Warnen unter<small class="mut" style="display:block">Flaschen bzw. freier Platz im Abfall</small></label><div class="in"><input id="mWq" inputmode="decimal"><span class="unit">%</span></div><button class="b" onclick="mgCmd('warn',0,mgNum('#mWq'))">OK</button></div>
+ </div>
+ <div class="card"><h2>Sensor</h2><div class="mut" id="mSe"></div><div class="btns"><button class="b" onclick="mgCmd('sensor')">Sensor prüfen</button></div></div>
+ <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
+  <div class="row"><input id="mWs" placeholder="WLAN-Name" autocapitalize="off"></div>
+  <div class="row"><input id="mWp" type="password" placeholder="Passwort"><button class="b" onclick="mgCmd('wlan',0,0,{ssid:$('#mWs').value,pass:$('#mWp').value})">Verbinden</button></div>
+  <div class="mut" id="mWz"></div>
+ </div>
+ <div class="card" id="mLook"></div>
+ <div class="btns"><button class="b" onclick="A.hubOpen(mU)">Weboberfläche öffnen</button></div>
 </div>
-<div class="btns"><button class="b p" onclick="A.hubOpen(mU)">Weboberfläche öffnen</button><button class="b" onclick="mgLoad()">Aktualisieren</button></div>
 </section>
 
 <section id="t-kh">
@@ -550,6 +617,33 @@ function lookLoad(){try{LK=JSON.parse(A.themeGet()||'{}')||{}}catch(e){LK={}}win
 function lookSw(el,list,key,def){$(el).innerHTML=list.map(([n,c])=>`<button class="${(LK[key]||def)==c?'on':''}" onclick="lookSet('${key}','${c}')" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('')}
 function lookDraw(){lookSw('#lkAcc',LKA,'acc','#35d6ff');lookSw('#lkTxt',LKT,'txt','#e8f6ff');$('#lkSh').checked=!!LK.shadow}
 function lookOpen(){lookDraw();show('look')}
+// ---- Hintergrundbild und Glas (wie bei den Futterautomaten, gespeichert in der App)
+let bgU=null,bgK='';const BGP=['lk','m'];
+function bgCard(x,title){return `<h2 style="margin:0 0 4px">${title}</h2><div class="mut">Gilt für die ganze App: Startseite, Steuerung und alle Geräte-Seiten in der App</div>
+ <div class="bgprev" id="${x}bgPrev" style="margin-top:12px"><span>Kein Bild – Standard-Hintergrund</span></div>
+ <div class="row"><label>Abdunkeln <b id="${x}bgDimV"></b></label><input type="range" id="${x}bgDim" min="0" max="90" oninput="bgSet('${x}')"></div>
+ <div class="row"><label>Weichzeichnen <b id="${x}bgBlurV"></b></label><input type="range" id="${x}bgBlur" min="0" max="20" oninput="bgSet('${x}')"></div>
+ <div class="row"><label>Durchsichtigkeit der Felder <b id="${x}glassV"></b></label><input type="range" id="${x}glass" min="0" max="100" oninput="bgSet('${x}')"></div>
+ <div class="row"><label for="${x}bgSea">Luftblasen anzeigen</label><input type="checkbox" id="${x}bgSea" onchange="bgSet('${x}')"></div>
+ <div class="btns"><label class="b p" style="text-align:center">Bild aus Galerie<input type="file" accept="image/*" style="display:none" onchange="bgPick(this)"></label><button class="b" onclick="bgClear()">Entfernen</button></div>`}
+$('#lkBg').innerHTML=bgCard('lk','Hintergrund und Glas');$('#mLook').innerHTML=bgCard('m','Seiten-Einstellungen');
+function bgApply(full){const d=full===false?null:lsg('ffBg'),dim=+(lsg('ffBgDim')??55),blur=+(lsg('ffBgBlur')??0),sea=lsg('ffBgSea')!=='0',el=$('#bgimg'),gl=+(lsg('ffGlass')??45),ga=(100-gl)/100,rs=document.documentElement.style;
+ rs.setProperty('--glass',`rgba(14,46,66,${ga})`);rs.setProperty('--glass2',`rgba(8,30,45,${Math.min(1,ga*1.27)})`);rs.setProperty('--gblur',Math.round(28*ga)+'px');rs.setProperty('--ga',ga);
+ if(full!==false){el.style.display=d?'':'none';if(!d&&bgU){URL.revokeObjectURL(bgU);bgU=null;bgK=''}}
+ if(d){const k=d.length+d.slice(-40);if(k!=bgK){bgK=k;if(bgU)URL.revokeObjectURL(bgU);try{const b=atob(d.slice(d.indexOf(',')+1)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);bgU=URL.createObjectURL(new Blob([a],{type:'image/jpeg'}))}catch(e){bgU=null}}
+  el.firstChild.style.backgroundImage=`url(${bgU||d})`;el.firstChild.style.filter=blur?`blur(${blur}px)`:'';el.lastChild.style.background=`rgba(2,13,22,${dim/100})`}
+ const sv=$('#sea');if(sv)sv.style.display=sea?'':'none';
+ BGP.forEach(x=>{const pv=$('#'+x+'bgPrev');if(full!==false){pv.classList.toggle('has',!!d);pv.style.backgroundImage=d?`linear-gradient(rgba(2,13,22,${dim/100}),rgba(2,13,22,${dim/100})),url(${bgU||d})`:''}
+  $('#'+x+'glass').value=gl;$('#'+x+'glassV').textContent=gl+' %';$('#'+x+'bgDim').value=dim;$('#'+x+'bgBlur').value=blur;$('#'+x+'bgSea').checked=sea;$('#'+x+'bgDimV').textContent=dim+' %';$('#'+x+'bgBlurV').textContent=blur?blur+' px':'aus'})}
+function bgSet(x){lss('ffGlass',$('#'+x+'glass').value);lss('ffBgDim',$('#'+x+'bgDim').value);lss('ffBgBlur',$('#'+x+'bgBlur').value);lss('ffBgSea',$('#'+x+'bgSea').checked?'1':'0');bgApply()}
+function bgClear(){lss('ffBg',null);bgApply();toast('Standard-Hintergrund')}
+function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const img=new Image();
+ img.onload=()=>{const Mx=2560,k=Math.min(1,Mx/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  {const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,cv.width,cv.height)}URL.revokeObjectURL(img.src);let q=.92,d=cv.toDataURL('image/jpeg',q);while(d.length>3.6e6&&q>.4){q-=.08;d=cv.toDataURL('image/jpeg',q)}
+  let ok=lss('ffBg',d);while(!ok&&q>.4){q-=.12;d=cv.toDataURL('image/jpeg',q);ok=lss('ffBg',d)}
+  if(ok){bgApply();toast('Hintergrund gesetzt')}else toast('Bild zu groß für den Speicher')};
+ img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(f)}
+bgApply(false);requestAnimationFrame(()=>setTimeout(()=>bgApply(),20));
 function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'||v===false)delete LK[k];ffTheme(LK);A.themeSet(JSON.stringify(LK));lookDraw()}
 function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
 function recOpen(){const l=D.devices.filter(isRF);$('#recList').innerHTML=l.length?l.map(d=>`<button class="au" onclick="A.recordDevice('${escH(d.url)}')"><div><b>${escH(d.name)}</b><span class="st">${escH(d.url.replace('http://',''))}</span></div>${CHEV}</button>`).join(''):'<div class="card mut">Noch keine fremden Geräte (z.B. ReefManager) hinzugefügt.</div>';show('rec')}
@@ -628,35 +722,89 @@ function devTap(u){const r=reefDev(u),d=dev(u)||{};
  if((r&&r.led)||d.rl){lU=u;show('led');ledDraw();if(!r||!r.led)A.reefRefresh();return}
  if(A.reefDetail&&((r&&r.kind=='multimate')||d.rk=='multimate'||d.rd||(r&&(r.items||[]).some(x=>['kh','po4','ph','temp'].includes(x.k))))){khOpen(u);return}
  A.hubOpen(u)}
-// ---------------- Reef Analyser (eigenes KH/Ca/Mg-Messgerät)
-const MGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg>';
-let mU=null,M=null,MS={};
-function mgOpen(u){mU=u;M=MS[u]||null;show('mg');mgDraw();mgLoad()}
+// ---------------- Reef Analyser (eigenes KH/Ca/Mg-Messgerät): alles in der App
+const MGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg>',N3=['KH','Ca','Mg'];
+let mU=null,M=null,MS={},mTab='home',mPI=0,mKE=0,MK={},mStr='',mKv='',MG=null;
+function mgOpen(u){mU=u;M=MS[u]||null;mStr='';mKv='';show('mg');mgTab('home');mgLoad()}
+function mgTab(t){mTab=t;$$('#t-mg .mgp').forEach(x=>x.style.display=x.dataset.p==t?'':'none');$$('#mTabs button').forEach(b=>b.classList.toggle('on',b.dataset.p==t));
+ if(t=='kurve'){mgMal();mgCurve()}mgDraw()}
 function mgLoad(){if(mU&&A.meterStatus)A.meterStatus(mU)}
-window.meterStatus=o=>{if(!o||!o.url)return;if(o.ok)MS[o.url]=o.s;if(o.url==mU){M=o.ok?o.s:M;$('#mDot').className='dot'+(o.ok?' on':'');if(curTab=='mg')mgDraw(o.ok)}};
-window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?({alle:'Messung gestartet',test:'Test gestartet',stopp:'Gestoppt',weiter:'Weiter'}[o.cmd]||'OK'):(o.msg||'Nicht angenommen'))};
-function mgCmd(c,id){if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0)}
+const mgNum=q=>String($(q).value).replace(',','.');
+window.meterStatus=o=>{if(!o||!o.url)return;if(o.ok)MS[o.url]=o.s;if(o.url!=mU)return;if(o.ok)M=o.s;$('#mDot').className='dot'+(o.ok?' on':'');if(!o.ok&&!M)$('#mSub').textContent='Gerät antwortet nicht';
+ if(curTab=='mg'){mgDraw();const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
+window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
+window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
+function mgCmd(c,id,w,x){if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
 function mgRun(c,id){const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
-const N3=['KH','Ca','Mg'];
-function mgDraw(fresh){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').textContent=$('#mName').textContent=nm;
- const ri=$('#mRen');if(ri&&document.activeElement!==ri)ri.value=nm;
+const mgSet=(q,v)=>{const e=$(q);if(e&&document.activeElement!==e)e.value=v};
+const mgBar=(name,txt,q,k)=>`<div class="mgc"><div class="hd"><b>${escH(name)}</b><span>${txt}</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,q)).toFixed(0)}%"></i></div></div>`;
+function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').textContent=$('#mName').textContent=nm;mgSet('#mRen',nm);
  if(!s){$('#mSub').textContent='wird abgefragt …';$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
  $('#mSub').textContent=(s.laeuft?'misst gerade':'bereit')+' · Firmware '+s.fw;
  $('#mBig').innerHTML=(s.tests||[]).map((t,i)=>{const ok=t.ok&&isFinite(t.wert),lv=ok&&i==0?reefLv({k:'kh',n:t.wert}):-1;
   return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small><b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
+ // Listen nur neu aufbauen, wenn sich Pumpen ändern (sonst springen Eingaben)
+ const P=s.pumpen||[],str=mU+'|'+P.map(p=>p.name+(+p.da)+(+p.reagenz)).join(',')+'|'+(s.tests||[]).length;
+ if(str!=mStr){mStr=str;const R=P.map((p,i)=>({...p,i})).filter(p=>p.reagenz&&p.da),rw=$('#mRw').value;
+  $('#mRw').innerHTML=R.map(p=>`<option value="${p.i}">${escH(p.name)}</option>`).join('');if(R.some(p=>p.i==rw))$('#mRw').value=rw;
+  $('#mTe').innerHTML=(s.tests||[]).map((t,i)=>`<h3>${escH(t.name)} <small class="mut" id="mTf${i}"></small></h3><div class="row"><label>Referenz</label><div class="in"><input id="mR${i}" inputmode="decimal"><span class="unit">${escH(t.einheit)}</span></div><button class="b p" onclick="mgCmd('ref',${i},mgNum('#mR${i}'))">Kalibrieren</button></div><div class="row"><label>max. Titriermenge</label><div class="in"><input id="mX${i}" inputmode="decimal" value="${t.max??''}"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('max',${i},mgNum('#mX${i}'))">OK</button></div>`).join('');
+  mgSet('#mIv',s.intervall);mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
+ (s.tests||[]).forEach((t,i)=>{const e=$('#mTf'+i);if(e)e.textContent='· Faktor '+fmtN(t.faktor||1,3)});
+ // Messung
  $('#mSt').textContent=s.status||'';$('#mErr').textContent=s.fehler||'';
- const W=[],warn=+s.warn||20,mn=+s.min||0;let ch='';
- (s.pumpen||[]).forEach(p=>{if(!p.reagenz||!p.da)return;const q=p.gr>0?p.rest/p.gr*100:0,l=p.leer||p.rest<mn,w=q<warn,k=l?'x':w?'w':'';if(l)W.push(p.name+' leer');else if(w)W.push(p.name+' niedrig');
-  ch+=`<div class="mgc"><div class="hd"><b>${escH(p.name)}</b><span>${fmtN(p.rest,0)} von ${fmtN(p.gr,0)} ml</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,q)).toFixed(0)}%"></i></div></div>`});
- if(s.abfallMax>0){const a=s.abfall/s.abfallMax*100,v=s.abfall+(+s.testAbfall||0)>s.abfallMax,w=100-a<warn,k=v?'x':w?'w':'';if(v||w)W.push('Abfall '+(v?'voll':'fast voll'));
-  ch+=`<div class="mgc"><div class="hd"><b>Abfall</b><span>${fmtN(s.abfall,0)} von ${fmtN(s.abfallMax,0)} ml</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,a)).toFixed(0)}%"></i></div></div>`}
- $('#mCont').innerHTML=ch||'<div class="mut">Keine Reagenzpumpe angeschlossen.</div>';$('#mWarn').textContent=W.join(' · ');
  const wb=$('#mWeiter');wb.style.display=s.warten?'':'none';wb.textContent=s.warten||'';
+ // Behälter
+ const W=[],warn=+s.warn||20,mn=+s.min||0;let ch='';
+ P.forEach((p,i)=>{if(!p.reagenz||!p.da)return;const q=p.gr>0?p.rest/p.gr*100:0,l=p.leer||p.rest<mn,w=q<warn,k=l?'x':w?'w':'';if(p.leer)W.push(p.name+': Schlauch leer');else if(l)W.push(p.name+' leer');else if(w)W.push(p.name+' niedrig');
+  ch+=mgBar(p.name,`${fmtN(p.rest,0)} von ${fmtN(p.gr,0)} ml`,q,k)+(mTab=='beh'?`<div class="row mgr"><button class="b" onclick="mgCmd('voll',${i})">Voll (${fmtN(p.gr,0)} ml)</button><div class="in"><input id="mG${i}" inputmode="decimal" value="${p.gr}" aria-label="Flaschengröße"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('groesse',${i},mgNum('#mG${i}'))">Größe</button></div>`:'')});
+ if(mTab!='beh'||!document.activeElement||!document.activeElement.id.startsWith('mG'))$('#mCont').innerHTML=ch||'<div class="mut">Keine Reagenzpumpe angeschlossen.</div>';
+ if(s.abfallMax>0){const a=s.abfall/s.abfallMax*100,v=s.abfall+(+s.testAbfall||0)>s.abfallMax,w=100-a<warn;if(v||w)W.push('Abfall '+(v?'voll':'fast voll'));
+  $('#mAbf').innerHTML=mgBar('Abfall',`${fmtN(s.abfall,0)} von ${fmtN(s.abfallMax,0)} ml`,a,v?'x':w?'w':'')}
+ $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
+ const rp=P[$('#mRw').value];$('#mRs').textContent=rp?(rp.schl>0?'Schlauch eingemessen: '+fmtN(rp.schl,3)+' ml':'Schlauch noch nicht eingemessen'+(s.schlStd?', Standard '+fmtN(s.schlStd,2)+' ml':'')):'';
+ // Pumpen
+ $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}</b><span>${!p.da?'nicht angeschlossen':(p.kal?'kalibriert':'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
+ const p=P[mPI];if(p){$('#mPt').textContent=p.name;$('#mPda').checked=!!p.da;$('#mPiv').checked=!!p.inv;$('#mPsa').checked=!!p.sanft;$('#mPeB').style.display=mPI==1?'none':'';
+  $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?fmtN(p.spm,0)+' Schritte/ml':'Noch nicht kalibriert')+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
+ // Verlauf und Einstellungen
  const h=(s.verlauf||[]).slice(0,10);$('#mHist').innerHTML=h.map(e=>{const t=(s.tests||[])[e[0]]||{};return `<div class="mgh"><span>${e[2]?new Date(e[2]*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</span><b>${escH(t.name||N3[e[0]]||'')} ${fmtN(e[1],e[0]?0:2)} ${escH(t.einheit||'')}</b></div>`}).join('')||'<div class="mut">Noch keine Messung seit dem letzten Einschalten des Geräts.</div>';
- $('#mInfo').textContent=`Sensor ${s.sensor||'–'} · Firmware ${s.fw}`+(s.intervall?` · misst alle ${s.intervall} h`:' · misst nur von Hand');
+ $('#mInfo').textContent=`Firmware ${s.fw}`+(s.intervall?` · misst alle ${s.intervall} h`:' · misst nur von Hand');$('#mSe').textContent=s.sensor||'–';
+ $('#mWz').textContent={connecting:'Verbinde …',ok:'Verbunden und gespeichert',fail:'Verbindung fehlgeschlagen, altes WLAN bleibt'}[s.wlan]||'';
  const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
+// ---- Titrationskurve
+function mgEl(i){mKE=i;mgMal();mgCurve()}
+function mgCurve(){if(mU&&A.meterCurve)A.meterCurve(mU,mKE)}
+function mgFarbe(w){return w<415?'#a879ff':w<440?'#8d86ff':w<460?'#6f9bff':w<485?'#4fc3ff':w<530?'#3fe0c0':w<552?'#4fdc6a':w<570?'#b5e04a':w<610?'#ffc65c':w<650?'#ff9a4a':w<700?'#ff6b6b':w<800?'#d9566f':'#b0a3a8'}
+function mgStep(a){const p=10**Math.floor(Math.log10(a||1)),f=a/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
+function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE));if(curTab!='mg'||mTab!='kurve')return;const K=MK[mU+'/'+mKE],n=fmtN;$('#mTip').style.display='none';MG=null;
+ if(!K){$('#mKt').textContent='wird geladen …';$('#mSv').innerHTML='';$('#mLg').innerHTML='';return}
+ const an=$('#mAn'),va=an.value||'r',kan=K.kan||[];an.innerHTML='<option value="r">Standard (Farbumschlag)</option><option value="a">Alle '+kan.length+' optischen Kanäle</option>'+kan.map((x,i)=>`<option value="${i}">Nur ${escH(x[0])} (${x[1]} nm)</option>`).join('');an.value=va;if(an.selectedIndex<0)an.value='r';
+ const p=K.p||[],a=an.value,W=Math.max(280,$('#mCh').clientWidth||320),H=250,L=40,R=36,T=22,B=34;
+ const st=['noch keine Messung','Messung läuft','fertig','abgebrochen'][K.zustand]||'';
+ $('#mKt').textContent=`${N3[mKE]}: ${p.length} Punkte, ${st}`+(K.start?', '+new Date(K.start*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'')+(K.zustand==2&&K.end?`. Endpunkt ${n(K.end,3)} ml`:'');
+ if(p.length<2){$('#mSv').setAttribute('viewBox',`0 0 ${W} 110`);$('#mSv').innerHTML=`<text x="${W/2}" y="58" text-anchor="middle">Noch keine Kurve für ${N3[mKE]}</text>`;$('#mLg').innerHTML='';return}
+ const S=a=='r'?[{l:'Farbwert',f:'#35d6ff',v:p.map(e=>e[2]*100)}]:(a=='a'?kan.map((_,i)=>i):[+a]).map(i=>({l:kan[i][0]+' '+kan[i][1]+' nm',f:mgFarbe(kan[i][1]),v:p.map(e=>a=='a'?(p[0][3+i]?e[3+i]/p[0][3+i]*100:0):e[3+i])}));
+ const ey=a=='r'?'Farbwert %':a=='a'?'% vom Start':'Sensorwert',al=S.flatMap(x=>x.v);let lo=Math.min(...al),hi=Math.max(...al);{const q=Math.max(2,hi*.1)-(hi-lo);if(q>0){hi+=q/2;lo-=q/2}}
+ const ys=mgStep((hi-lo)/4);lo=Math.max(0,Math.floor(lo/ys)*ys);hi=Math.ceil(hi/ys)*ys;const mh=Math.max(...p.map(e=>e[1]),.01),ms=mgStep(mh/4),mt=Math.ceil(mh/ms)*ms,x0=p[0][0],x1=Math.max(p[p.length-1][0],x0+1),xs=mgStep((x1-x0)/4);
+ const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>H-B-(v-lo)/(hi-lo)*(H-T-B),Mm=v=>H-B-v/mt*(H-T-B);let g='';
+ for(let v=lo;v<=hi+ys/9;v+=ys)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${ys<1?n(v,1):Math.round(v)}</text>`;
+ for(let v=0;v<=mt+ms/9;v+=ms)g+=`<text x="${W-R+5}" y="${Mm(v)+4}">${n(v,ms<.1?2:ms<1?1:0)}</text>`;
+ for(let t=Math.ceil(x0/xs)*xs;t<=x1;t+=xs)g+=`<text x="${X(t)}" y="${H-B+16}" text-anchor="middle">${Math.round(t)}</text>`;
+ g+=`<text x="2" y="12">${ey}</text><text x="${W-2}" y="12" text-anchor="end">ml</text><text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle">Zeit (s)</text>`;
+ const li=(v,F)=>v.map((w,i)=>X(p[i][0]).toFixed(1)+','+F(w).toFixed(1)).join(' ');
+ g+=`<polyline points="${li(p.map(e=>e[1]),Mm)}" fill="none" stroke="#6f9bff" stroke-width="2" stroke-dasharray="6 5" stroke-opacity=".8"/>`;
+ S.forEach(x=>g+=`<polyline points="${li(x.v,Y)}" fill="none" stroke="${x.f}" stroke-width="2" stroke-linejoin="round"/>`);
+ if(K.zustand==2&&K.end){const j=p.findIndex(e=>e[1]>=K.end);if(j>0){const q=p[j-1],r=p[j],t=q[0]+(r[0]-q[0])*(K.end-q[1])/((r[1]-q[1])||1),x=X(t);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,.6)"/><text x="${x-5}" y="${T+10}" text-anchor="end" style="fill:var(--txt)">Endpunkt ${n(K.end,2)} ml</text>`}}
+ g+=`<line id="mCu" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,.4)" visibility="hidden"/>`;
+ $('#mSv').setAttribute('viewBox',`0 0 ${W} ${H}`);$('#mSv').innerHTML=g;MG={X,S,p,W};
+ $('#mLg').innerHTML=S.map(x=>`<span><i style="color:${x.f}"></i>${escH(x.l)}</span>`).join('')+`<span><i style="color:#6f9bff;border-top-style:dashed"></i>${mKE?'EDTA':'HCl'} ml</span>`}
+$('#mCh').onpointermove=$('#mCh').onpointerdown=v=>{if(!MG)return;const r=$('#mCh').getBoundingClientRect(),x=(v.clientX-r.left)*MG.W/r.width;let b=0;MG.p.forEach((e,i)=>{if(Math.abs(MG.X(e[0])-x)<Math.abs(MG.X(MG.p[b][0])-x))b=i});
+ const e=MG.p[b],X=MG.X(e[0]),t=$('#mTip'),cu=$('#mCu');cu.setAttribute('x1',X);cu.setAttribute('x2',X);cu.setAttribute('visibility','visible');
+ t.innerHTML=`<b>${fmtN(e[1],2)} ml</b> · ${Math.round(e[0])} s<br>`+MG.S.map(s=>`${escH(s.l)}: ${fmtN(s.v[b],1)}`).join('<br>');t.style.display='block';if(X<MG.W/2){t.style.left='auto';t.style.right='40px'}else{t.style.right='auto';t.style.left='46px'}};
+$('#mCh').onpointerleave=()=>{$('#mTip').style.display='none';if(MG&&$('#mCu'))$('#mCu').setAttribute('visibility','hidden')};
+addEventListener('resize',()=>{if(curTab=='mg'&&mTab=='kurve')mgMal()});
 // KH-/PO4-Messgerät: Werte, Verlauf der letzten 7 Tage, Behälter
 let kU=null,KD={};
 function khOpen(u){kU=u;kRK='';show('kh');khDraw();khLoad()}
@@ -808,6 +956,7 @@ A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ct
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
 setInterval(()=>{if(!document.hidden&&curTab=='mg')mgLoad()},4000);
+setInterval(()=>{if(!document.hidden&&curTab=='mg'&&mTab=='kurve'){const K=MK[mU+'/'+mKE];if(!K||K.zustand==1)mgCurve()}},5000);
 // Jebao-Pumpen: Übersicht alle 20 s, geöffnete Pumpe alle 6 s
 let jbT=0;if(A.jebaoReadAll){A.jebaoReadAll();setInterval(()=>{if(document.hidden)return;jbT++;if(curTab=='pump'&&pU)A.jebaoRead(pU);else if((curTab=='hub'&&jbT%3==0)||curTab=='ctl')A.jebaoReadAll()},6000)}
 </script>
