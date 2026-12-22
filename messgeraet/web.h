@@ -3,6 +3,7 @@
 #include "ablauf.h"
 #include "netz.h"
 #include "firmware_update.h"
+#include "leds.h"
 
 static WebServer web(80);
 
@@ -179,6 +180,22 @@ static void sendeStatus() {
   snprintf(b, sizeof b, "],\"laufTest\":%d,\"fw\":\"%s\",\"type\":\"%s\",\"wlan\":\"%s\"", lauf, FW_VERSION, GERAET_TYP, netz::zustand); j += b;
   snprintf(b, sizeof b, ",\"abfall\":%.1f,\"abfallMax\":%.0f,\"testAbfall\":%.0f,\"becken\":%.1f,\"warn\":%.0f,\"min\":%.0f,\"schlStd\":%.2f,\"enHigh\":%s,\"warteNr\":%u,\"warten\":\"%s\"",
            beh.abfall, beh.abfallMax, TEST_ABFALL_ML, beh.becken, beh.warnProzent, FLASCHE_WARN_ML, SCHLAUCH_ML, pumpen::enHigh ? "true" : "false", warteNr, warteText); j += b;
+  snprintf(b, sizeof b, ",\"zeitplan\":[%u,%u,%u],\"faellig\":[", zp.h[0], zp.h[1], zp.h[2]); j += b;
+  { uint32_t n = jetzt(); for (int i = 0; i < TESTS; i++) { if (i) j += ','; j += (zp.h[i] && n) ? String((long)(zp.letzt[i] + zp.h[i] * 3600UL) - (long)n) : String("null"); } }
+  j += "],\"mess\":{\"t\":[";
+  for (int i = 0; i < TESTS; i++) {
+    auto &t = mes.t[i];
+    snprintf(b, sizeof b, "%s{\"smin\":%.3f,\"smax\":%.3f,\"vorlauf\":%.0f,\"umschlag\":%.2f,\"puffer\":%.2f,\"indikator\":%.2f,\"hatPuffer\":%s,\"hatIndikator\":%s,\"mlMax\":%.2f}",
+             i ? "," : "", t.schrittMin, t.schrittMax, t.vorlauf * 100, t.minAenderung, t.pufferMl, t.indikatorMl,
+             TEST[i].pufferPumpe >= 0 ? "true" : "false", TEST[i].indikatorPumpe >= 0 ? "true" : "false", cfg.maxMl[i]);
+    j += b;
+  }
+  snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f}",
+           mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b;
+  snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"panel\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
+           leds::c.pin, leds::c.n, leds::c.hell, leds::c.an ? "true" : "false", leds::zeigt,
+           leds::c.panel[0], leds::c.panel[1], leds::c.panel[2],
+           (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b;
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
   snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
@@ -271,11 +288,65 @@ static void befehl() {
   else if (c == "ref")         ok = tOk && kalibriereTest(id, w);
   else if (c == "max")       {
     float platz = 0;
-    if (tOk) platz = ROEHRCHEN_MAX_ML - PROBE_ML - TEST[id].pufferMl - TEST[id].indikatorMl;
+    if (tOk) platz = ROEHRCHEN_MAX_ML - mes.probeMl - mes.t[id].pufferMl - mes.t[id].indikatorMl;
     ok = tOk && w >= 0.5f && w <= platz;
     if (ok) { Sperre s; cfg.maxMl[id] = w; }
   }
-  else if (c == "intervall") { ok = w >= 0 && w <= 168; if (ok) { Sperre s; cfg.intervallH = (uint16_t)w; } }
+  else if (c == "intervall") {             // alle drei Tests gleich (alte Weboberflaeche)
+    ok = w >= 0 && w <= 168;
+    if (ok) { Sperre s; cfg.intervallH = (uint16_t)w; for (int i = 0; i < TESTS; i++) zp.h[i] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
+  }
+  else if (c == "plan") {                  // Intervall eines Tests in Stunden, 0 = aus
+    ok = tOk && w >= 0 && w <= 720;
+    if (ok) { zp.h[id] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
+  }
+  else if (c == "mess" || c == "messreset") {   // Messeinstellungen; id = Test, 9 = nur allgemeine
+    MessCfg m = mes;
+    if (c == "messreset") { messStandard(); MessCfg st = mes; mes = m; m = st; ok = true; }
+    else {
+      ok = tOk || id == 9;
+      auto da = [](const char *k) { return web.hasArg(k) && web.arg(k).length() > 0; };
+      auto f = [](const char *k) { String v = web.arg(k); v.replace(',', '.'); return v.toFloat(); };
+      if (ok && tOk) {
+        MessTest &t = m.t[id];
+        if (da("smin")) t.schrittMin = f("smin");
+        if (da("smax")) t.schrittMax = f("smax");
+        if (da("vorlauf")) t.vorlauf = f("vorlauf") / 100;
+        if (da("umschlag")) t.minAenderung = f("umschlag");
+        if (da("puffer")) t.pufferMl = f("puffer");
+        if (da("indikator")) t.indikatorMl = f("indikator");
+      }
+      if (ok) {
+        if (da("probe")) m.probeMl = f("probe");
+        if (da("spuelv")) m.spuelVor = (uint8_t)f("spuelv");
+        if (da("spueln")) m.spuelNach = (uint8_t)f("spueln");
+        if (da("misch")) m.mischMs = (uint16_t)(f("misch") * 1000);
+        if (da("ruhe")) m.beruhigMs = (uint16_t)(f("ruhe") * 1000);
+        if (da("pruehr")) m.pufferRuehrMs = (uint16_t)(f("pruehr") * 1000);
+      }
+    }
+    ok = ok && messGueltig(m);
+    for (int i = 0; ok && i < TESTS; i++) cfg.maxMl[i] = min(cfg.maxMl[i], ROEHRCHEN_MAX_ML - m.probeMl - m.t[i].pufferMl - m.t[i].indikatorMl);
+    if (ok) { { Sperre s; mes = m; } nvs.putBytes("mes1", &mes, sizeof mes); }
+  }
+  else if (c.startsWith("led")) {
+    leds::Cfg x = leds::c;
+    if (c == "ledtest") { ok = id >= 0 && id <= 2 && leds::c.pin >= 0; if (ok) leds::test(id); }
+    else {
+      if (c == "ledpin") x.pin = (int8_t)w;
+      else if (c == "ledn") x.n = (uint16_t)w;
+      else if (c == "ledhell") x.hell = (uint8_t)constrain((int)w, 0, 255);
+      else if (c == "ledan") x.an = w == 1;
+      else if (c == "ledpanel" && tOk) x.panel[id] = (uint8_t)w;
+      else if (c == "ledfarbe" && tOk) x.farbe[id] = (uint32_t)web.arg("w").toInt() & 0xFFFFFF;
+      ok = (c != "ledpanel" && c != "ledfarbe") || tOk;
+      ok = ok && leds::gueltig(x) && w >= 0 - (c == "ledpin");
+      if (ok) {
+        if (x.pin != leds::c.pin || x.n != leds::c.n) leds::schreibe(-1);   // alte LEDs ausschalten
+        leds::c = x; leds::speichern();
+      }
+    }
+  }
   else if (c == "wlan") {
     if (web.arg("ssid").length() && !netz::testT0) {
       web.send(200, "text/plain", "ok");

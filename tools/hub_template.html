@@ -76,6 +76,9 @@
 .mgs.ok{color:var(--txt)}.mgs.ok i{background:rgba(80,220,140,.18);border-color:var(--ok);color:var(--ok)}.mgs.now{color:var(--acc);font-weight:650}.mgs.now i{border-color:var(--acc);background:rgba(53,214,255,.18);animation:mgp 1.2s ease-in-out infinite}@keyframes mgp{50%{box-shadow:0 0 0 6px rgba(53,214,255,0)}0%,100%{box-shadow:0 0 0 0 rgba(53,214,255,.45)}}
 .mgs small{display:block;font-weight:400;color:var(--mut)}
 .mgprog{margin-top:12px;padding:12px;border-radius:14px;background:rgba(53,214,255,.07);border:1px solid rgba(53,214,255,.25)}.mgprog .hd{display:flex;justify-content:space-between;align-items:baseline}.mgprog b{font-size:28px;color:var(--acc);font-variant-numeric:tabular-nums}.mgprog .hd span{color:var(--txt);font-size:14px}.mgprog .mgbar{height:10px;margin:8px 0 6px}.mgprog .mgbar i{transition:width .8s ease;background:linear-gradient(90deg,var(--acc2,#0aa6c9),var(--acc))}.mgprog small{color:var(--mut);font-size:12.5px}
+.mgld{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgld b{flex:1}.mgld select{flex:0 1 110px}.mgld input[type=color]{width:44px;height:38px;padding:2px;border-radius:10px;flex:0 0 auto}.mgld .b{flex:0 0 auto;padding:9px 12px}
+.mgvc{margin-top:10px}.mgvc .hd{display:flex;justify-content:space-between;align-items:baseline}.mgvc .hd b{font-size:15px}.mgvc .hd span{color:var(--mut);font-size:13px}.mgvc svg{display:block;width:100%;height:auto;margin-top:4px}.mgvc svg text{fill:var(--mut);font-size:10px}
+.mgzp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgzp:first-child{border-top:0}.mgzp b{flex:0 0 34px}.mgzp .in{flex:0 1 120px}.mgzp small{flex:1;text-align:right;color:var(--mut);font-size:12.5px}
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
 .mgh{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.mgh:first-child{border-top:0}.mgh span{color:var(--mut)}
@@ -236,7 +239,36 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="btns mgseg"><button class="b" onclick="mgRun('test',0)">KH</button><button class="b" onclick="mgRun('test',1)">Ca</button><button class="b" onclick="mgRun('test',2)">Mg</button></div>
   <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button><button class="b" onclick="mgCmd('leeren')">Röhrchen leeren</button></div>
  </div>
+ <div class="card"><h2>Verlauf</h2>
+  <div class="btns mgseg" id="mVz" style="margin:0 0 6px"><button class="b" onclick="mgVz(7)">7 Tage</button><button class="b" onclick="mgVz(30)">30 Tage</button><button class="b" onclick="mgVz(90)">90 Tage</button></div>
+  <div id="mVc"></div>
+ </div>
  <details class="card mgd" id="mAbl"><summary><span>Messablauf<small id="mAblS">keine Messung aktiv</small></span></summary><div id="mAblL"></div></details>
+ <details class="card mgd" id="mMeC"><summary><span>Messeinstellungen<small>Zeitpläne, Titrationsschritte, Mengen und Zeiten</small></span></summary>
+  <h3 style="margin-top:0">Zeitpläne</h3>
+  <div class="mut">Jeder Test hat sein eigenes Intervall, 0 = nur von Hand. Mg braucht Ca aus demselben Lauf, deshalb misst das Gerät Ca bei jeder Mg-Messung mit.</div>
+  <div id="mZp"></div>
+  <div class="btns"><button class="b p" onclick="mgZpSave()">Zeitpläne speichern</button></div>
+  <h3>Test</h3>
+  <div class="btns mgseg" id="mMeT" style="margin:0 0 6px"><button class="b" onclick="mgMeT(0)">KH</button><button class="b" onclick="mgMeT(1)">Ca</button><button class="b" onclick="mgMeT(2)">Mg</button></div>
+  <div class="row"><label>Feinschritt min.<small class="mut" style="display:block">nahe am Umschlag</small></label><div class="in"><input id="mMsmin" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Feinschritt max.<small class="mut" style="display:block">bis der Umschlag beginnt</small></label><div class="in"><input id="mMsmax" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Vorlauf<small class="mut" style="display:block">Anteil des letzten Verbrauchs, zügig</small></label><div class="in"><input id="mMvorlauf" class="mgf" inputmode="decimal"><span class="unit">%</span></div></div>
+  <div class="row"><label>Umschlag-Schwelle<small class="mut" style="display:block">so stark muss die Farbe kippen (0,03–0,6)</small></label><div class="in"><input id="mMumschlag" class="mgf" inputmode="decimal"></div></div>
+  <div class="row" id="mMpR"><label>Puffer</label><div class="in"><input id="mMpuffer" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row" id="mMiR"><label>Indikator</label><div class="in"><input id="mMindikator" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="mut" id="mMx"></div>
+  <div class="btns"><button class="b p" onclick="mgMeSave()">Für diesen Test speichern</button></div>
+  <h3>Für alle Tests</h3>
+  <div class="row"><label>Probe</label><div class="in"><input id="mMprobe" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Spülgänge vorher</label><div class="in"><input id="mMspuelv" class="mgf" type="number" min="0" max="5"></div></div>
+  <div class="row"><label>Spülgänge nachher</label><div class="in"><input id="mMspueln" class="mgf" type="number" min="0" max="5"></div></div>
+  <div class="row"><label>Mischen nach jeder Dosis</label><div class="in"><input id="mMmisch" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
+  <div class="row"><label>Beruhigen vor dem Messen</label><div class="in"><input id="mMruhe" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
+  <div class="row"><label>Rühren nach dem Puffer</label><div class="in"><input id="mMpruehr" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
+  <div class="btns"><button class="b p" onclick="mgMeAll()">Speichern</button><button class="b" onclick="confirm('Alle Messeinstellungen auf Standard zurücksetzen? Zeitpläne bleiben.')&&mgCmd('messreset')">Standardwerte</button></div>
+  <div class="mut" id="mMv" style="margin-top:8px"></div>
+ </details>
  <details class="card mgd"><summary><span>Manuelle Steuerung<small>Jede Pumpe von Hand vor- und zurückfahren</small></span></summary>
   <div class="row"><label for="mHp">Pumpe</label><select id="mHp" style="flex:0 1 210px" onchange="mgDraw()"></select></div>
   <div class="mgc"><div class="hd"><b>Röhrchen</b><span id="mHrT"></span></div><div class="mgbar"><i id="mHrB"></i></div></div>
@@ -297,12 +329,21 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  </div>
  <div class="card"><h2>Tests kalibrieren</h2><div class="mut">Direkt nach einer Messung den Referenzwert (z.B. vom Labor) eintragen. Erst Ca, dann Mg.</div><div id="mTe"></div></div>
  <div class="card"><h2>Automatik und Warnungen</h2>
-  <div class="row"><label>Messen alle<small class="mut" style="display:block">0 = nur von Hand</small></label><div class="in"><input id="mIv" type="number" min="0" max="168"><span class="unit">h</span></div><button class="b" onclick="mgCmd('intervall',0,$('#mIv').value)">OK</button></div>
+  <div class="mut" style="margin-bottom:4px">Zeitpläne je Test: Messung → Messeinstellungen</div>
   <div class="row"><label>Warnen unter<small class="mut" style="display:block">Flaschen bzw. freier Platz im Abfall</small></label><div class="in"><input id="mWq" inputmode="decimal"><span class="unit">%</span></div><button class="b" onclick="mgCmd('warn',0,mgNum('#mWq'))">OK</button></div>
  </div>
  <div class="card" id="mEnC" style="display:none"><h2>Motortreiber</h2>
   <div class="mut">Werden die Pumpen auch im Stillstand heiß oder lassen sie sich dann nicht von Hand drehen, sind die Treiber ständig eingeschaltet. Dann diesen Schalter umlegen. Danach müssen sich alle Pumpen im Stillstand von Hand drehen lassen und beim Kalibrierlauf darf nur die gewählte Pumpe laufen.</div>
   <div class="row"><label for="mEn">Treiber-Freigabe (EN) umgekehrt<small class="mut" style="display:block">aus = EN LOW schaltet ein (A4988, DRV8825, TMC2209)</small></label><input type="checkbox" id="mEn" onchange="mgCmd('enpol',0,+this.checked)"></div>
+ </div>
+ <div class="card" id="mLedC"><h2>LED-Panele</h2>
+  <div class="mut">Drei WS2812-Panele hintereinander an einer Datenleitung. Es leuchtet das Panel des Tests, der gerade gemessen wird.</div>
+  <div class="row"><label>Datenpin</label><select id="mLpin" style="flex:0 1 150px" onchange="mgCmd('ledpin',0,this.value)"></select></div>
+  <div class="row"><label>LEDs je Panel</label><div class="in"><input id="mLn" class="mgf" type="number" min="1" max="256"></div><button class="b" onclick="mgCmd('ledn',0,$('#mLn').value);mgClean('#mLn')">OK</button></div>
+  <div class="row"><label>Helligkeit <b id="mLhV"></b></label><input type="range" id="mLh" min="0" max="255" oninput="$('#mLhV').textContent=Math.round(this.value/2.55)+' %'" onchange="mgCmd('ledhell',0,this.value)"></div>
+  <div class="row"><label for="mLan">Während der Messung leuchten</label><input type="checkbox" id="mLan" onchange="mgCmd('ledan',0,+this.checked)"></div>
+  <div id="mLt"></div>
+  <div class="mut" id="mLi" style="margin-top:8px"></div>
  </div>
  <div class="card"><h2>Sensor</h2><div class="mut" id="mSe"></div><div class="btns"><button class="b" onclick="mgCmd('sensor')">Sensor prüfen</button></div></div>
  <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
@@ -579,7 +620,9 @@ window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o
 function mgCmd(c,id,w,x){if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
 function mgRun(c,id){const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
-const mgSet=(q,v)=>{const e=$(q);if(e&&document.activeElement!==e)e.value=v};
+const mgSet=(q,v)=>{const e=$(q);if(e&&document.activeElement!==e&&e.dataset.d!='1')e.value=v};
+const mgClean=q=>$$(q).forEach(e=>delete e.dataset.d);
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('mgf'))e.target.dataset.d='1'});
 const mgBar=(name,txt,q,k)=>`<div class="mgc"><div class="hd"><b>${escH(name)}</b><span>${txt}</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,q)).toFixed(0)}%"></i></div></div>`;
 function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').textContent=$('#mName').textContent=nm;mgSet('#mRen',nm);
  if(!s){$('#mSub').textContent='wird abgefragt …';$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
@@ -592,7 +635,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
   $('#mTe').innerHTML=(s.tests||[]).map((t,i)=>`<h3>${escH(t.name)} <small class="mut" id="mTf${i}"></small></h3><div class="row"><label>Referenz</label><div class="in"><input id="mR${i}" inputmode="decimal"><span class="unit">${escH(t.einheit)}</span></div><button class="b p" onclick="mgCmd('ref',${i},mgNum('#mR${i}'))">Kalibrieren</button></div><div class="row"><label>max. Titriermenge</label><div class="in"><input id="mX${i}" inputmode="decimal" value="${t.max??''}"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('max',${i},mgNum('#mX${i}'))">OK</button></div>`).join('');
   $('#mPo').innerHTML=PO.length?'<option value="-1">kein Port</option>'+PO.map((x,k)=>`<option value="${k}">${escH(x)}</option>`).join(''):'<option>braucht Firmware 1.8.0</option>';$('#mPo').disabled=!PO.length;
   {const hv=$('#mHp').value;$('#mHp').innerHTML=P.map((p,i)=>`<option value="${i}">${escH(p.name)}${PO.length?' · '+escH(pn(p)):''}</option>`).join('');if(hv!=='')$('#mHp').value=hv}
-  mgSet('#mIv',s.intervall);mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
+  mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
  (s.tests||[]).forEach((t,i)=>{const e=$('#mTf'+i);if(e)e.textContent='· Faktor '+fmtN(t.faktor||1,3)});
  // Messung, Messablauf, Handbetrieb
  mgAbl(s);mgProg(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
@@ -614,7 +657,8 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
   $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?fmtN(p.spm,0)+' Schritte/ml':'Noch nicht kalibriert')+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
  // Verlauf und Einstellungen
  const h=(s.verlauf||[]).slice(0,10);$('#mHist').innerHTML=h.map(e=>{const t=(s.tests||[])[e[0]]||{};return `<div class="mgh"><span>${e[2]?new Date(e[2]*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</span><b>${escH(t.name||N3[e[0]]||'')} ${fmtN(e[1],e[0]?0:2)} ${escH(t.einheit||'')}</b></div>`}).join('')||'<div class="mut">Noch keine Messung seit dem letzten Einschalten des Geräts.</div>';
- $('#mInfo').textContent=`Firmware ${s.fw}`+(s.intervall?` · misst alle ${s.intervall} h`:' · misst nur von Hand');$('#mSe').textContent=s.sensor||'–';$('#mEnC').style.display=s.enHigh!=null?'':'none';$('#mEn').checked=!!s.enHigh;
+ $('#mInfo').textContent=`Firmware ${s.fw} · `+(s.zeitplan?(s.zeitplan.some(x=>x)?'Zeitpläne: '+s.zeitplan.map((h,i)=>N3[i]+' '+(h?h+' h':'aus')).join(', '):'misst nur von Hand'):(s.intervall?`misst alle ${s.intervall} h`:'misst nur von Hand'));
+ mgMe(s);mgLed(s);mgHist(s);$('#mSe').textContent=s.sensor||'–';$('#mEnC').style.display=s.enHigh!=null?'':'none';$('#mEn').checked=!!s.enHigh;
  $('#mWz').textContent={connecting:'Verbinde …',ok:'Verbunden und gespeichert',fail:'Verbindung fehlgeschlagen, altes WLAN bleibt'}[s.wlan]||'';
  const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`}
 const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Zweimal mit Beckenwasser spülen',''],['Probe einfüllen','5 ml Beckenwasser'],['Puffer zugeben und rühren','nur Ca und Mg'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','bei KH steckt er in der HCl'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs'],['Feinschritte bis zum Farbumschlag','jeder Schritt ein Kurvenpunkt'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
@@ -633,6 +677,50 @@ function mgProg(s){const el=$('#mProg');if(s.plan==null||!s.laeuft||!s.plan){el.
  $('#mPrT').textContent=rest!=null?'noch ca. '+mgMin(rest):(cur>=0?N3[cur]+' läuft':'');
  const n=Math.min(...ids.map(i=>((s.dauer&&s.dauer[i])||[]).filter(x=>x>0).length));
  $('#mPrS').textContent=(ids.length>1?'Gesamt '+ids.map(i=>N3[i]).join(' + '):N3[ids[0]])+' · '+(ok?'aus der mittleren Dauer der letzten '+Math.min(4,n)+' Messungen':'geschätzt, genau ab der 3. Messung'+(n?' ('+n+' von 3)':''))}
+// ---- Messeinstellungen und Zeitpläne
+let mMeT=0;
+function mgMeT(i){mMeT=i;mgClean('#mMeC .mgf');if(M)mgMe(M)}
+const mgZ=v=>v==null||v===''?'':String(v).replace('.',',');
+function mgMe(s){const c=$('#mMeC');if(!s.mess){c.style.display='none';return}c.style.display='';const m=s.mess,t=m.t[mMeT];
+ $$('#mMeT button').forEach((b,i)=>b.classList.toggle('on',i==mMeT));
+ if(!$('#mZp').children.length)$('#mZp').innerHTML=N3.map((n,i)=>`<div class="mgzp"><b>${n}</b><span class="mut">alle</span><div class="in"><input id="mZ${i}" class="mgf" type="number" min="0" max="720"><span class="unit">h</span></div><small id="mZn${i}"></small></div>`).join('');
+ N3.forEach((n,i)=>{mgSet('#mZ'+i,s.zeitplan[i]);const f=s.faellig&&s.faellig[i];$('#mZn'+i).textContent=!s.zeitplan[i]?'aus':f==null?'Uhrzeit fehlt':f<=0?'fällig':'nächste in '+mgMin(f)});
+ ['smin','smax','vorlauf','umschlag','puffer','indikator'].forEach(k=>mgSet('#mM'+k,mgZ(t[k])));
+ $('#mMpR').style.display=t.hatPuffer?'':'none';$('#mMiR').style.display=t.hatIndikator?'':'none';
+ $('#mMx').textContent=`Max. Titriermenge ${fmtN(t.mlMax,2)} ml (Optionen → Tests kalibrieren). Sind min. und max. gleich, titriert das Gerät in gleichen Schritten.`;
+ ['probe','spuelv','spueln','misch','ruhe','pruehr'].forEach(k=>mgSet('#mM'+k,mgZ(m[k])));
+ const sum=m.t.map((x,i)=>N3[i]+' '+fmtN(x.smin,3)+'–'+fmtN(x.smax,3)+' ml').join(' · ');$('#mMv').textContent='Feinschritte: '+sum}
+function mgMeSave(){const x={};['smin','smax','vorlauf','umschlag','puffer','indikator'].forEach(k=>{const e=$('#mM'+k);if(e.closest('.row').style.display!='none')x[k]=String(e.value).replace(',','.')});
+ const a=parseFloat(x.smin),b=parseFloat(x.smax);if(!(a>0&&b>0)){toast('Feinschritte eintragen');return}if(a>b){toast('Min. darf nicht größer als max. sein');return}
+ mgCmd('mess',mMeT,0,x);mgClean('#mMeC .mgf')}
+function mgMeAll(){const x={};['probe','spuelv','spueln','misch','ruhe','pruehr'].forEach(k=>x[k]=String($('#mM'+k).value).replace(',','.'));mgCmd('mess',9,0,x);mgClean('#mMeC .mgf')}
+function mgZpSave(){if(!M||!M.zeitplan)return;N3.forEach((n,i)=>{const v=parseInt($('#mZ'+i).value)||0;if(v!=M.zeitplan[i])mgCmd('plan',i,v)});mgClean('#mZp .mgf');toast('Zeitpläne gesendet')}
+// ---- LED-Panele
+function mgLed(s){const c=$('#mLedC');if(!s.led){c.style.display='none';return}c.style.display='';const L=s.led,ps=$('#mLpin');
+ if(!ps.options.length)ps.innerHTML='<option value="-1">aus</option>'+L.pins.map(p=>`<option value="${p}">GPIO ${p}</option>`).join('');
+ if(document.activeElement!==ps)ps.value=L.pin;mgSet('#mLn',L.n);const h=$('#mLh');if(document.activeElement!==h){h.value=L.hell;$('#mLhV').textContent=Math.round(L.hell/2.55)+' %'}$('#mLan').checked=!!L.an;
+ if(!$('#mLt').children.length)$('#mLt').innerHTML=N3.map((n,i)=>`<div class="mgld"><b>${n}</b><select id="mLp${i}" onchange="mgCmd('ledpanel',${i},this.value)"><option value="0">Panel 1</option><option value="1">Panel 2</option><option value="2">Panel 3</option></select><input type="color" id="mLc${i}" onchange="mgCmd('ledfarbe',${i},parseInt(this.value.slice(1),16))"><button class="b" onclick="mgCmd('ledtest',+$('#mLp${i}').value)">Test</button></div>`).join('');
+ N3.forEach((n,i)=>{const p=$('#mLp'+i),cc=$('#mLc'+i);if(document.activeElement!==p)p.value=L.panel[i];if(document.activeElement!==cc)cc.value='#'+(L.farbe[i]>>>0).toString(16).padStart(6,'0')});
+ $('#mLi').textContent=L.pin<0?'Aus. Erst den Datenpin wählen (GPIO 2, 16 oder 17; alle anderen Pins sind belegt).':`GPIO ${L.pin} · ${3*L.n} LEDs · `+(L.zeigt>=0?'leuchtet: Panel '+(L.zeigt+1):'gerade aus')+'. Netzteil passend wählen: je LED bis 60 mA bei voller Helligkeit.'}
+// ---- Verlauf: Werte vom Gerät, in der App gesammelt (bleiben auch nach einem Neustart des Geräts)
+let mVz=30;
+function mgVz(d){mVz=d;if(M)mgHist(M)}
+function mgHist(s){const k='mgH:'+mU;let H;try{H=JSON.parse(lsg(k)||'{}')}catch(e){H={}}let neu=false;
+ for(let i=0;i<3;i++){H[i]=H[i]||[];const seen=new Set(H[i].map(x=>x[0]));(s.verlauf||[]).forEach(e=>{if(e[0]==i&&e[2]&&!seen.has(e[2])){H[i].push([e[2],e[1]]);seen.add(e[2]);neu=true}});
+  const t=(s.tests||[])[i];if(t&&t.ok&&t.zeit&&!seen.has(t.zeit)){H[i].push([t.zeit,t.wert]);neu=true}H[i].sort((a,b)=>a[0]-b[0]);if(H[i].length>400)H[i]=H[i].slice(-400)}
+ if(neu)lss(k,JSON.stringify(H));
+ $$('#mVz button').forEach(b=>b.classList.toggle('on',b.textContent.startsWith(mVz+' ')));
+ const t0=Date.now()/1000-mVz*86400,C=['var(--acc)','#3fe0a0','#c08bff'];
+ $('#mVc').innerHTML=[0,1,2].map(i=>{const p=H[i].filter(x=>x[0]>=t0),u=((s.tests||[])[i]||{}).einheit||'',d=i?0:2,l=p[p.length-1];
+  return `<div class="mgvc"><div class="hd"><b>${N3[i]}</b><span>${l?fmtN(l[1],d)+' '+escH(u)+' · '+p.length+' Messungen':'keine Messung'}</span></div>${mgChart(p,d,C[i],i==0)}</div>`}).join('')}
+function mgChart(p,dec,col,band){const W=320,H=110,L=34,B=16,T=6;if(p.length<2)return `<svg viewBox="0 0 ${W} 40"><text x="${W/2}" y="24" text-anchor="middle">${p.length?'erst ein Messwert':'noch keine Werte'}</text></svg>`;
+ let lo=Math.min(...p.map(x=>x[1])),hi=Math.max(...p.map(x=>x[1]));const g=D.range||{};let bL=null,bH=null;if(band&&g.khL!=null){bL=g.khL;bH=g.khH;lo=Math.min(lo,bL);hi=Math.max(hi,bH)}
+ const pad=(hi-lo)*.15||Math.abs(hi)*.03||.1;lo-=pad;hi+=pad;const a=p[0][0],b=Math.max(p[p.length-1][0],a+1),X=t=>L+(t-a)/(b-a)*(W-L-4),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ let s=bL!=null?`<rect x="${L}" y="${Y(bH).toFixed(1)}" width="${W-L-4}" height="${Math.max(1,Y(bL)-Y(bH)).toFixed(1)}" fill="rgba(80,220,140,.12)"/>`:'';
+ [hi-pad,(hi+lo)/2,lo+pad].forEach(v=>s+=`<line x1="${L}" x2="${W-4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.07)"/><text x="${L-4}" y="${(Y(v)+3).toFixed(1)}" text-anchor="end">${fmtN(v,dec)}</text>`);
+ for(let k=0;k<4;k++){const t=a+(b-a)*k/3;s+=`<text x="${X(t).toFixed(1)}" y="${H-3}" text-anchor="${k==0?'start':k==3?'end':'middle'}">${new Date(t*1000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</text>`}
+ s+=`<path d="${p.map((x,i)=>(i?'L':'M')+X(x[0]).toFixed(1)+' '+Y(x[1]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`+p.map(x=>`<circle cx="${X(x[0]).toFixed(1)}" cy="${Y(x[1]).toFixed(1)}" r="2.3" fill="${col}"/>`).join('');
+ return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 // ---- Titrationskurve

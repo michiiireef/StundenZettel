@@ -31,7 +31,7 @@ struct Behaelter {
 struct Ergebnis { float wert, ml, mmolRoh; uint32_t zeit; bool ok; };
 
 enum Befehl : uint8_t { B_TEST, B_ALLE, B_PUMPE_KAL, B_ENTLUEFTEN, B_LEEREN, B_SENSOR,
-                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE, B_TESTML, B_MANUELL };
+                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE, B_TESTML, B_MANUELL, B_PLAN };
 struct Auftrag { Befehl b; uint8_t id; uint32_t wert; };
 
 static Einstellungen cfg;
@@ -43,7 +43,7 @@ static char warteText[48] = "";             // Knopf "Weiter" auf der Weboberfla
 static volatile uint8_t warteNr = 0;        // schuetzt vor doppeltem Antippen
 static volatile bool weiter = false;
 static Ergebnis letzte[TESTS] = {};
-static const int HISTORIE = 60;
+static const int HISTORIE = 90;
 static struct { uint8_t test; float wert; uint32_t zeit; } hist[HISTORIE];
 static int histN = 0;                       // Gesamtzahl, Ringpuffer
 static Endpunkt kurve;                      // Auswertung des laufenden Tests
@@ -57,6 +57,14 @@ static volatile uint8_t ablaufSchritt = 0;
 // Messfortschritt fuer die App: Dauer der letzten 4 erfolgreichen Messungen je Test (s, NVS "dau1"),
 // laufender Test, geplante und fertige Tests (Bitmasken)
 static uint16_t dauer[3][4];
+
+// Messeinstellungen, in der App aenderbar (eigener NVS-Eintrag "mes1")
+struct MessTest { float schrittMin, schrittMax, vorlauf, minAenderung, pufferMl, indikatorMl; };
+struct MessCfg  { MessTest t[3]; float probeMl; uint8_t spuelVor, spuelNach; uint16_t mischMs, beruhigMs, pufferRuehrMs; };
+static MessCfg mes;
+// Zeitplaene je Test (NVS "plan1"): Intervall in Stunden (0 = aus) und letzter Start (Unixzeit)
+struct Zeitplan { uint16_t h[3]; uint32_t letzt[3]; };
+static Zeitplan zp;
 static volatile int8_t messTest = -1;
 static volatile uint32_t messT0 = 0, planT0 = 0;
 static volatile uint8_t planMaske = 0, planFertig = 0;
@@ -83,6 +91,33 @@ static void setText(char *ziel, size_t n, const char *fmt, va_list a) {
 static void status(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(status_, sizeof status_, fmt, a); va_end(a); }
 static bool fehler(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(fehler_, sizeof fehler_, fmt, a); va_end(a); return false; }
 
+inline void messStandard() {
+  for (int i = 0; i < TESTS; i++) {
+    const TestCfg &c = TEST[i];
+    mes.t[i] = { c.schrittMl, c.schrittMl, c.vorlauf, c.minAenderung, c.pufferMl, c.indikatorMl };
+  }
+  mes.probeMl = PROBE_ML; mes.spuelVor = SPUELEN_VORHER; mes.spuelNach = SPUELEN_NACHHER;
+  mes.mischMs = MISCH_MS; mes.beruhigMs = BERUHIG_MS; mes.pufferRuehrMs = 8000;
+}
+inline bool messGueltig(const MessCfg &m) {
+  if (!(m.probeMl >= 2 && m.probeMl <= 8) || m.spuelVor > 5 || m.spuelNach > 5) return false;
+  if (m.mischMs < 300 || m.mischMs > 20000 || m.beruhigMs > 10000 || m.pufferRuehrMs < 1000 || m.pufferRuehrMs > 30000) return false;
+  for (int i = 0; i < TESTS; i++) {
+    const MessTest &t = m.t[i];
+    if (!(t.schrittMin >= 0.002f && t.schrittMin <= t.schrittMax && t.schrittMax <= 0.5f)) return false;
+    if (!(t.vorlauf >= 0 && t.vorlauf <= 0.95f) || !(t.minAenderung >= 0.03f && t.minAenderung <= 0.6f)) return false;
+    if (!(t.pufferMl >= 0 && t.pufferMl <= 2) || !(t.indikatorMl >= 0 && t.indikatorMl <= 1)) return false;
+    if (m.probeMl + t.pufferMl + t.indikatorMl + 0.5f > ROEHRCHEN_MAX_ML) return false;   // Platz zum Titrieren
+  }
+  return true;
+}
+// Faellige Tests als Bitmaske. Mg braucht Ca aus demselben Lauf, deshalb kommt Ca dann mit.
+static uint8_t faellig(uint32_t n) {
+  uint8_t m = 0;
+  for (int i = 0; i < TESTS; i++) if (zp.h[i] && n - zp.letzt[i] >= zp.h[i] * 3600UL) m |= 1 << i;
+  if (m >> T_MG & 1) m |= 1 << T_CA;
+  return m;
+}
 static void speichern() {
   Einstellungen k; Behaelter b;
   { Sperre s; k = cfg; b = beh; }
@@ -108,6 +143,12 @@ static void laden() {
   if (nvs.getBytesLength("dran") == sizeof pumpen::dran) nvs.getBytes("dran", pumpen::dran, sizeof pumpen::dran);
   if (nvs.getBytesLength("hz1") == sizeof pumpen::hz) nvs.getBytes("hz1", pumpen::hz, sizeof pumpen::hz);
   pumpen::enHigh = nvs.getBool("enp", false);
+  messStandard();
+  if (nvs.getBytesLength("mes1") == sizeof mes) nvs.getBytes("mes1", &mes, sizeof mes);
+  if (!messGueltig(mes)) messStandard();
+  if (nvs.getBytesLength("plan1") == sizeof zp) nvs.getBytes("plan1", &zp, sizeof zp);
+  else for (int i = 0; i < TESTS; i++) { zp.h[i] = cfg.intervallH; zp.letzt[i] = cfg.letzterLauf; }   // alte Einstellung uebernehmen
+  if (nvs.getBytesLength("his1") == sizeof hist) { nvs.getBytes("his1", hist, sizeof hist); histN = max(0, (int)nvs.getInt("hisN", 0)); }
   if (nvs.getBytesLength("dau1") == sizeof dauer) nvs.getBytes("dau1", dauer, sizeof dauer);
   if (nvs.getBytesLength("port1") == sizeof pumpen::port) nvs.getBytes("port1", pumpen::port, sizeof pumpen::port);
   if (!pumpen::portsGueltig()) pumpen::portsStandard();
@@ -229,7 +270,7 @@ static bool titriere(Titration &t, float zielMl) {
 }
 // Mischen, beruhigen, messen; der Punkt landet auch in der angezeigten Kurve
 static bool verhaeltnis(uint8_t test, const Licht &leer, float ml, float &r) {
-  if (!ruehren(MISCH_MS) || !warte(BERUHIG_MS)) return false;
+  if (!ruehren(mes.mischMs) || !warte(mes.beruhigMs)) return false;
   Licht l;
   if (!sensor.messe(l, test)) return fehler("Sensorfehler oder Uebersteuerung");
   r = farbverhaeltnis(leer, l);
@@ -251,12 +292,12 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
-    if (!spuelen(SPUELEN_VORHER)) return A_FEHLER;
+    if (!spuelen(mes.spuelVor)) return A_FEHLER;
     status("%s: Probe einfuellen", c.name); ablaufSchritt = 3;
-    if (!dosiere(P_PROBE, PROBE_ML)) return A_FEHLER;
+    if (!dosiere(P_PROBE, mes.probeMl)) return A_FEHLER;
     ablaufSchritt = 4;
-    if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, c.pufferMl)) return A_FEHLER;
-    if (!ruehren(c.pufferPumpe >= 0 ? 8000 : MISCH_MS) || !warte(BERUHIG_MS)) return A_FEHLER;
+    if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, mes.t[id].pufferMl)) return A_FEHLER;
+    if (!ruehren(c.pufferPumpe >= 0 ? mes.pufferRuehrMs : mes.mischMs) || !warte(mes.beruhigMs)) return A_FEHLER;
 
     // Leerwert NACH dem Puffer: Mg(OH)2-Truebung beim Ca-Test ist damit enthalten
     Licht leer; ablaufSchritt = 5;
@@ -265,12 +306,12 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
 
     { Sperre s; kurven[id].start(sensor.typ(), jetzt()); }
     float r0; ablaufSchritt = 6;
-    if (c.indikatorPumpe >= 0) { if (!dosiere(c.indikatorPumpe, c.indikatorMl)) return A_FEHLER; }
+    if (c.indikatorPumpe >= 0) { if (!dosiere(c.indikatorPumpe, mes.t[id].indikatorMl)) return A_FEHLER; }
     else if (!titriere(t, min(0.3f, vorlaufMl * 0.5f))) return A_FEHLER;   // Farbe steckt in der HCl
     if (!verhaeltnis(id, leer, t.ml, r0)) return A_FEHLER;
     if (isnan(r0)) { fehler("%s: keine Indikatorfarbe erkannt", c.name); return A_FEHLER; }
 
-    { Sperre s; kurve.start(r0, c.minAenderung); }
+    { Sperre s; kurve.start(r0, mes.t[id].minAenderung); }
     status("%s: Vorlauf %.2f ml", c.name, vorlaufMl); ablaufSchritt = 7;
     float r = r0, portion = max(vorlaufMl / 6, 0.15f);
     while (t.ml < vorlaufMl - 0.001f) {           // Portionen, je ein Kurvenpunkt
@@ -283,7 +324,9 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     { Sperre s; kurve.punkt(t.ml, r); }
     ablaufSchritt = 8;
     while (true) {
-      float ziel = t.ml + c.schrittMl;
+      // grosse Schritte bis der Umschlag beginnt, dann kleine
+      const MessTest &m = mes.t[id];
+      float ziel = t.ml + (fabsf(r - r0) < m.minAenderung * 0.3f ? m.schrittMax : m.schrittMin);
       if (ziel > maxMl + 0.001f || kurve.voll()) {
         fehler("%s: kein Farbumschlag bis %.2f ml", c.name, t.ml); return A_FEHLER;
       }
@@ -306,7 +349,7 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
   sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
-  sauber = sauber && spuelen(SPUELEN_NACHHER);
+  sauber = sauber && spuelen(mes.spuelNach);
   return sauber ? a : (a == A_OK ? A_OK : A_FEHLER);
 }
 
@@ -335,6 +378,7 @@ static bool bereit(uint8_t id) {
 static bool messungLauf(uint8_t id);
 static bool messung(uint8_t id) {
   messTest = id; messT0 = millis();
+  if (jetzt()) { zp.letzt[id] = jetzt(); nvs.putBytes("plan1", &zp, sizeof zp); }
   bool ok = messungLauf(id);
   if (ok) {
     for (int k = 3; k > 0; k--) dauer[id][k] = dauer[id][k - 1];
@@ -347,7 +391,7 @@ static bool messung(uint8_t id) {
 static bool messungLauf(uint8_t id) {
   const TestCfg &c = TEST[id];
   if (!bereit(id)) return false;
-  float vorlauf = min(cfg.erwartet[id] * c.vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
+  float vorlauf = min(cfg.erwartet[id] * mes.t[id].vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
   Ausgang a = A_FEHLER;
   for (int i = 0; i < 2; i++) {
     a = versuch(id, vorlauf, ml);
@@ -357,7 +401,7 @@ static bool messungLauf(uint8_t id) {
   }
   if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
 
-  float mmol = mmolProLiter(ml, c.mol, PROBE_ML), wert;
+  float mmol = mmolProLiter(ml, c.mol, mes.probeMl), wert;
   float korr = mmol * cfg.faktor[id];
   if (id == T_KH)      wert = korr * DKH_PRO_MEQ;
   else if (id == T_CA) wert = korr * MG_CA;
@@ -370,6 +414,7 @@ static bool messungLauf(uint8_t id) {
     fehler_[0] = 0;
   }
   nvs.putBytes("erg1", letzte, sizeof letzte);
+  nvs.putBytes("his1", hist, sizeof hist); nvs.putInt("hisN", histN);
   speichern();
   status("%s = %.2f %s (%.3f ml)", c.name, wert, c.einheit, ml);
   return true;
@@ -444,14 +489,15 @@ static void ausfuehren(const Auftrag &a) {
   switch (a.b) {
     case B_TEST: planMaske = 1 << a.id; planFertig = 0; planT0 = millis(); messung(a.id); break;
     case B_ALLE:
+    case B_PLAN:
       planMaske = 0; planFertig = 0; planT0 = millis();
-      for (uint8_t i = 0; i < TESTS; i++) if (belegt(i)) planMaske |= 1 << i;
+      for (uint8_t i = 0; i < TESTS; i++) if (belegt(i) && (a.b == B_ALLE || (a.id >> i & 1))) planMaske |= 1 << i;
       { Sperre s; cfg.letzterLauf = jetzt(); }
       speichern();
       {
         bool caOk = false; char erster[128] = "";
         for (uint8_t i = 0; i < TESTS && !abbruch; i++) {
-          if (!belegt(i)) continue;                  // Pumpen fehlen noch
+          if (!(planMaske >> i & 1)) continue;       // nicht geplant oder Pumpen fehlen
           if (i == T_MG && !caOk) { planMaske &= ~(1 << i); continue; }   // Mg nie mit altem Ca rechnen
           bool ok = messung(i);
           if (i == T_CA) caOk = ok;
