@@ -739,6 +739,30 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Live-Spektrum: ein Bild anfordern (live = 1 hält den Sensor kurz bereit), dann auf das neue Bild warten */
+            @android.webkit.JavascriptInterface
+            fun meterSpectrum(url: String, live: Int, led: Int) {
+                if (!url.startsWith("http")) return
+                io.execute {
+                    val o = org.json.JSONObject().put("url", url)
+                    val vor = Net.getJson(url, "/api/spektrum", 5000)?.optLong("nr", -1) ?: -1L
+                    val (code, txt) = Net.postForm(url, "/api/befehl",
+                        linkedMapOf("cmd" to "live", "id" to (if (live == 1) "1" else "0"), "w" to (if (led == 1) "1" else "0")), 6000)
+                    if (code != 200) {
+                        o.put("ok", false).put("msg", if (code == 409) "Gerät arbeitet gerade (Messung läuft)" else if (code == -1) "Keine Verbindung" else txt.take(120).ifBlank { "Fehler $code" })
+                    } else {
+                        var d: org.json.JSONObject? = null
+                        for (i in 0 until 16) {
+                            Thread.sleep(250)
+                            val x = Net.getJson(url, "/api/spektrum", 4000) ?: continue
+                            if (x.optLong("nr", -1) != vor) { d = x; break }
+                        }
+                        if (d != null) o.put("ok", true).put("d", d) else o.put("ok", false).put("msg", "Kein neues Bild vom Sensor")
+                    }
+                    jsCall("meterSpec", o.toString())
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun meterFwBundled(): String = Firmware.bundledVersion(this@MainActivity, "messgeraet")
 

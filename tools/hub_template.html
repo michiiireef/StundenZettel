@@ -330,6 +330,12 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div id="mCh"><svg id="mSv"></svg><div id="mTip"></div></div><div class="mglg" id="mLg"></div><div class="mut" id="mKt" style="margin-top:8px"></div>
   <div class="btns"><button class="b" onclick="mgCurve()">Aktualisieren</button></div>
  </div>
+ <div class="card"><h2>Spektrum live</h2>
+  <div class="mut">Was der Sensor gerade sieht, Kanal für Kanal. Mit LED: Licht durch das Röhrchen. Ohne LED: nur Umgebungslicht.</div>
+  <div class="btns mgseg" style="margin:10px 0 0"><button class="b" id="mSpL" onclick="mgSpLed()">LED an</button><button class="b" id="mSpV" onclick="mgSpLive()">Live</button><button class="b" onclick="mgSp(0)">Einmal messen</button></div>
+  <div id="mSpC" style="margin-top:10px"><svg id="mSpS" style="display:block;width:100%"></svg></div>
+  <div class="mut" id="mSpT" style="margin-top:6px">Noch nicht gemessen.</div>
+ </div>
 </div>
 
 <div class="mgp" data-p="beh">
@@ -826,6 +832,24 @@ function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=Stri
 // ---- Titrationskurve
 function mgEl(i){mKE=i;mgMal();mgCurve()}
 function mgCurve(){if(mU&&A.meterCurve)A.meterCurve(mU,mKE)}
+// ---- Spektrum live (nur während eines Tests gesperrt; das Gerät ruht dabei)
+let spLed=true,spLive=false,spBusy=false,spD=null,spTm=0;
+function mgSpLed(){spLed=!spLed;mgSpBtn();mgSp(spLive)}
+function mgSpLive(){spLive=!spLive;mgSpBtn();if(spLive)mgSp(1)}
+function mgSpBtn(){$('#mSpL').classList.toggle('on',spLed);$('#mSpL').textContent=spLed?'LED an':'LED aus';$('#mSpV').classList.toggle('on',spLive)}
+function mgSp(live){if(!mU||spBusy||!A.meterSpectrum)return;spBusy=true;if(!spD)$('#mSpT').textContent='misst …';A.meterSpectrum(mU,live?1:0,spLed?1:0)}
+window.meterSpec=o=>{spBusy=false;if(!o||o.url!=mU)return;
+ if(!o.ok){$('#mSpT').textContent=o.msg||'Keine Antwort';spLive=false;mgSpBtn();return}
+ spD=o.d;mgSpMal();clearTimeout(spTm);
+ if(spLive&&curTab=='mg'&&mTab=='kurve')spTm=setTimeout(()=>mgSp(1),400);else if(spLive){spLive=false;mgSpBtn()}};
+function mgSpMal(){const d=spD;if(!d||!d.k||!d.k.length)return;const k=d.k.slice().sort((x,y)=>x[1]-y[1]),W=Math.max(280,$('#mSpC').clientWidth||300),H=190,B=22,a=380,b=Math.max(780,k[k.length-1][1]+20),mx=Math.max(...k.map(e=>e[2]),1e-9),
+ X=w=>(w-a)/(b-a)*W,Y=v=>H-B-v/mx*(H-B-16);let g=`<defs><linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="${X(k[0][1])}" x2="${X(k[k.length-1][1])}">${k.map(e=>`<stop offset="${((e[1]-k[0][1])/Math.max(1,k[k.length-1][1]-k[0][1])).toFixed(3)}" stop-color="${mgFarbe(e[1])}"/>`).join('')}</linearGradient></defs>`;
+ for(let w=400;w<b;w+=100)g+=`<line x1="${X(w)}" x2="${X(w)}" y1="8" y2="${H-B}" stroke="#84a8bc" stroke-opacity=".18"/><text x="${X(w)}" y="${H-6}" text-anchor="middle" fill="var(--mut)" font-size="11">${w}</text>`;
+ const pts=k.map(e=>X(e[1]).toFixed(1)+','+Y(e[2]).toFixed(1)).join(' ');
+ g+=`<polygon points="${X(k[0][1]).toFixed(1)},${H-B} ${pts} ${X(k[k.length-1][1]).toFixed(1)},${H-B}" fill="url(#spg)" fill-opacity=".35"/><polyline points="${pts}" fill="none" stroke="url(#spg)" stroke-width="2.5"/>`;
+ k.forEach(e=>{g+=`<circle cx="${X(e[1])}" cy="${Y(e[2])}" r="4" fill="${mgFarbe(e[1])}"/><text x="${X(e[1])}" y="${Y(e[2])-8}" text-anchor="middle" fill="var(--mut)" font-size="9">${escH(e[0])}</text>`});
+ $('#mSpS').setAttribute('viewBox',`0 0 ${W} ${H}`);$('#mSpS').innerHTML=g;
+ $('#mSpT').textContent=`${d.sensor||'Sensor'} · Verstärkung ${fmtN(d.gain,d.gain<1?1:0)}x · LED ${d.led?'an':'aus'}${d.voll?' · ZU HELL':''} · `+k.map(e=>e[0]+' '+e[1]+' nm: '+fmtN(e[2],0)).join(', ')}
 function mgFarbe(w){return w<415?'#a879ff':w<440?'#8d86ff':w<460?'#6f9bff':w<485?'#4fc3ff':w<530?'#3fe0c0':w<552?'#4fdc6a':w<570?'#b5e04a':w<610?'#ffc65c':w<650?'#ff9a4a':w<700?'#ff6b6b':w<800?'#d9566f':'#b0a3a8'}
 function mgStep(a){const p=10**Math.floor(Math.log10(a||1)),f=a/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
 function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE));if(curTab!='mg'||mTab!='kurve')return;const K=MK[mU+'/'+mKE],n=fmtN;$('#mTip').style.display='none';MG=null;
@@ -854,7 +878,7 @@ $('#mCh').onpointermove=$('#mCh').onpointerdown=v=>{if(!MG)return;const r=$('#mC
  const e=MG.p[b],X=MG.X(e[0]),t=$('#mTip'),cu=$('#mCu');cu.setAttribute('x1',X);cu.setAttribute('x2',X);cu.setAttribute('visibility','visible');
  t.innerHTML=`<b>${fmtN(e[1],2)} ml</b> · ${Math.round(e[0])} s<br>`+MG.S.map(s=>`${escH(s.l)}: ${fmtN(s.v[b],1)}`).join('<br>');t.style.display='block';if(X<MG.W/2){t.style.left='auto';t.style.right='40px'}else{t.style.right='auto';t.style.left='46px'}};
 $('#mCh').onpointerleave=()=>{$('#mTip').style.display='none';if(MG&&$('#mCu'))$('#mCu').setAttribute('visibility','hidden')};
-addEventListener('resize',()=>{if(curTab=='mg'&&mTab=='kurve')mgMal()});
+addEventListener('resize',()=>{if(curTab=='mg'&&mTab=='kurve'){mgMal();mgSpMal()}});
 // KH-/PO4-Messgerät: Werte, Verlauf der letzten 7 Tage, Behälter
 let kU=null,KD={};
 function khOpen(u){kU=u;kRK='';show('kh');khDraw();khLoad()}
