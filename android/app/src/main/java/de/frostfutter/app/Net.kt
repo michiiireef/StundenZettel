@@ -92,6 +92,10 @@ object Net {
         } finally { c.disconnect() }
     } catch (e: Exception) { null }
 
+    /** KH/Ca/Mg-Messgerät: /api/status mit "type":"messgeraet" (ohne "phase"), sonst null. */
+    fun meter(base: String, timeoutMs: Int = 3000): JSONObject? =
+        getJson(base, "/api/status", timeoutMs)?.takeIf { it.optString("type") == "messgeraet" }
+
     /** Beliebiges JSON lesen (z.B. /api/config). */
     fun getJson(base: String, path: String, timeoutMs: Int = 4000): JSONObject? = try {
         val c = URL("$base$path").openConnection() as HttpURLConnection

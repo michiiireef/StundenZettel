@@ -84,4 +84,18 @@ class ReefDetectTest {
         assertEquals(8.12, p.getJSONArray(0).getDouble(1), 0.001)
         assertEquals(0, Reef.binSeries(ByteArray(5), 6) { true }.length())
     }
+
+    @Test fun messgeraet() {
+        val st = """{"status":"KH = 7.42 dKH","fehler":"","laeuft":false,"tests":[{"name":"KH","einheit":"dKH","ok":true,"wert":7.416,"zeit":1797897750},{"name":"Ca","einheit":"mg/l","ok":false,"wert":0.0,"zeit":0},{"name":"Mg","einheit":"mg/l","ok":false,"wert":0.0,"zeit":0}],"pumpen":[{"name":"HCl","kal":true,"da":true,"reagenz":true,"rest":16.0,"gr":120,"leer":false}],"fw":"1.6.0","type":"messgeraet","abfall":700.0,"abfallMax":750,"testAbfall":65,"warn":20,"min":12}"""
+        serve("<html>KH</html>", mapOf("/api/status" to st)) { url ->
+            val r = Reef.read("Mess", url)
+            assertEquals("messgeraet", r.optString("kind"))
+            val it = r.getJSONArray("items")
+            assertEquals("7,42 dKH", it.getJSONObject(0).optString("v"))
+            assertEquals(1797897750L, it.getJSONObject(0).optLong("ts"))
+            assertEquals("– mg/l", it.getJSONObject(1).optString("v"))
+            assertEquals(false, it.getJSONObject(1).has("n"))
+            assertEquals("HCl niedrig (13 %) · Abfall voll", r.optString("alert"))
+        }
+    }
 }

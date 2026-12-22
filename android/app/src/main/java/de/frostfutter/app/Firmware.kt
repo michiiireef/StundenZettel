@@ -19,9 +19,17 @@ import java.net.URL
 object Firmware {
     private val ui = Handler(Looper.getMainLooper())
 
-    private fun asset(type: String) = if (type == "plankton") "firmware-plankton" else "firmware"
+    private fun asset(type: String) = when (type) {
+        "plankton" -> "firmware-plankton"
+        "messgeraet" -> "firmware-messgeraet"
+        else -> "firmware"
+    }
 
-    fun label(type: String) = if (type == "plankton") "Plankton-Automat" else "Frostfutter-Automat"
+    fun label(type: String) = when (type) {
+        "plankton" -> "Plankton-Automat"
+        "messgeraet" -> "KH/Ca/Mg-Messgerät"
+        else -> "Frostfutter-Automat"
+    }
 
     /** Version der mitgelieferten Firmware für diesen Gerätetyp, "" wenn keine enthalten ist. */
     fun bundledVersion(act: Activity, type: String = "frostfutter"): String = runCatching {
@@ -47,8 +55,13 @@ object Firmware {
         val msg = buildString {
             append("${label(type)}-Firmware $ver auf dieses Gerät spielen")
             if (!installed.isNullOrEmpty()) append(" (installiert: $installed)")
-            append("?\n\nEinstellungen und Kalibrierungen bleiben erhalten. Der Automat startet danach neu (ca. 15 s).")
-            if (busy) append("\n\n⚠ Der Automat arbeitet gerade – Pumpe und Rührer werden gestoppt.")
+            if (type == "messgeraet") {
+                append("?\n\nDas Messgerät startet danach neu (ca. 15 s).")
+                if (busy) append("\n\n⚠ Das Messgerät misst gerade. Es nimmt das Update erst nach der Messung an.")
+            } else {
+                append("?\n\nEinstellungen und Kalibrierungen bleiben erhalten. Der Automat startet danach neu (ca. 15 s).")
+                if (busy) append("\n\n⚠ Der Automat arbeitet gerade – Pumpe und Rührer werden gestoppt.")
+            }
         }
         AlertDialog.Builder(act, theme).setTitle("Firmware-Update").setMessage(msg)
             .setPositiveButton("Installieren") { _, _ -> upload(act, base, ver, type, onDone) }
@@ -84,7 +97,7 @@ object Firmware {
                 runCatching { AlertDialog.Builder(act, android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle(if (ok) "✓ Update erfolgreich" else "✗ Update fehlgeschlagen")
                     .setMessage(
-                        if (ok) "Der Automat startet jetzt mit Firmware $ver neu. Die Seite lädt von selbst neu, sobald er wieder antwortet."
+                        if (ok) "Das Gerät startet jetzt mit Firmware $ver neu. Die Seite lädt von selbst neu, sobald er wieder antwortet."
                         else "$answer\n\nDie bisherige Firmware läuft unverändert weiter. Bitte WLAN prüfen und nochmal versuchen."
                     )
                     .setPositiveButton("OK", null).show() }

@@ -119,7 +119,6 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.demo).setOnClickListener { openDemo() }
         bleSetup = BleSetup(this) { url ->
-            prefs.url = url
             Net.bindToWifi(this, false)
             address.setText(url.removePrefix("http://"))
             tryConnect(url, remember = true, ap = false)
@@ -716,10 +715,10 @@ class MainActivity : Activity() {
         }
         val nb = netBase ?: base
         io.execute {
-            val s = Net.status(nb, 4000)
+            val s = Net.status(nb, 4000) ?: Net.meter(nb, 4000)
             val fw = s?.optString("fw") ?: ""
-            val busy = s != null && s.optString("phase", "idle") != "idle"
             val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
+            val busy = s != null && if (type == "messgeraet") s.optBoolean("laeuft") else s.optString("phase", "idle") != "idle"
             val bundled = Firmware.bundledVersion(this, type)
             ui.post {
                 if (s == null || currentBase != base) return@post
@@ -734,7 +733,7 @@ class MainActivity : Activity() {
                         otaUntil = android.os.SystemClock.elapsedRealtime() + 120_000
                         io.execute {
                             Thread.sleep(6000)
-                            while (android.os.SystemClock.elapsedRealtime() < otaUntil && Net.status(nb, 3000) == null) Thread.sleep(2000)
+                            while (android.os.SystemClock.elapsedRealtime() < otaUntil && Net.status(nb, 3000) == null && Net.meter(nb, 3000) == null) Thread.sleep(2000)
                             ui.post { otaUntil = 0; if (currentBase == base) web.reload() }
                         }
                     }
@@ -767,9 +766,14 @@ class MainActivity : Activity() {
             val st = Net.status(f, 4000, net) ?: if (f != url) Net.status(url, 4000, net) else null
             val ok = st != null
             val type = st?.optString("type")?.ifEmpty { null } ?: "frostfutter"
+            val meter = if (ok || ap) null else Net.meter(f, 4000) ?: if (f != url) Net.meter(url, 4000) else null
             ui.post {
                 loading.visibility = View.GONE
-                if (ok) {
+                if (meter != null) {
+                    // KH/Ca/Mg-Messgerät: kein Futterautomat, als eigenes Gerät speichern und seine Weboberfläche öffnen
+                    if (remember) rememberDevice("KH/Ca/Mg-Messgerät", url, "web", rk = "messgeraet")
+                    openDevice(url)
+                } else if (ok) {
                     currentType = type
                     if (remember) {
                         prefs.url = url
@@ -910,17 +914,18 @@ class MainActivity : Activity() {
     }
 
     /** Gerät in "Meine Geräte" aufnehmen bzw. aktualisieren (gleiche Adresse = gleiches Gerät). */
-    private fun rememberDevice(name: String, url: String, kind: String, type: String? = null) {
+    private fun rememberDevice(name: String, url: String, kind: String, type: String? = null, rk: String? = null) {
         Aquariums.addDevice(prefs, url)
         val a = prefs.savedDevices
         for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) {
             a.getJSONObject(i).put("kind", kind)
             if (type != null) a.getJSONObject(i).put("type", type)
+            if (rk != null) a.getJSONObject(i).put("rk", rk)
             prefs.savedDevices = a
             renderSaved()
             return
         }
-        a.put(org.json.JSONObject().put("name", name).put("url", url).put("kind", kind).apply { if (type != null) put("type", type) })
+        a.put(org.json.JSONObject().put("name", name).put("url", url).put("kind", kind).apply { if (type != null) put("type", type); if (rk != null) put("rk", rk) })
         prefs.savedDevices = a
         renderSaved()
     }

@@ -34,8 +34,10 @@ object Reef {
     }
 
     /** Ein Gerät abfragen. Nicht auf dem Haupt-Thread aufrufen. */
-    fun read(name: String, url: String): JSONObject {
+    fun read(name: String, url: String, rk: String = ""): JSONObject {
         val out = JSONObject().put("name", name).put("url", url)
+        // Eigenes KH/Ca/Mg-Messgerät (nur prüfen, wenn das Gerät nicht schon als ReefManager bekannt ist)
+        if (rk !in setOf("reefmanager", "multimate")) Net.meter(url, 3000)?.let { return readMeter(it, out) }
         val items = JSONArray()
         val kh = Net.getJson(url, "/api/kh/status", 3000)
         if (kh != null && kh.has("last_kh")) {
@@ -84,6 +86,56 @@ object Reef {
         out.put("ok", out.optString("kind") != "web" || Net.probe(url, 2500))
         out.put("items", items)
         return out
+    }
+
+    private val METER = listOf("kh" to "KH", "ca" to "Ca", "mg" to "Mg")
+
+    /**
+     * KH/Ca/Mg-Messgerät (eigene Firmware, /api/status mit "type":"messgeraet"):
+     * tests[] immer KH, Ca, Mg; ok=false heißt noch kein Wert ("–"). Dazu eine Warnzeile in out.alert
+     * (Fehler, Reagenzflasche niedrig/leer, Abfall fast voll/voll) und out.busy, solange es misst.
+     */
+    fun readMeter(s: JSONObject, out: JSONObject): JSONObject {
+        out.put("kind", "messgeraet").put("fw", s.optString("fw"))
+        val items = JSONArray()
+        val tests = s.optJSONArray("tests")
+        for ((i, kl) in METER.withIndex()) {
+            val (k, l) = kl
+            val t = tests?.optJSONObject(i)
+            val unit = t?.optString("einheit")?.takeIf { it.isNotBlank() } ?: if (k == "kh") "dKH" else "mg/l"
+            val o = JSONObject().put("l", t?.optString("name")?.takeIf { it.isNotBlank() } ?: l).put("warn", false).put("k", k)
+            val w = t?.optDouble("wert", Double.NaN) ?: Double.NaN
+            if (t?.optBoolean("ok") == true && w.isFinite()) {
+                o.put("v", "${fmt(w, if (k == "kh") 2 else 0)} $unit").put("n", w)
+                t.optLong("zeit").takeIf { it > 0 }?.let { o.put("ts", it) }
+            } else o.put("v", "– $unit")
+            items.put(o)
+        }
+        val warn = ArrayList<String>()
+        s.optString("fehler").takeIf { it.isNotBlank() }?.let { warn += it }
+        val wp = s.optDouble("warn", 20.0).takeIf { it.isFinite() } ?: 20.0
+        val mn = s.optDouble("min", 0.0).takeIf { it.isFinite() } ?: 0.0
+        s.optJSONArray("pumpen")?.let { a ->
+            for (i in 0 until a.length()) {
+                val p = a.optJSONObject(i) ?: continue
+                if (!p.optBoolean("reagenz") || !p.optBoolean("da")) continue
+                val rest = p.optDouble("rest", Double.NaN)
+                val gr = p.optDouble("gr", Double.NaN)
+                val n = p.optString("name").ifBlank { "Flasche ${i + 1}" }
+                if (p.optBoolean("leer") || (rest.isFinite() && rest < mn)) warn += "$n leer"
+                else if (rest.isFinite() && gr.isFinite() && gr > 0 && rest / gr * 100 < wp) warn += "$n niedrig (${(rest / gr * 100).toInt()} %)"
+            }
+        }
+        val ab = s.optDouble("abfall", Double.NaN)
+        val abMax = s.optDouble("abfallMax", Double.NaN)
+        val abT = s.optDouble("testAbfall", 0.0).takeIf { it.isFinite() } ?: 0.0
+        if (ab.isFinite() && abMax.isFinite() && abMax > 0) {
+            if (ab + abT > abMax) warn += "Abfall voll"
+            else if (100 - ab / abMax * 100 < wp) warn += "Abfall fast voll"
+        }
+        if (warn.isNotEmpty()) out.put("alert", warn.joinToString(" · "))
+        if (s.optBoolean("laeuft")) out.put("busy", s.optString("status").ifBlank { "misst" })
+        return out.put("ok", true).put("items", items)
     }
 
     /**
@@ -242,7 +294,7 @@ object Reef {
         for (i in 0 until devs.length()) {
             val d = devs.getJSONObject(i)
             if (d.optString("kind") in setOf("ff", "jebao", Plug.KIND)) continue
-            val r = read(d.optString("name"), d.optString("url"))
+            val r = read(d.optString("name"), d.optString("url"), d.optString("rk"))
             res.put(r)
             // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)
             var k = r.optString("kind")
@@ -254,7 +306,7 @@ object Reef {
             if (r.has("led") && !d.optBoolean("rl")) { d.put("rl", true); changed = true }
             // Messgerät/Steuerung mit Werten (Temperatur, KH, pH, PO4) -> eigene Übersicht in der App
             val its = r.optJSONArray("items")
-            if (!d.optBoolean("rd") && its != null && (0 until its.length()).any { its.optJSONObject(it)?.optString("k") in setOf("temp", "kh", "ph", "po4") }) { d.put("rd", true); changed = true }
+            if (k != "messgeraet" && !d.optBoolean("rd") && its != null && (0 until its.length()).any { its.optJSONObject(it)?.optString("k") in setOf("temp", "kh", "ph", "po4") }) { d.put("rd", true); changed = true }
         }
         if (changed) p.savedDevices = devs
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()
@@ -270,6 +322,6 @@ object Reef {
             val v = o.optString("v")
             (if (o.optString("l").length <= 4) o.optString("l") + " " else "") + v + if (o.optBoolean("warn")) " ⚠" else ""
         }
-        return parts.joinToString(" · ")
+        return parts.joinToString(" · ") + if (d.has("alert")) " ⚠" else ""
     }
 }

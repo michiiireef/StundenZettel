@@ -235,6 +235,7 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .plc{padding:14px 16px}.plh{display:flex;align-items:center;gap:12px}.pln{flex:1;min-width:0}.pln b{display:block;font-size:17px}.pln .st{display:block}.plm{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mut);font-size:13px}.plm .kb{margin-left:auto;position:static}
 .pdot{width:11px;height:11px;border-radius:50%;background:#53697a;flex:0 0 auto}.pdot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.pdot.off{background:#9fb3c2}.pdot.bad{background:var(--bad)}
 .plsw{width:62px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;padding:0}.plsw i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#cfe3ef;transition:left .2s}.plsw.on{background:var(--ok);border-color:var(--ok)}.plsw.on i{left:29px;background:#fff}
+.aqwarn{margin:0 14px 10px;padding:9px 12px;border-radius:12px;background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.4);color:var(--warn);font-size:13.5px;line-height:1.35;cursor:pointer}.aqwarn b{color:var(--txt);font-weight:650}.aqwarn.run{background:rgba(53,214,255,.08);border-color:rgba(53,214,255,.35);color:var(--acc)}
 .aqbtns{display:flex;gap:10px;margin:6px 14px 16px}.aqbtns .aqctl{margin:0;flex:1;width:auto}.aqmt{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 16px;font-size:15px}.aqmt .ic{width:19px;height:19px}
 .mtask,.mtrun{margin:4px 14px 6px;padding:14px;border-radius:16px;background:rgba(255,179,71,.08);border:1px solid rgba(255,179,71,.35)}.mtask small,.mtrun small{display:block;color:var(--mut);margin-top:4px;line-height:1.35}.mtrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.mtrow .in{max-width:140px}.mtq{display:flex;gap:6px;margin-top:10px}.mtq .b{flex:1;min-height:38px;padding:0 4px;font-size:14px}.mtrow2{display:flex;gap:10px;margin-top:12px}.mtrow2 .b{flex:1}
 .mtrun{display:flex;align-items:center;gap:12px}.mtrun div{flex:1}.mtrun b{color:var(--warn)}.aq.mting{border-color:rgba(255,179,71,.55)}
@@ -545,21 +546,26 @@ function specSvg(led,id){const pk=led.pk||[],W=300,H=74,x0=380,x1=780,y=[];let m
 function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)).map((d,i)=>{const L=d.led,sv=specSvg(L,ue(a.id)+i);
  return `<div class="aqspec"><div class="sph"><span>${escH(d.name)}</span><b>${L.w!=null?escH(String(Math.round(L.w)))+' W':''}</b></div>${sv||'<div class="mut" style="padding:8px 0">Licht aus</div>'}
  <div class="spch">${(L.ch||[]).map(c=>`<span><i style="background:${escH(c.c)}"></i>${escH(c.n)} <b>${Math.round(c.b)} %</b></span>`).join('')}</div></div>`}).join('')}
-function aqVals(a){const v={},ord=['temp','kh','ph','po4'];let h='';
- ((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&a.devs.includes(d.url)).forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&!v[x.k])v[x.k]=x}));
- ord.forEach(k=>{const x=v[k];if(!x)return;const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x);
-  h+=`<div class="${lv>=0?'lv'+lv:''}"><span>${escH(k=='temp'?'Temp.':x.l)}</span><b>${escH(m[1])}</b><small>${escH(m[2])||'&nbsp;'}</small></div>`});
+// Messzeit kurz: heute nur Uhrzeit, sonst Datum
+function tsTxt(t){if(!t)return'';const d=new Date(t*1000),n=new Date(),p=x=>String(x).padStart(2,'0');return d.toDateString()==n.toDateString()?p(d.getHours())+':'+p(d.getMinutes()):p(d.getDate())+'.'+p(d.getMonth()+1)+'.'}
+function aqVals(a){const v={},src={},ord=['temp','kh','ca','mg','ph','po4'];let h='';
+ // ein Messwert pro Art; ein echter Wert geht vor „–“ (z.B. KH vom Messgerät ohne Messung, KH-Fix mit Messung)
+ ((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&a.devs.includes(d.url)).forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&(!v[x.k]||(typeof v[x.k].n!='number'&&typeof x.n=='number'))){v[x.k]=x;src[x.k]=d}}));
+ ord.forEach(k=>{const x=v[k];if(!x)return;const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x),me=src[k].kind=='messgeraet',sm=(m[2]||'')+(x.ts?' · '+tsTxt(x.ts):'');
+  h+=`<div class="${lv>=0?'lv'+lv:''}"${me?` data-u="${escH(src[k].url)}" onclick="devTap(this.dataset.u)" style="cursor:pointer"`:''}><span>${escH(k=='temp'?'Temp.':x.l)}</span><b>${escH(m[1])}</b><small>${escH(sm)||'&nbsp;'}</small></div>`});
  // Füllstand der Futterautomaten (wird in hubLive aktualisiert)
  a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div id="fv-${ue(d.url)}"><span>${escH(d.name||'Automat')}</span><b>–</b><small>Vorrat</small></div>`});
  return h}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
 function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);if(!r)return '<span class="st">Öffnen</span>';if(!r.ok)return '<span class="st bad">offline</span>';
+ if(r.kind=='messgeraet'){const it=(r.items||[]).map(x=>escH(x.l+' '+x.v)).join(' · ');return `<span class="st${r.alert?' warn':''}">${r.alert?'⚠ '+escH(r.alert):r.busy?escH(r.busy):it||'Verbunden'}</span>`}
  const it=r.items||[],w=it.some(x=>reefLv(x)==2)?'bad':it.some(x=>x.warn||reefLv(x)==1)?'warn':'';return `<span class="st ${w}">${it.length?it.slice(0,2).map(x=>escH(x.l+' '+x.v)).join(' · '):'Verbunden'}</span>`}
 const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
 
 function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
  return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
- <button class="kb aqkb" onclick="aqEdit('${a.id}')" title="Bearbeiten" aria-label="${escH(a.name)} bearbeiten">⋮</button><div class="aqvals">${aqVals(a)}</div>${aqLight(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
+ <button class="kb aqkb" onclick="aqEdit('${a.id}')" title="Bearbeiten" aria-label="${escH(a.name)} bearbeiten">⋮</button><div class="aqvals">${aqVals(a)}</div>${aqWarn(a)}${aqLight(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
  <div class="mtbox" id="mt-${a.id}"></div>
  <div class="aqbtns"><button class="b aqmt" onclick="mtOpen('${a.id}')" aria-label="Wartung">${MTI}Wartung</button><button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button></div>
 </div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe oben rechts auf ☰ → „Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';
@@ -582,6 +588,8 @@ const reefDev=u=>((D.reef&&D.reef.devices)||[]).find(x=>x.url==u);
 let lU=null;
 // Art aus der letzten Abfrage oder (gleich nach dem Start) aus der gespeicherten Geräteart
 function devTap(u){const r=reefDev(u),d=dev(u)||{};
+ // KH/Ca/Mg-Messgerät: direkt seine Weboberfläche
+ if((r&&r.kind=='messgeraet')||d.rk=='messgeraet'){A.hubOpen(u);return}
  if((r&&r.led)||d.rl){lU=u;show('led');ledDraw();if(!r||!r.led)A.reefRefresh();return}
  if(A.reefDetail&&((r&&r.kind=='multimate')||d.rk=='multimate'||d.rd||(r&&(r.items||[]).some(x=>['kh','po4','ph','temp'].includes(x.k))))){khOpen(u);return}
  A.hubOpen(u)}

@@ -492,6 +492,8 @@ class StatusWidget : AppWidgetProvider() {
                     val unit = when (k) { "kh" -> "dKH"; "po4" -> "mg/l"; else -> "pH" }
                     WidgetRings.Ring(((n - lo) / (hi - lo)).toFloat(), c1, c2, txt, unit)
                 }
+                "ca" -> WidgetRings.Ring(((n - 350) / 150).toFloat(), WidgetRings.CYAN, WidgetRings.TEAL, String.format(de, "%.0f", n), "Ca mg/l")
+                "mg" -> WidgetRings.Ring(((n - 1150) / 350).toFloat(), WidgetRings.CYAN, WidgetRings.TEAL, String.format(de, "%.0f", n), "Mg mg/l")
                 "temp" -> WidgetRings.Ring(((n - 20) / 10).toFloat(), WidgetRings.CYAN, WidgetRings.TEAL, String.format(de, "%.1f", n), "°C")
                 "cont", "waste" -> {
                     val warn = it.optBoolean("warn")
