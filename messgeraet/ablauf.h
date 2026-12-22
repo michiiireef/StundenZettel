@@ -1,0 +1,497 @@
+#pragma once
+#include <Arduino.h>
+#include <Preferences.h>
+#include <time.h>
+#include "config.h"
+#include "endpunkt.h"
+#include "kurven.h"
+#include "pumpen.h"
+#include "sensor.h"
+
+// ---------------------------------------------------------------- Zustand -----
+struct Einstellungen {
+  float    schritteProMl[PUMPEN];
+  bool     pumpeKal[PUMPEN];
+  float    rest[PUMPEN];        // Reagenz in der Flasche, ml
+  float    faktor[TESTS];       // Kalibrierfaktor gegen Referenz (Mg: fuer Ca+Mg)
+  float    maxMl[TESTS];
+  float    erwartet[TESTS];
+  uint16_t intervallH;          // 0 = nur von Hand
+  uint32_t letzterLauf;         // Unixzeit
+};
+// Eigener NVS-Eintrag, damit die Kalibrierung beim Update erhalten bleibt
+struct Behaelter {
+  float groesse[PUMPEN];        // Flasche, ml
+  float schlauch[PUMPEN];       // Flasche bis Schlauchende, ml; 0 = nicht eingemessen
+  bool  leer[PUMPEN];           // Schlauch leergepumpt, vor der naechsten Messung befuellen
+  float abfall, abfallMax;      // ml
+  float becken;                 // entnommenes Beckenwasser, ml
+  float warnProzent;
+};
+struct Ergebnis { float wert, ml, mmolRoh; uint32_t zeit; bool ok; };
+
+enum Befehl : uint8_t { B_TEST, B_ALLE, B_PUMPE_KAL, B_ENTLUEFTEN, B_LEEREN, B_SENSOR,
+                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE };
+struct Auftrag { Befehl b; uint8_t id; uint32_t wert; };
+
+static Einstellungen cfg;
+static Behaelter beh;
+static struct { uint16_t roh[18]; uint8_t gain; bool led, voll; uint32_t nr; } bild = {};   // Live-Spektrum
+static volatile bool liveAn = false, liveLed = false;
+static volatile uint32_t liveBis = 0;
+static char warteText[48] = "";             // Knopf "Weiter" auf der Weboberflaeche, leer = keiner
+static volatile uint8_t warteNr = 0;        // schuetzt vor doppeltem Antippen
+static volatile bool weiter = false;
+static Ergebnis letzte[TESTS] = {};
+static const int HISTORIE = 60;
+static struct { uint8_t test; float wert; uint32_t zeit; } hist[HISTORIE];
+static int histN = 0;                       // Gesamtzahl, Ringpuffer
+static Endpunkt kurve;                      // Auswertung des laufenden Tests
+static Kurve kurven[TESTS];                 // Anzeige: eine Kurve je Element
+static char status_[96] = "Bereit", fehler_[128] = "";
+static volatile bool beschaeftigt = false, abbruch = false;
+static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: unbekannt = voll
+static Sensor sensor;
+static Preferences nvs;
+static SemaphoreHandle_t mtx;
+static QueueHandle_t auftraege;
+
+struct Sperre {
+  Sperre()  { xSemaphoreTake(mtx, portMAX_DELAY); }
+  ~Sperre() { xSemaphoreGive(mtx); }
+};
+
+struct Frage {
+  Frage(const char *t) { Sperre s; strlcpy(warteText, t, sizeof warteText); weiter = false; warteNr = warteNr + 1; }
+  ~Frage() { Sperre s; warteText[0] = 0; }
+};
+
+static void setText(char *ziel, size_t n, const char *fmt, va_list a) {
+  char b[128]; vsnprintf(b, sizeof b, fmt, a);
+  { Sperre s; strlcpy(ziel, b, n); }
+  Serial.println(b);
+}
+static void status(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(status_, sizeof status_, fmt, a); va_end(a); }
+static bool fehler(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(fehler_, sizeof fehler_, fmt, a); va_end(a); return false; }
+
+static void speichern() {
+  Einstellungen k; Behaelter b;
+  { Sperre s; k = cfg; b = beh; }
+  nvs.putBytes("cfg1", &k, sizeof k);
+  nvs.putBytes("beh1", &b, sizeof b);
+}
+static void laden() {
+  nvs.begin("messgeraet", false);
+  if (nvs.getBytesLength("cfg1") == sizeof cfg) nvs.getBytes("cfg1", &cfg, sizeof cfg);
+  else {
+    memset(&cfg, 0, sizeof cfg);
+    for (int i = 0; i < PUMPEN; i++) { cfg.schritteProMl[i] = 5000; cfg.rest[i] = FLASCHE_ML; }
+    for (int i = 0; i < TESTS; i++) { cfg.faktor[i] = 1; cfg.maxMl[i] = TEST[i].maxMl; cfg.erwartet[i] = TEST[i].erwartetMl; }
+  }
+  if (nvs.getBytesLength("beh1") == sizeof beh) nvs.getBytes("beh1", &beh, sizeof beh);
+  else {
+    memset(&beh, 0, sizeof beh);
+    for (int i = 0; i < PUMPEN; i++) beh.groesse[i] = FLASCHE_ML;
+    beh.abfallMax = ABFALL_MAX_ML; beh.warnProzent = 20;
+  }
+  pumpen::standard();                      // eigener Eintrag, damit die Kalibrierung ein Update uebersteht
+  if (nvs.getBytesLength("mot1") == sizeof pumpen::motor) nvs.getBytes("mot1", &pumpen::motor, sizeof pumpen::motor);
+  if (nvs.getBytesLength("dran") == sizeof pumpen::dran) nvs.getBytes("dran", pumpen::dran, sizeof pumpen::dran);
+  if (nvs.getBytesLength("hz1") == sizeof pumpen::hz) nvs.getBytes("hz1", pumpen::hz, sizeof pumpen::hz);
+  pumpen::enHigh = nvs.getBool("enp", false);
+  pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt
+  if (nvs.getBytesLength("erg1") == sizeof letzte) nvs.getBytes("erg1", letzte, sizeof letzte);
+  if (LittleFS.begin(true)) for (int i = 0; i < TESTS; i++) kurven[i].laden(i);
+}
+static uint32_t jetzt() { time_t t = time(nullptr); return t > 1700000000 ? (uint32_t)t : 0; }
+
+// ------------------------------------------------------------ Grundfunktionen --
+static bool warte(uint32_t ms) {
+  uint32_t t0 = millis();
+  while (millis() - t0 < ms) { if (abbruch) return fehler("Abgebrochen"); delay(10); }
+  return !abbruch || fehler("Abgebrochen");
+}
+static void ruehrer(bool an) {
+  if (an) { ledcWrite(PIN_RUEHRER, 255); delay(RUEHR_ANLAUF_MS); ledcWrite(PIN_RUEHRER, RUEHR_PWM); }
+  else ledcWrite(PIN_RUEHRER, 0);
+}
+static bool ruehren(uint32_t ms) { ruehrer(true); bool ok = warte(ms); ruehrer(false); return ok; }
+
+// gefahren != nullptr: der Knopf "Weiter" beendet den Lauf vorzeitig
+static bool fahreSchritte(uint8_t p, uint32_t schritte, bool rueck, uint32_t *gefahren = nullptr) {
+  if (!pumpen::dran[p]) return fehler("Pumpe \"%s\" ist noch nicht angeschlossen", PUMPE[p].name);
+  uint32_t limit = 5000 + (uint64_t)schritte * 2000 / pumpen::hzVon(p), t0 = millis();
+  pumpen::starte(p, schritte, rueck);
+  while (pumpen::laeuft) {
+    if (abbruch) { pumpen::stopp(); return fehler("Abgebrochen"); }
+    if (millis() - t0 > limit) { pumpen::stopp(); return fehler("Pumpe %s: Zeitlimit", PUMPE[p].name); }
+    if (gefahren && weiter) pumpen::stopp();
+    delay(2);
+  }
+  if (gefahren) *gefahren = schritte - pumpen::rest;
+  pumpen::motorenAus();
+  return true;
+}
+
+// Bucht Volumen und prueft den Ueberlauf, bevor sich etwas bewegt
+static bool buche(uint8_t p, float ml) {
+  if (p != P_ABWASSER && ml > 0 && roehrchenMl + ml > ROEHRCHEN_MAX_ML + 0.01f)
+    return fehler("Ueberlaufschutz: %.1f + %.1f ml passen nicht ins Roehrchen", roehrchenMl, ml);
+  if (p != P_ABWASSER) roehrchenMl = max(0.0f, roehrchenMl + ml);
+  if (PUMPE[p].reagenz) { Sperre s; cfg.rest[p] = constrain(cfg.rest[p] - ml, 0.0f, beh.groesse[p]); }
+  if (p == P_PROBE && ml > 0) { Sperre s; beh.becken += ml; }
+  return true;
+}
+static bool dosiere(uint8_t p, float ml) {        // ml < 0 = zurueckziehen
+  if (ml == 0) return true;
+  if (!buche(p, ml)) return false;
+  return fahreSchritte(p, lroundf(fabsf(ml) * cfg.schritteProMl[p]), ml < 0);
+}
+static bool leeren() {
+  float ml = max(roehrchenMl, 3.0f) * ABPUMP_FAKTOR;
+  if (!dosiere(P_ABWASSER, ml)) return false;
+  { Sperre s; beh.abfall += roehrchenMl; }
+  roehrchenMl = 0;
+  return true;
+}
+static bool titrierLeitung(uint8_t p) { return p == P_HCL || p == P_EDTA; }
+static float schlauchMl(uint8_t p) { return beh.schlauch[p] > 0 ? beh.schlauch[p] : SCHLAUCH_ML; }
+// Rueckzug im Ruhezustand; nie bis in die Flasche, sonst stimmt der Fuellstand nicht
+static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(RUECKZUG_ML, 0.8f * beh.schlauch[p]) : RUECKZUG_ML; }
+static void merkeLeer(uint8_t p, bool leer) { { Sperre s; beh.leer[p] = leer; } speichern(); }
+
+static bool schlauchLeeren(uint8_t p) {
+  if (!leeren()) return false;
+  merkeLeer(p, true);
+  return dosiere(p, -schlauchMl(p) * 1.2f);
+}
+static bool schlauchFuellen(uint8_t p) {
+  if (!leeren() || !dosiere(p, schlauchMl(p) * 1.2f) || !leeren()) return false;
+  if (titrierLeitung(p) && !dosiere(p, -rueckzug(p))) return false;
+  merkeLeer(p, false);
+  return true;
+}
+static bool spuelen(int n) {
+  for (int i = 0; i < n; i++) {
+    status("Spuelen %d/%d", i + 1, n);
+    if (!dosiere(P_PROBE, SPUEL_ML) || !ruehren(3000) || !leeren()) return false;
+  }
+  return true;
+}
+
+// Titriermittel dosieren und dabei den Lichtstrahl auf Luftblasen beobachten.
+// Schrittreste werden mitgefuehrt, damit sich kein Rundungsfehler aufsummiert.
+struct Titration {
+  uint8_t test, pumpe; float ml = 0; uint32_t schritte = 0; int blasen = 0;
+};
+static bool titriere(Titration &t, float zielMl) {
+  if (!buche(t.pumpe, zielMl - t.ml)) return false;
+  uint32_t ziel = lroundf(zielMl * cfg.schritteProMl[t.pumpe]);
+  float lo = 1e9, hi = 0, erster = 0, letzter = 0, w;
+  sensor.schnell(true);
+  bool ok = sensor.schnellwert(erster, t.test);
+  if (ok) {
+    uint32_t n = ziel - t.schritte;
+    uint32_t t0 = millis(), limit = 5000 + (uint64_t)n * 2000 / pumpen::hzVon(t.pumpe);
+    pumpen::starte(t.pumpe, n, false);
+    uint32_t ende = 0;                            // 400 ms nachbeobachten
+    while (ok && (!ende || millis() - ende < 400)) {
+      if (!pumpen::laeuft && !ende) ende = millis();
+      if (abbruch || millis() - t0 > limit) { ok = false; break; }
+      ok = sensor.schnellwert(w, t.test);
+      if (ok) { lo = min(lo, w); hi = max(hi, w); letzter = w; }
+    }
+    pumpen::stopp();
+  }
+  sensor.schnell(false);
+  if (abbruch) return fehler("Abgebrochen");
+  if (!ok) return fehler("Sensor oder Pumpe antwortet nicht");
+  t.ml = zielMl; t.schritte = ziel;
+  float f = BLASE_PROZENT / 100;
+  if (lo < min(erster, letzter) * (1 - f) || hi > max(erster, letzter) * (1 + f)) {
+    t.blasen++;
+    status("%s: Luftblase erkannt (%d)", TEST[t.test].name, t.blasen);
+  }
+  return true;
+}
+// Mischen, beruhigen, messen; der Punkt landet auch in der angezeigten Kurve
+static bool verhaeltnis(uint8_t test, const Licht &leer, float ml, float &r) {
+  if (!ruehren(MISCH_MS) || !warte(BERUHIG_MS)) return false;
+  Licht l;
+  if (!sensor.messe(l, test)) return fehler("Sensorfehler oder Uebersteuerung");
+  r = farbverhaeltnis(leer, l);
+  if (!isnan(r)) { Sperre s; kurven[test].punkt(ml, r, sensor.roh); }
+  return true;
+}
+
+// ----------------------------------------------------------------- Ein Test ----
+enum Ausgang { A_OK, A_FEHLER, A_UEBERFAHREN, A_BLASEN };
+
+static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
+  const TestCfg &c = TEST[id];
+  Titration t; t.test = id; t.pumpe = c.titrierPumpe;
+  float maxMl = cfg.maxMl[id];
+
+  if (beh.abfall + TEST_ABFALL_ML > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
+  status("%s: leeren und Leitung vorfuellen", c.name);
+  if (!leeren() || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + VORFUELL_EXTRA_ML) || !leeren()) return A_FEHLER;
+  // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
+  auto lauf = [&]() -> Ausgang {
+    if (!spuelen(SPUELEN_VORHER)) return A_FEHLER;
+    status("%s: Probe einfuellen", c.name);
+    if (!dosiere(P_PROBE, PROBE_ML)) return A_FEHLER;
+    if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, c.pufferMl)) return A_FEHLER;
+    if (!ruehren(c.pufferPumpe >= 0 ? 8000 : MISCH_MS) || !warte(BERUHIG_MS)) return A_FEHLER;
+
+    // Leerwert NACH dem Puffer: Mg(OH)2-Truebung beim Ca-Test ist damit enthalten
+    Licht leer;
+    if (!sensor.autoGain(id)) { fehler("%s: zu wenig Licht am Sensor (LED/Position/Truebung?)", c.name); return A_FEHLER; }
+    if (!sensor.messe(leer, id)) { fehler("%s: Leerwert fehlgeschlagen", c.name); return A_FEHLER; }
+
+    { Sperre s; kurven[id].start(sensor.typ(), jetzt()); }
+    float r0;
+    if (c.indikatorPumpe >= 0) { if (!dosiere(c.indikatorPumpe, c.indikatorMl)) return A_FEHLER; }
+    else if (!titriere(t, min(0.3f, vorlaufMl * 0.5f))) return A_FEHLER;   // Farbe steckt in der HCl
+    if (!verhaeltnis(id, leer, t.ml, r0)) return A_FEHLER;
+    if (isnan(r0)) { fehler("%s: keine Indikatorfarbe erkannt", c.name); return A_FEHLER; }
+
+    { Sperre s; kurve.start(r0, c.minAenderung); }
+    status("%s: Vorlauf %.2f ml", c.name, vorlaufMl);
+    float r = r0, portion = max(vorlaufMl / 6, 0.15f);
+    while (t.ml < vorlaufMl - 0.001f) {           // Portionen, je ein Kurvenpunkt
+      if (!titriere(t, min(vorlaufMl, t.ml + portion))) return A_FEHLER;
+      if (t.blasen >= BLASEN_MAX) return A_BLASEN;
+      if (!verhaeltnis(id, leer, t.ml, r)) return A_FEHLER;
+      if (isnan(r)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
+      if (fabsf(r - r0) > 0.10f) return A_UEBERFAHREN;
+    }
+    { Sperre s; kurve.punkt(t.ml, r); }
+
+    while (true) {
+      float ziel = t.ml + c.schrittMl;
+      if (ziel > maxMl + 0.001f || kurve.voll()) {
+        fehler("%s: kein Farbumschlag bis %.2f ml", c.name, t.ml); return A_FEHLER;
+      }
+      if (!titriere(t, ziel)) return A_FEHLER;
+      if (t.blasen >= BLASEN_MAX) return A_BLASEN;
+      if (!verhaeltnis(id, leer, t.ml, r)) return A_FEHLER;
+      if (isnan(r)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
+      status("%s: %.2f ml, Farbwert %.3f", c.name, t.ml, r);
+      bool fertig;
+      { Sperre s; fertig = kurve.punkt(t.ml, r); if (fertig) endMl = kurve.ergebnis(); }
+      if (fertig) return isnan(endMl) ? A_FEHLER : A_OK;
+    }
+  };
+  Ausgang a = lauf();
+  if (kurven[id].k.zustand == K_LAEUFT) {
+    { Sperre s; kurven[id].k.zustand = a == A_OK ? K_FERTIG : K_ABBRUCH; kurven[id].k.endMl = a == A_OK ? endMl : 0; }
+    kurven[id].speichern(id);
+  }
+  if (abbruch) return A_FEHLER;                    // Sofortstopp: nichts mehr bewegen
+  status("%s: leeren, Leitung zurueckziehen", c.name);
+  bool sauber = leeren();
+  sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
+  sauber = sauber && spuelen(SPUELEN_NACHHER);
+  return sauber ? a : (a == A_OK ? A_OK : A_FEHLER);
+}
+
+// Sind alle Pumpen dieses Tests angeschlossen?
+static bool belegt(uint8_t id) {
+  const TestCfg &c = TEST[id];
+  int8_t noetig[] = { P_PROBE, P_ABWASSER, (int8_t)c.titrierPumpe, c.pufferPumpe, c.indikatorPumpe };
+  for (int8_t p : noetig) if (p >= 0 && !pumpen::dran[p]) return false;
+  return true;
+}
+static bool bereit(uint8_t id) {
+  const TestCfg &c = TEST[id];
+  if (!sensor.ok() && !sensor.begin()) return fehler("Kein AS7341/AS7343 gefunden");
+  int8_t noetig[] = { P_PROBE, P_ABWASSER, (int8_t)c.titrierPumpe, c.pufferPumpe, c.indikatorPumpe };
+  for (int8_t p : noetig) {
+    if (p < 0) continue;
+    if (!pumpen::dran[p]) return fehler("%s: Pumpe \"%s\" ist noch nicht angeschlossen", c.name, PUMPE[p].name);
+    if (!cfg.pumpeKal[p]) return fehler("Pumpe \"%s\" erst kalibrieren", PUMPE[p].name);
+    if (PUMPE[p].reagenz && cfg.rest[p] < FLASCHE_WARN_ML) return fehler("%s fast leer", PUMPE[p].name);
+    if (PUMPE[p].reagenz && beh.leer[p]) return fehler("Schlauch von \"%s\" ist leer, erst befuellen", PUMPE[p].name);
+  }
+  if (id == T_MG && !letzte[T_CA].ok) return fehler("Mg braucht zuerst eine gueltige Ca-Messung");
+  return true;
+}
+
+static bool messung(uint8_t id) {
+  const TestCfg &c = TEST[id];
+  if (!bereit(id)) return false;
+  float vorlauf = min(cfg.erwartet[id] * c.vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
+  Ausgang a = A_FEHLER;
+  for (int i = 0; i < 2; i++) {
+    a = versuch(id, vorlauf, ml);
+    if (a == A_UEBERFAHREN) { vorlauf *= 0.5f; fehler("%s: Umschlag schon im Vorlauf", c.name); }
+    else if (a == A_BLASEN) fehler("%s: Luft in der Titrierleitung", c.name);
+    else break;
+  }
+  if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
+
+  float mmol = mmolProLiter(ml, c.mol, PROBE_ML), wert;
+  float korr = mmol * cfg.faktor[id];
+  if (id == T_KH)      wert = korr * DKH_PRO_MEQ;
+  else if (id == T_CA) wert = korr * MG_CA;
+  else                 wert = (korr - letzte[T_CA].wert / MG_CA) * MG_MG;
+  {
+    Sperre s;
+    letzte[id] = { wert, ml, mmol, jetzt(), true };
+    cfg.erwartet[id] = ml;
+    auto &h = hist[histN % HISTORIE]; h.test = id; h.wert = wert; h.zeit = jetzt(); histN++;
+    fehler_[0] = 0;
+  }
+  nvs.putBytes("erg1", letzte, sizeof letzte);
+  speichern();
+  status("%s = %.2f %s (%.3f ml)", c.name, wert, c.einheit, ml);
+  return true;
+}
+
+// Referenzwert (Tropfentest/Referenzloesung) -> Faktor; wirkt auch auf den letzten Wert
+static bool kalibriereTest(uint8_t id, float ref) {
+  if (id >= TESTS || !letzte[id].ok || !(ref > 0) || !(letzte[id].mmolRoh > 0)) return false;
+  Sperre s;
+  float soll = id == T_KH ? ref / DKH_PRO_MEQ : id == T_CA ? ref / MG_CA
+             : ref / MG_MG + letzte[T_CA].wert / MG_CA;
+  float f = soll / letzte[id].mmolRoh;
+  if (f < 0.5f || f > 2.0f) return false;           // unplausibel -> erst Fehler suchen
+  cfg.faktor[id] = f;
+  letzte[id].wert = ref;
+  return true;
+}
+
+// ------------------------------------------------------------ Reagenzwechsel ----
+static bool pumpeKlar(uint8_t p) {
+  if (!pumpen::dran[p]) return fehler("Pumpe \"%s\" ist noch nicht angeschlossen", PUMPE[p].name);
+  if (!cfg.pumpeKal[p] || !cfg.pumpeKal[P_ABWASSER]) return fehler("Erst diese Pumpe und die Abwasserpumpe kalibrieren");
+  return true;
+}
+// pause = Sekunden zum Flaschentausch, 0 = auf den Knopf warten
+static bool wechsel(uint8_t p, uint32_t pause) {
+  const char *n = PUMPE[p].name;
+  status("%s 1/3: Schlauch leeren", n);
+  if (!schlauchLeeren(p)) return false;
+  {
+    Frage f("Neue Flasche ist angeschlossen");
+    uint32_t dauer = pause ? pause : 900, t0 = millis(), letzte = UINT32_MAX;
+    if (!pause) status("%s 2/3: Flasche tauschen, dann bestaetigen", n);
+    while (!weiter) {
+      uint32_t s = (millis() - t0) / 1000;
+      if (s >= dauer) { if (pause) break; return fehler("Flaschentausch nicht bestaetigt, Schlauch ist leer"); }
+      if (pause && s != letzte) { letzte = s; status("%s 2/3: Flasche tauschen, noch %lu s", n, (unsigned long)(dauer - s)); }
+      if (!warte(50)) return false;
+    }
+  }
+  status("%s 3/3: Schlauch befuellen", n);
+  if (!schlauchFuellen(p)) return false;
+  { Sperre s; cfg.rest[p] = beh.groesse[p]; }
+  status("%s: Reagenzwechsel fertig", n);
+  return true;
+}
+// Schlauchvolumen messen: leer pumpen, dann vorwaerts bis zum Tippen am Schlauchende
+static bool einmessen(uint8_t p) {
+  uint32_t n = lroundf(EINMESS_MAX_ML * cfg.schritteProMl[p]), schritte = 0;
+  if (!leeren()) return false;
+  merkeLeer(p, true);
+  status("%s einmessen 1/2: Schlauch wird leer gepumpt", PUMPE[p].name);
+  { Frage f("Schlauch ist leer"); if (!fahreSchritte(p, n, true, &schritte)) return false; }
+  if (!warte(500)) return false;
+  status("%s einmessen 2/2: Schlauchende beobachten", PUMPE[p].name);
+  bool ok;
+  { Frage f("Fluessigkeit ist am Schlauchende"); ok = fahreSchritte(p, n, false, &schritte); }
+  float ml = schritte / cfg.schritteProMl[p];
+  roehrchenMl += ml;                                // vorsichtshalber: es koennte alles im Roehrchen sein
+  if (!ok) return false;
+  if (schritte >= n) return fehler("Nicht eingemessen: bis %.0f ml nicht bestaetigt", EINMESS_MAX_ML);
+  if (ml < 0.03f) return fehler("Nicht eingemessen: zu frueh getippt");
+  { Sperre s; beh.schlauch[p] = ml; }
+  if (!leeren() || (titrierLeitung(p) && !dosiere(p, -rueckzug(p)))) return false;
+  merkeLeer(p, false);
+  status("%s: Schlauch hat %.3f ml", PUMPE[p].name, ml);
+  return true;
+}
+
+// ------------------------------------------------------------- Arbeits-Task ----
+static void ausfuehren(const Auftrag &a) {
+  switch (a.b) {
+    case B_TEST: messung(a.id); break;
+    case B_ALLE:
+      { Sperre s; cfg.letzterLauf = jetzt(); }
+      speichern();
+      {
+        bool caOk = false; char erster[128] = "";
+        for (uint8_t i = 0; i < TESTS && !abbruch; i++) {
+          if (!belegt(i)) continue;                  // Pumpen fehlen noch
+          if (i == T_MG && !caOk) continue;          // Mg nie mit altem Ca rechnen
+          bool ok = messung(i);
+          if (i == T_CA) caOk = ok;
+          if (!ok && !erster[0]) strlcpy(erster, fehler_, sizeof erster);
+        }
+        if (erster[0]) fehler("%s", erster);
+      }
+      break;
+    case B_PUMPE_KAL:
+      status("Kalibrierlauf %s: %lu Schritte", PUMPE[a.id].name, (unsigned long)a.wert);
+      if (fahreSchritte(a.id, a.wert, false)) status("Kalibrierlauf fertig - Menge eintragen");
+      break;
+    case B_ENTLUEFTEN:                               // 2 ml ins Roehrchen, danach leeren
+      if (!pumpeKlar(a.id)) break;
+      status("Entluefte %s", PUMPE[a.id].name);
+      if (!leeren() || !dosiere(a.id, 2.0f)) break;
+      // Titrierleitungen muessen im Ruhezustand zurueckgezogen sein
+      if (!leeren()) break;
+      if (titrierLeitung(a.id) && !dosiere(a.id, -rueckzug(a.id))) break;
+      merkeLeer(a.id, false); status("Entlueften fertig");
+      break;
+    case B_LEEREN:
+      if (!cfg.pumpeKal[P_ABWASSER]) { fehler("Erst die Abwasserpumpe kalibrieren"); break; }
+      status("Leere Roehrchen"); if (leeren()) status("Roehrchen leer");
+      break;
+    case B_SENSOR:
+      if (!sensor.ok() && !sensor.begin()) { fehler("Kein AS7341/AS7343 gefunden"); break; }
+      { bool hell = sensor.autoGain(T_KH);
+        bool wirkt = sensor.ledWirkt(T_KH);
+        status("%s: Verstaerkungsstufe %d, Licht %s, LED %s", sensor.name, sensor.gain, hell ? "ok" : "ZU SCHWACH/ZU HELL", wirkt ? "ok" : "OHNE WIRKUNG");
+        sensor.led(true); warte(3000); sensor.led(false); }   // zum Hinschauen
+      break;
+    case B_WECHSEL:   if (pumpeKlar(a.id)) wechsel(a.id, a.wert); break;
+    case B_EINMESSEN: if (pumpeKlar(a.id)) einmessen(a.id); break;
+    case B_SCHLAUCH:
+      if (!pumpeKlar(a.id)) break;
+      status("%s: Schlauch %s", PUMPE[a.id].name, a.wert ? "befuellen" : "leeren");
+      if (a.wert ? schlauchFuellen(a.id) : schlauchLeeren(a.id)) status("%s: Schlauch %s", PUMPE[a.id].name, a.wert ? "befuellt" : "leer");
+      break;
+    case B_LIVE:                                      // endet, wenn die Seite nicht mehr nachfragt
+      if (!sensor.ok() && !sensor.begin()) { fehler("Kein AS7341/AS7343 gefunden"); break; }
+      liveAn = true;
+      do {
+        bool voll, an = liveLed;
+        if (!sensor.live(an, voll)) { fehler("Sensor antwortet nicht"); break; }
+        Sperre s;
+        memcpy(bild.roh, sensor.roh, sizeof bild.roh); bild.gain = sensor.gain; bild.led = an; bild.voll = voll; bild.nr++;
+      } while (!abbruch && (int32_t)(liveBis - millis()) > 0);
+      liveAn = false;
+      break;
+  }
+}
+static void arbeitsTask(void *) {
+  Auftrag a;
+  for (;;) {
+    if (xQueueReceive(auftraege, &a, portMAX_DELAY) != pdTRUE) continue;
+    abbruch = false; { Sperre s; fehler_[0] = 0; }
+    ausfuehren(a);
+    if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
+    ruehrer(false); sensor.led(false); pumpen::stopp();
+    if (fehler_[0]) status("Gestoppt");
+    beschaeftigt = false;
+  }
+}
+// Nur aus loop()/Webserver aufrufen
+static bool beauftrage(Befehl b, uint8_t id = 0, uint32_t wert = 0) {
+  if (beschaeftigt) return false;
+  beschaeftigt = true;
+  Auftrag a{ b, id, wert };
+  if (xQueueSend(auftraege, &a, 0) == pdTRUE) return true;
+  beschaeftigt = false; return false;
+}

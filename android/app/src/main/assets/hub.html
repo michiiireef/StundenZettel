@@ -443,6 +443,8 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="row"><label for="mPda">Pumpe angeschlossen</label><input type="checkbox" id="mPda" onchange="mgCmd('dran',mPI,+this.checked)"></div>
   <div class="row"><label for="mPiv">Richtung invertieren</label><input type="checkbox" id="mPiv" onchange="mgCmd('umkehr',mPI,+this.checked)"></div>
   <div class="row"><label for="mPsa">Anlauf-Rampe (Soft-Start)<small class="mut" style="display:block">nach dem Umstellen neu kalibrieren</small></label><input type="checkbox" id="mPsa" onchange="mgCmd('sanft',mPI,+this.checked)"></div>
+  <h3>Geschwindigkeit</h3>
+  <div class="row"><label>ml pro Minute<small class="mut" style="display:block" id="mPv"></small></label><div class="in"><input id="mPq" inputmode="decimal"></div><button class="b p" onclick="mgCmd('tempo',mPI,mgNum('#mPq'))">OK</button></div>
   <h3>Kalibrieren</h3>
   <div class="mut">Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
   <div class="row"><label>Schritte</label><div class="in"><input id="mPn" type="number" value="20000"></div><button class="b" onclick="mgCmd('kallauf',mPI,$('#mPn').value)">Lauf starten</button></div>
@@ -461,6 +463,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="card"><h2>Automatik und Warnungen</h2>
   <div class="row"><label>Messen alle<small class="mut" style="display:block">0 = nur von Hand</small></label><div class="in"><input id="mIv" type="number" min="0" max="168"><span class="unit">h</span></div><button class="b" onclick="mgCmd('intervall',0,$('#mIv').value)">OK</button></div>
   <div class="row"><label>Warnen unter<small class="mut" style="display:block">Flaschen bzw. freier Platz im Abfall</small></label><div class="in"><input id="mWq" inputmode="decimal"><span class="unit">%</span></div><button class="b" onclick="mgCmd('warn',0,mgNum('#mWq'))">OK</button></div>
+ </div>
+ <div class="card" id="mEnC" style="display:none"><h2>Motortreiber</h2>
+  <div class="mut">Werden die Pumpen auch im Stillstand heiß oder lassen sie sich dann nicht von Hand drehen, sind die Treiber ständig eingeschaltet. Dann diesen Schalter umlegen. Danach müssen sich alle Pumpen im Stillstand von Hand drehen lassen und beim Kalibrierlauf darf nur die gewählte Pumpe laufen.</div>
+  <div class="row"><label for="mEn">Treiber-Freigabe (EN) umgekehrt<small class="mut" style="display:block">aus = EN LOW schaltet ein (A4988, DRV8825, TMC2209)</small></label><input type="checkbox" id="mEn" onchange="mgCmd('enpol',0,+this.checked)"></div>
  </div>
  <div class="card"><h2>Sensor</h2><div class="mut" id="mSe"></div><div class="btns"><button class="b" onclick="mgCmd('sensor')">Sensor prüfen</button></div></div>
  <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
@@ -764,12 +770,13 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
  const rp=P[$('#mRw').value];$('#mRs').textContent=rp?(rp.schl>0?'Schlauch eingemessen: '+fmtN(rp.schl,3)+' ml':'Schlauch noch nicht eingemessen'+(s.schlStd?', Standard '+fmtN(s.schlStd,2)+' ml':'')):'';
  // Pumpen
- $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}</b><span>${!p.da?'nicht angeschlossen':(p.kal?'kalibriert':'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
- const p=P[mPI];if(p){$('#mPt').textContent=p.name;$('#mPda').checked=!!p.da;$('#mPiv').checked=!!p.inv;$('#mPsa').checked=!!p.sanft;$('#mPeB').style.display=mPI==1?'none':'';
+ $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
+ const p=P[mPI];if(p){const sp=p.mlmin!=null;$('#mPq').disabled=!sp||!p.kal;if(sp&&p.kal)mgSet('#mPq',fmtN(p.mlmin,1));else if(document.activeElement!==$('#mPq'))$('#mPq').value='';
+  $('#mPv').textContent=!sp?'braucht Firmware 1.7.0':!p.kal?'erst kalibrieren':'max. '+fmtN(p.mlminMax,1)+' ml/min · '+p.hz+' Schritte/s';$('#mPt').textContent=p.name;$('#mPda').checked=!!p.da;$('#mPiv').checked=!!p.inv;$('#mPsa').checked=!!p.sanft;$('#mPeB').style.display=mPI==1?'none':'';
   $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?fmtN(p.spm,0)+' Schritte/ml':'Noch nicht kalibriert')+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
  // Verlauf und Einstellungen
  const h=(s.verlauf||[]).slice(0,10);$('#mHist').innerHTML=h.map(e=>{const t=(s.tests||[])[e[0]]||{};return `<div class="mgh"><span>${e[2]?new Date(e[2]*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</span><b>${escH(t.name||N3[e[0]]||'')} ${fmtN(e[1],e[0]?0:2)} ${escH(t.einheit||'')}</b></div>`}).join('')||'<div class="mut">Noch keine Messung seit dem letzten Einschalten des Geräts.</div>';
- $('#mInfo').textContent=`Firmware ${s.fw}`+(s.intervall?` · misst alle ${s.intervall} h`:' · misst nur von Hand');$('#mSe').textContent=s.sensor||'–';
+ $('#mInfo').textContent=`Firmware ${s.fw}`+(s.intervall?` · misst alle ${s.intervall} h`:' · misst nur von Hand');$('#mSe').textContent=s.sensor||'–';$('#mEnC').style.display=s.enHigh!=null?'':'none';$('#mEn').checked=!!s.enHigh;
  $('#mWz').textContent={connecting:'Verbinde …',ok:'Verbunden und gespeichert',fail:'Verbindung fehlgeschlagen, altes WLAN bleibt'}[s.wlan]||'';
  const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
