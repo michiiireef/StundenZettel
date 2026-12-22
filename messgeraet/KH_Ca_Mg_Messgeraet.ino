@@ -21,6 +21,7 @@ void setup() {
   laden();
   leds::laden();
   cloud::begin("mg");
+  cloud::warteAuf([] { return ble::aktiv; });
   if (!pumpenOk) fehler("Timer fuer Pumpen nicht verfuegbar");
   if (sensor.begin()) status("Bereit, Sensor %s", sensor.name);
   else fehler("Kein AS7341/AS7343 gefunden (SDA %d, SCL %d)", PIN_SDA, PIN_SCL);

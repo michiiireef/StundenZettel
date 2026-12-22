@@ -119,6 +119,8 @@ static QueueHandle_t q = nullptr;
 // normalen Start (Strom, Neustart, Update) oder neuen Zugangsdaten aus – das Gerät bleibt erreichbar.
 RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcAbsturz, rtcLaeuft;
 static bool pausiert = false;
+static bool (*blockiert)() = nullptr;   // z.B. Bluetooth noch an: dann warten (braucht viel Speicher)
+inline void warteAuf(bool (*f)()) { blockiert = f; }
 static uint32_t tNaechst = 0, tStart = 0;
 
 struct Anf { char rid[24]; char an[32]; char m[8]; char p[120]; char ct[48]; char *b; size_t bl; };
@@ -283,12 +285,12 @@ inline void schritt() {
   static uint32_t tSt0 = 0;
   if (neu) { neu = false; stopp(); fehler[0] = 0; pausiert = false; rtcAbsturz = 0; tNaechst = millis() + 3000; }
   // erst 20 s nach dem Start (Bluetooth ist dann aus, Webserver läuft)
-  bool soll = c.an && c.host[0] && WiFi.status() == WL_CONNECTED && !pausiert && millis() > 20000;
+  bool soll = c.an && c.host[0] && WiFi.status() == WL_CONNECTED && !pausiert && millis() > 20000 && !(blockiert && blockiert());
   if (soll && !cli && (int32_t)(millis() - tNaechst) >= 0) {
-    // TLS braucht rund 50 kB; ohne genug freien Speicher gar nicht erst versuchen
+    // TLS braucht rund 45 kB, davon zwei Puffer zu je ~17 kB am Stück
     uint32_t frei = ESP.getFreeHeap(), block = ESP.getMaxAllocHeap();
-    if (frei < 85000 || block < 36000) {
-      snprintf(fehler, sizeof fehler, "zu wenig freier Speicher (%u kB)", (unsigned)(frei / 1024));
+    if (frei < 60000 || block < 20000) {
+      snprintf(fehler, sizeof fehler, "zu wenig freier Speicher (%u kB frei, Block %u kB)", (unsigned)(frei / 1024), (unsigned)(block / 1024));
       tNaechst = millis() + 60000;
     } else {
       starten();
@@ -321,8 +323,8 @@ inline String json() {
   String h = c.host, u = c.user, f = fehler;
   for (String *s : { &h, &u, &f }) { s->replace("\\", ""); s->replace("\"", ""); }
   char b[320];
-  snprintf(b, sizeof b, "{\"id\":\"%s\",\"an\":%s,\"verbunden\":%s,\"host\":\"%s\",\"port\":%u,\"user\":\"%s\",\"pass\":%s,\"fehler\":\"%s\",\"anfragen\":%lu}",
-           id, c.an ? "true" : "false", verbunden ? "true" : "false", h.c_str(), c.port, u.c_str(), c.pass[0] ? "true" : "false", f.c_str(), (unsigned long)anfragen);
+  snprintf(b, sizeof b, "{\"heap\":%u,\"block\":%u,\"id\":\"%s\",\"an\":%s,\"verbunden\":%s,\"host\":\"%s\",\"port\":%u,\"user\":\"%s\",\"pass\":%s,\"fehler\":\"%s\",\"anfragen\":%lu}",
+           (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), id, c.an ? "true" : "false", verbunden ? "true" : "false", h.c_str(), c.port, u.c_str(), c.pass[0] ? "true" : "false", f.c_str(), (unsigned long)anfragen);
   return b;
 }
 }  // namespace cloud

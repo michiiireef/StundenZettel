@@ -32,7 +32,7 @@
 #include "plugs.h"
 #include "cloud.h"
 
-#define FW_VERSION "1.11.1"
+#define FW_VERSION "1.11.2"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -1631,6 +1631,7 @@ void setup() {
   wifiBegin();
   plugsBegin();
   cloud::begin(DEVICE_PLANKTON ? "pl" : "ff");
+  cloud::warteAuf(bleActive);
   configTzTime(cfg.tz.c_str(), cfg.ntp.c_str());
   setupServer();
   stirIntervalStart = millis();
