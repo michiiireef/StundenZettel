@@ -92,7 +92,7 @@ object Reef {
 
     /**
      * KH/Ca/Mg-Messgerät (eigene Firmware, /api/status mit "type":"messgeraet"):
-     * tests[] immer KH, Ca, Mg; ok=false heißt noch kein Wert ("–"). Dazu eine Warnzeile in out.alert
+     * tests[] immer KH, Ca, Mg; ok=false heißt noch kein Wert, dann fehlt der Test in items. Dazu eine Warnzeile in out.alert
      * (Fehler, Reagenzflasche niedrig/leer, Abfall fast voll/voll) und out.busy, solange es misst.
      */
     fun readMeter(s: JSONObject, out: JSONObject): JSONObject {
@@ -105,12 +105,13 @@ object Reef {
             val unit = t?.optString("einheit")?.takeIf { it.isNotBlank() } ?: if (k == "kh") "dKH" else "mg/l"
             val o = JSONObject().put("l", t?.optString("name")?.takeIf { it.isNotBlank() } ?: l).put("warn", false).put("k", k)
             val w = t?.optDouble("wert", Double.NaN) ?: Double.NaN
-            if (t?.optBoolean("ok") == true && w.isFinite()) {
-                o.put("v", "${fmt(w, if (k == "kh") 2 else 0)} $unit").put("n", w)
-                t.optLong("zeit").takeIf { it > 0 }?.let { o.put("ts", it) }
-            } else o.put("v", "– $unit")
+            // Nur Tests, die schon einmal gemessen haben, kommen auf Karte und Widget
+            if (t?.optBoolean("ok") != true || !w.isFinite()) continue
+            o.put("v", "${fmt(w, if (k == "kh") 2 else 0)} $unit").put("n", w)
+            t.optLong("zeit").takeIf { it > 0 }?.let { o.put("ts", it) }
             items.put(o)
         }
+        out.put("tested", items.length() > 0)
         val warn = ArrayList<String>()
         s.optString("fehler").takeIf { it.isNotBlank() }?.let { warn += it }
         val wp = s.optDouble("warn", 20.0).takeIf { it.isFinite() } ?: 20.0

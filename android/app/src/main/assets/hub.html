@@ -557,7 +557,7 @@ function aqVals(a){const v={},src={},ord=['temp','kh','ca','mg','ph','po4'];let 
  a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div id="fv-${ue(d.url)}"><span>${escH(d.name||'Automat')}</span><b>–</b><small>Vorrat</small></div>`});
  return h}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
-function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
+function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
 function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);if(!r)return '<span class="st">Öffnen</span>';if(!r.ok)return '<span class="st bad">offline</span>';
  if(r.kind=='messgeraet'){const it=(r.items||[]).map(x=>escH(x.l+' '+x.v)).join(' · ');return `<span class="st${r.alert?' warn':''}">${r.alert?'⚠ '+escH(r.alert):r.busy?escH(r.busy):it||'Verbunden'}</span>`}
  const it=r.items||[],w=it.some(x=>reefLv(x)==2)?'bad':it.some(x=>x.warn||reefLv(x)==1)?'warn':'';return `<span class="st ${w}">${it.length?it.slice(0,2).map(x=>escH(x.l+' '+x.v)).join(' · '):'Verbunden'}</span>`}

@@ -93,8 +93,8 @@ class ReefDetectTest {
             val it = r.getJSONArray("items")
             assertEquals("7,42 dKH", it.getJSONObject(0).optString("v"))
             assertEquals(1797897750L, it.getJSONObject(0).optLong("ts"))
-            assertEquals("– mg/l", it.getJSONObject(1).optString("v"))
-            assertEquals(false, it.getJSONObject(1).has("n"))
+            assertEquals(1, it.length())
+            assertEquals(true, r.optBoolean("tested"))
             assertEquals("HCl niedrig (13 %) · Abfall voll", r.optString("alert"))
         }
     }
