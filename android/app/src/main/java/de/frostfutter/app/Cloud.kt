@@ -102,7 +102,7 @@ object Cloud {
                 isAutomaticReconnect = true
                 if (p.user.isNotEmpty()) userName = p.user
                 if (p.pass.isNotEmpty()) password = p.pass.toCharArray()
-                if (p.port != 1883) socketFactory = javax.net.ssl.SSLSocketFactory.getDefault()
+                if (p.port != 1883) socketFactory = tlsFactory()
             }
             c.connect(o).waitForCompletion(timeoutMs)
             c.subscribe(arrayOf("rf/+/res/${p.appId}", "rf/+/on"), intArrayOf(0, 1)).waitForCompletion(timeoutMs)
@@ -118,6 +118,31 @@ object Cloud {
             }
             disconnect(); false
         }
+    }
+
+    /** Systemzertifikate plus DigiCert Global Root CA (EMQX Cloud), falls Android diese nicht mehr mitbringt */
+    private fun tlsFactory(): javax.net.ssl.SSLSocketFactory {
+        val extra = runCatching {
+            app?.assets?.open("digicert_global_root_ca.pem")?.use {
+                java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate
+            }
+        }.getOrNull() ?: return javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory
+        val tmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
+        tmf.init(null as java.security.KeyStore?)
+        val sys = tmf.trustManagers.filterIsInstance<javax.net.ssl.X509TrustManager>().first()
+        val tm = object : javax.net.ssl.X509TrustManager {
+            override fun getAcceptedIssuers() = sys.acceptedIssuers + extra
+            override fun checkClientTrusted(c: Array<java.security.cert.X509Certificate>, a: String) = sys.checkClientTrusted(c, a)
+            override fun checkServerTrusted(c: Array<java.security.cert.X509Certificate>, a: String) {
+                try { sys.checkServerTrusted(c, a) } catch (e: java.security.cert.CertificateException) {
+                    // Kette muss bei der mitgelieferten Wurzel enden und gültig signiert sein
+                    val ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()).apply { load(null); setCertificateEntry("dg", extra) }
+                    val t2 = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()).apply { init(ks) }
+                    t2.trustManagers.filterIsInstance<javax.net.ssl.X509TrustManager>().first().checkServerTrusted(c, a)
+                }
+            }
+        }
+        return javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }.socketFactory
     }
 
     @Synchronized
