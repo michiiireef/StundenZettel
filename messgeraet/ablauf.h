@@ -31,7 +31,7 @@ struct Behaelter {
 struct Ergebnis { float wert, ml, mmolRoh; uint32_t zeit; bool ok; };
 
 enum Befehl : uint8_t { B_TEST, B_ALLE, B_PUMPE_KAL, B_ENTLUEFTEN, B_LEEREN, B_SENSOR,
-                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE };
+                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE, B_TESTML };
 struct Auftrag { Befehl b; uint8_t id; uint32_t wert; };
 
 static Einstellungen cfg;
@@ -99,6 +99,8 @@ static void laden() {
   if (nvs.getBytesLength("dran") == sizeof pumpen::dran) nvs.getBytes("dran", pumpen::dran, sizeof pumpen::dran);
   if (nvs.getBytesLength("hz1") == sizeof pumpen::hz) nvs.getBytes("hz1", pumpen::hz, sizeof pumpen::hz);
   pumpen::enHigh = nvs.getBool("enp", false);
+  if (nvs.getBytesLength("port1") == sizeof pumpen::port) nvs.getBytes("port1", pumpen::port, sizeof pumpen::port);
+  if (!pumpen::portsGueltig()) pumpen::portsStandard();
   pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt
   if (nvs.getBytesLength("erg1") == sizeof letzte) nvs.getBytes("erg1", letzte, sizeof letzte);
   if (LittleFS.begin(true)) for (int i = 0; i < TESTS; i++) kurven[i].laden(i);
@@ -120,6 +122,7 @@ static bool ruehren(uint32_t ms) { ruehrer(true); bool ok = warte(ms); ruehrer(f
 // gefahren != nullptr: der Knopf "Weiter" beendet den Lauf vorzeitig
 static bool fahreSchritte(uint8_t p, uint32_t schritte, bool rueck, uint32_t *gefahren = nullptr) {
   if (!pumpen::dran[p]) return fehler("Pumpe \"%s\" ist noch nicht angeschlossen", PUMPE[p].name);
+  if (pumpen::enPin(p) < 0) return fehler("Pumpe \"%s\" hat keinen Port", PUMPE[p].name);
   uint32_t limit = 5000 + (uint64_t)schritte * 2000 / pumpen::hzVon(p), t0 = millis();
   pumpen::starte(p, schritte, rueck);
   while (pumpen::laeuft) {
@@ -457,6 +460,15 @@ static void ausfuehren(const Auftrag &a) {
       break;
     case B_WECHSEL:   if (pumpeKlar(a.id)) wechsel(a.id, a.wert); break;
     case B_EINMESSEN: if (pumpeKlar(a.id)) einmessen(a.id); break;
+    case B_TESTML: {                                  // Probelauf in ein Messgefaess, wert = Mikroliter
+      if (!cfg.pumpeKal[a.id]) { fehler("Erst %s kalibrieren", PUMPE[a.id].name); break; }
+      float ml = a.wert / 1000.0f;
+      status("Probelauf %s: %.2f ml", PUMPE[a.id].name, ml);
+      if (fahreSchritte(a.id, lroundf(ml * cfg.schritteProMl[a.id]), false)) {
+        if (PUMPE[a.id].reagenz) { Sperre s; cfg.rest[a.id] = max(0.0f, cfg.rest[a.id] - ml); }
+        status("Probelauf %s: %.2f ml fertig", PUMPE[a.id].name, ml);
+      }
+      break; }
     case B_SCHLAUCH:
       if (!pumpeKlar(a.id)) break;
       status("%s: Schlauch %s", PUMPE[a.id].name, a.wert ? "befuellen" : "leeren");

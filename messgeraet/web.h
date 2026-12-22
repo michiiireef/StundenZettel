@@ -164,10 +164,10 @@ static void sendeStatus() {
   }
   j += "],\"pumpen\":[";
   for (int i = 0; i < PUMPEN; i++) {
-    snprintf(b, sizeof b, "%s{\"name\":\"%s\",\"kal\":%s,\"da\":%s,\"spm\":%.1f,\"reagenz\":%s,\"rest\":%.1f,\"inv\":%s,\"sanft\":%s,\"gr\":%.0f,\"schl\":%.3f,\"leer\":%s,\"hz\":%u,\"mlmin\":%.2f,\"mlminMax\":%.2f}", i ? "," : "", PUMPE[i].name,
+    snprintf(b, sizeof b, "%s{\"name\":\"%s\",\"kal\":%s,\"da\":%s,\"spm\":%.1f,\"reagenz\":%s,\"rest\":%.1f,\"inv\":%s,\"sanft\":%s,\"gr\":%.0f,\"schl\":%.3f,\"leer\":%s,\"hz\":%u,\"mlmin\":%.2f,\"mlminMax\":%.2f,\"port\":%d}", i ? "," : "", PUMPE[i].name,
              cfg.pumpeKal[i] ? "true" : "false", pumpen::dran[i] ? "true" : "false", cfg.schritteProMl[i], PUMPE[i].reagenz ? "true" : "false", cfg.rest[i],
              pumpen::motor.umkehr[i] ? "true" : "false", pumpen::motor.sanft[i] ? "true" : "false", beh.groesse[i], beh.schlauch[i], beh.leer[i] ? "true" : "false",
-             (unsigned)pumpen::hzVon(i), pumpen::hzVon(i) * 60.0f / max(cfg.schritteProMl[i], 1.0f), pumpen::HZ_MAX * 60.0f / max(cfg.schritteProMl[i], 1.0f));
+             (unsigned)pumpen::hzVon(i), pumpen::hzVon(i) * 60.0f / max(cfg.schritteProMl[i], 1.0f), pumpen::HZ_MAX * 60.0f / max(cfg.schritteProMl[i], 1.0f), (int)pumpen::port[i]);
     j += b;
   }
   int lauf = -1;
@@ -179,7 +179,9 @@ static void sendeStatus() {
   snprintf(b, sizeof b, "],\"laufTest\":%d,\"fw\":\"%s\",\"type\":\"%s\",\"wlan\":\"%s\"", lauf, FW_VERSION, GERAET_TYP, netz::zustand); j += b;
   snprintf(b, sizeof b, ",\"abfall\":%.1f,\"abfallMax\":%.0f,\"testAbfall\":%.0f,\"becken\":%.1f,\"warn\":%.0f,\"min\":%.0f,\"schlStd\":%.2f,\"enHigh\":%s,\"warteNr\":%u,\"warten\":\"%s\"",
            beh.abfall, beh.abfallMax, TEST_ABFALL_ML, beh.becken, beh.warnProzent, FLASCHE_WARN_ML, SCHLAUCH_ML, pumpen::enHigh ? "true" : "false", warteNr, warteText); j += b;
-  j += ",\"verlauf\":[";
+  j += ",\"ports\":[";
+  for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
+  j += "],\"verlauf\":[";
   for (int i = histN - 1, k = 0; i >= 0 && k < HISTORIE; i--, k++) {
     auto &h = hist[i % HISTORIE];
     snprintf(b, sizeof b, "%s[%u,%.2f,%lu]", k ? "," : "", h.test, h.wert, (unsigned long)h.zeit); j += b;
@@ -233,6 +235,17 @@ static void befehl() {
     ok = pOk && cfg.pumpeKal[id] && h >= pumpen::HZ_MIN && h <= pumpen::HZ_MAX;
     if (ok) { pumpen::hz[id] = (uint16_t)lroundf(h); nvs.putBytes("hz1", pumpen::hz, sizeof pumpen::hz); }
   }
+  else if (c == "port") {                 // w = Port-Index, -1 = keiner; belegter Port wird getauscht
+    int k = (int)w;
+    ok = pOk && k >= -1 && k < pumpen::PORTS;
+    if (ok) {
+      for (int i = 0; i < PUMPEN; i++) if (i != id && k >= 0 && pumpen::port[i] == k) pumpen::port[i] = pumpen::port[id];
+      pumpen::port[id] = (int8_t)k;
+      pumpen::motorenAus();
+      nvs.putBytes("port1", pumpen::port, sizeof pumpen::port);
+    }
+  }
+  else if (c == "testml")    ok = pOk && w >= 0.01f && w <= 20 && beauftrage(B_TESTML, id, (uint32_t)lroundf(w * 1000));
   else if (c == "enpol") {
     ok = w == 0 || w == 1;
     if (ok) { pumpen::enHigh = w == 1; pumpen::motorenAus(); nvs.putBool("enp", pumpen::enHigh); }

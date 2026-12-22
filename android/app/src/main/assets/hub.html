@@ -427,19 +427,13 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="btns"><button class="b" onclick="mgCmd('beckennull')">Zurücksetzen</button></div>
   <div class="row" style="margin-top:12px"><label>Größe Abfallbehälter</label><div class="in"><input id="mAx" inputmode="decimal"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('abfallmax',0,mgNum('#mAx'))">OK</button></div>
  </div>
- <div class="card"><h2>Reagenzwechsel</h2>
-  <select id="mRw" aria-label="Reagenz" onchange="mgDraw()"></select><div class="mut" id="mRs" style="margin:8px 0"></div>
-  <div class="mut">Automatisch: Schlauch leeren, Zeit zum Flaschentausch, Schlauch befüllen. Geführt: Den Tausch bestätigst du per Knopf. Der Schlauch muss dabei im Röhrchen hängen.</div>
-  <div class="row"><select id="mRp" aria-label="Pause"><option value="5">5 s Pause</option><option value="10" selected>10 s Pause</option><option value="20">20 s Pause</option><option value="30">30 s Pause</option><option value="60">60 s Pause</option></select><button class="b p" onclick="mgCmd('wechsel',$('#mRw').value,$('#mRp').value)">Automatisch</button></div>
-  <div class="btns"><button class="b" onclick="mgCmd('wechsel',$('#mRw').value,0)">Geführt</button><button class="b" onclick="mgCmd('einmessen',$('#mRw').value)">Schlauch einmessen</button></div>
-  <div class="btns"><button class="b" onclick="mgCmd('schlauch',$('#mRw').value,0)">Nur leeren</button><button class="b" onclick="mgCmd('schlauch',$('#mRw').value,1)">Nur befüllen</button></div>
- </div>
 </div>
 
 <div class="mgp" data-p="pump">
  <div class="card"><h2>Anschlüsse</h2><div class="mut" style="margin-bottom:8px">Antippen zum Einstellen.</div><div id="mPl"></div></div>
  <div class="card"><h2 id="mPt">Pumpe</h2>
   <div class="mut" id="mPr"></div>
+  <div class="row"><label for="mPo">Port<small class="mut" style="display:block">Anschluss auf der Platine; ist er belegt, wird getauscht</small></label><select id="mPo" style="flex:0 1 150px" onchange="mgCmd('port',mPI,this.value)"></select></div>
   <div class="row"><label for="mPda">Pumpe angeschlossen</label><input type="checkbox" id="mPda" onchange="mgCmd('dran',mPI,+this.checked)"></div>
   <div class="row"><label for="mPiv">Richtung invertieren</label><input type="checkbox" id="mPiv" onchange="mgCmd('umkehr',mPI,+this.checked)"></div>
   <div class="row"><label for="mPsa">Anlauf-Rampe (Soft-Start)<small class="mut" style="display:block">nach dem Umstellen neu kalibrieren</small></label><input type="checkbox" id="mPsa" onchange="mgCmd('sanft',mPI,+this.checked)"></div>
@@ -449,6 +443,9 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut">Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
   <div class="row"><label>Schritte</label><div class="in"><input id="mPn" type="number" value="20000"></div><button class="b" onclick="mgCmd('kallauf',mPI,$('#mPn').value)">Lauf starten</button></div>
   <div class="row"><label>Gefördert</label><div class="in"><input id="mPm" inputmode="decimal"><span class="unit">ml</span></div><button class="b p" onclick="mgCmd('kalwert',mPI,mgNum('#mPm'),{n:$('#mPn').value})">Speichern</button></div>
+  <h3>Probelauf</h3>
+  <div class="mut">Pumpt die Menge laut Kalibrierung, z.B. in ein Gefäß auf der Waage zum Nachprüfen.</div>
+  <div class="btns mgseg"><button class="b" onclick="mgCmd('testml',mPI,1)">1 ml</button><button class="b" onclick="mgCmd('testml',mPI,0.5)">0,5 ml</button><button class="b" onclick="mgCmd('testml',mPI,0.05)">0,05 ml</button></div>
   <div class="btns" id="mPeB"><button class="b" onclick="mgCmd('entlueften',mPI)">Entlüften</button></div>
  </div>
 </div>
@@ -751,10 +748,10 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mBig').innerHTML=(s.tests||[]).map((t,i)=>{const ok=t.ok&&isFinite(t.wert),lv=ok&&i==0?reefLv({k:'kh',n:t.wert}):-1;
   return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small><b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
  // Listen nur neu aufbauen, wenn sich Pumpen ändern (sonst springen Eingaben)
- const P=s.pumpen||[],str=mU+'|'+P.map(p=>p.name+(+p.da)+(+p.reagenz)).join(',')+'|'+(s.tests||[]).length;
- if(str!=mStr){mStr=str;const R=P.map((p,i)=>({...p,i})).filter(p=>p.reagenz&&p.da),rw=$('#mRw').value;
-  $('#mRw').innerHTML=R.map(p=>`<option value="${p.i}">${escH(p.name)}</option>`).join('');if(R.some(p=>p.i==rw))$('#mRw').value=rw;
+ const P=s.pumpen||[],PO=s.ports||[],pn=p=>p.port>=0&&PO[p.port]?PO[p.port]:'kein Port',str=mU+'|'+P.map(p=>p.name+(+p.da)+(+p.reagenz)).join(',')+'|'+(s.tests||[]).length+'|'+PO.join();
+ if(str!=mStr){mStr=str;
   $('#mTe').innerHTML=(s.tests||[]).map((t,i)=>`<h3>${escH(t.name)} <small class="mut" id="mTf${i}"></small></h3><div class="row"><label>Referenz</label><div class="in"><input id="mR${i}" inputmode="decimal"><span class="unit">${escH(t.einheit)}</span></div><button class="b p" onclick="mgCmd('ref',${i},mgNum('#mR${i}'))">Kalibrieren</button></div><div class="row"><label>max. Titriermenge</label><div class="in"><input id="mX${i}" inputmode="decimal" value="${t.max??''}"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('max',${i},mgNum('#mX${i}'))">OK</button></div>`).join('');
+  $('#mPo').innerHTML=PO.length?'<option value="-1">kein Port</option>'+PO.map((x,k)=>`<option value="${k}">${escH(x)}</option>`).join(''):'<option>braucht Firmware 1.8.0</option>';$('#mPo').disabled=!PO.length;
   mgSet('#mIv',s.intervall);mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
  (s.tests||[]).forEach((t,i)=>{const e=$('#mTf'+i);if(e)e.textContent='· Faktor '+fmtN(t.faktor||1,3)});
  // Messung
@@ -768,10 +765,9 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  if(s.abfallMax>0){const a=s.abfall/s.abfallMax*100,v=s.abfall+(+s.testAbfall||0)>s.abfallMax,w=100-a<warn;if(v||w)W.push('Abfall '+(v?'voll':'fast voll'));
   $('#mAbf').innerHTML=mgBar('Abfall',`${fmtN(s.abfall,0)} von ${fmtN(s.abfallMax,0)} ml`,a,v?'x':w?'w':'')}
  $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
- const rp=P[$('#mRw').value];$('#mRs').textContent=rp?(rp.schl>0?'Schlauch eingemessen: '+fmtN(rp.schl,3)+' ml':'Schlauch noch nicht eingemessen'+(s.schlStd?', Standard '+fmtN(s.schlStd,2)+' ml':'')):'';
  // Pumpen
- $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
- const p=P[mPI];if(p){const sp=p.mlmin!=null;$('#mPq').disabled=!sp||!p.kal;if(sp&&p.kal)mgSet('#mPq',fmtN(p.mlmin,1));else if(document.activeElement!==$('#mPq'))$('#mPq').value='';
+ $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}${PO.length?`<small class="mut" style="display:block;font-weight:400">${escH(pn(p))}</small>`:''}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
+ const p=P[mPI];if(p){if(PO.length)mgSet('#mPo',p.port);const sp=p.mlmin!=null;$('#mPq').disabled=!sp||!p.kal;if(sp&&p.kal)mgSet('#mPq',fmtN(p.mlmin,1));else if(document.activeElement!==$('#mPq'))$('#mPq').value='';
   $('#mPv').textContent=!sp?'braucht Firmware 1.7.0':!p.kal?'erst kalibrieren':'max. '+fmtN(p.mlminMax,1)+' ml/min · '+p.hz+' Schritte/s';$('#mPt').textContent=p.name;$('#mPda').checked=!!p.da;$('#mPiv').checked=!!p.inv;$('#mPsa').checked=!!p.sanft;$('#mPeB').style.display=mPI==1?'none':'';
   $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?fmtN(p.spm,0)+' Schritte/ml':'Noch nicht kalibriert')+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
  // Verlauf und Einstellungen

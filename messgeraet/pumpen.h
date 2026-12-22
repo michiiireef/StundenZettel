@@ -18,7 +18,25 @@ static bool dran[PUMPEN];                  // angeschlossen? sonst gesperrt
 static uint16_t hz[PUMPEN];                // Schritte/s je Pumpe (App: ml/min), eigener NVS-Eintrag "hz1"
 static bool enHigh = false;                // false: EN LOW = Treiber an (A4988, DRV8825, TMC). true: umgekehrt. NVS "enp"
 static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
-inline void standard() { for (int i = 0; i < PUMPEN; i++) { motor.umkehr[i] = PUMPE[i].invertieren; motor.sanft[i] = true; dran[i] = i < ERSTE_PUMPEN; hz[i] = PUMPE[i].schritteProSek; } }
+
+// Ports der KHfix4U: welche Pumpe an welchem Anschluss haengt, ist in der App waehlbar (NVS "port1").
+// EN_EXT2 (GPIO 12, Startproblem) und EN_EXT7 (GPIO 13, Summer) fehlen absichtlich.
+struct Port { const char *name; int8_t pin; };
+static const Port PORT[] = { {"TANK", 32}, {"WASTE", 4}, {"TITRATION", 25}, {"EN_EXT1", 15},
+                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14} };
+static const int8_t PORTS = sizeof PORT / sizeof PORT[0];
+static int8_t port[PUMPEN];                // Index in PORT, -1 = keiner
+inline int8_t portVon(int8_t pin) { for (int8_t k = 0; k < PORTS; k++) if (PORT[k].pin == pin) return k; return -1; }
+inline void portsStandard() { for (int i = 0; i < PUMPEN; i++) port[i] = portVon(PUMPE[i].en); }
+inline bool portsGueltig() {
+  for (int i = 0; i < PUMPEN; i++) {
+    if (port[i] < -1 || port[i] >= PORTS) return false;
+    for (int j = 0; j < i; j++) if (port[i] >= 0 && port[i] == port[j]) return false;
+  }
+  return true;
+}
+inline int8_t enPin(uint8_t id) { return port[id] >= 0 ? PORT[port[id]].pin : -1; }
+inline void standard() { for (int i = 0; i < PUMPEN; i++) { motor.umkehr[i] = PUMPE[i].invertieren; motor.sanft[i] = true; dran[i] = i < ERSTE_PUMPEN; hz[i] = PUMPE[i].schritteProSek; } portsStandard(); }
 inline uint32_t hzVon(uint8_t id) { return constrain((uint32_t)hz[id], HZ_MIN, HZ_MAX); }
 
 static void IRAM_ATTR isr() {
@@ -39,12 +57,12 @@ static void IRAM_ATTR isr() {
 }
 
 inline void motorenAus() {
-  for (auto &p : PUMPE) if (p.en >= 0) digitalWrite(p.en, enHigh ? LOW : HIGH);
+  for (auto &p : PORT) digitalWrite(p.pin, enHigh ? LOW : HIGH);   // alle Ports, auch unbelegte
 }
 
 inline bool begin() {
+  for (auto &p : PORT) { pinMode(p.pin, OUTPUT); digitalWrite(p.pin, HIGH); }
   for (auto &p : PUMPE) {
-    if (p.en >= 0) { pinMode(p.en, OUTPUT); digitalWrite(p.en, HIGH); }
     pinMode(p.step, OUTPUT); digitalWrite(p.step, LOW);
     if (p.dir >= 0) pinMode(p.dir, OUTPUT);
   }
@@ -58,10 +76,10 @@ inline bool begin() {
 
 inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
   const PumpeCfg &p = PUMPE[id];
-  if (!schritte || !dran[id]) return;
+  if (!schritte || !dran[id] || enPin(id) < 0) return;
   motorenAus();
   if (p.dir >= 0) digitalWrite(p.dir, (rueckwaerts != motor.umkehr[id]) ? HIGH : LOW);
-  digitalWrite(p.en, enHigh ? HIGH : LOW);
+  digitalWrite(enPin(id), enHigh ? HIGH : LOW);
   delay(3);
   uint32_t hz = hzVon(id);
   uint32_t hzMin = min<uint32_t>(HZ_MIN, hz);
