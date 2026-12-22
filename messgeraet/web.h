@@ -4,6 +4,7 @@
 #include "netz.h"
 #include "firmware_update.h"
 #include "leds.h"
+#include "cloud.h"
 
 static WebServer web(80);
 
@@ -196,6 +197,7 @@ static void sendeStatus() {
            leds::c.pin, leds::c.n, leds::c.hell, leds::c.an ? "true" : "false", leds::zeigt,
            leds::c.panel[0], leds::c.panel[1], leds::c.panel[2],
            (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b;
+  j += ",\"cloud\":"; j += cloud::json();
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
   snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
@@ -405,6 +407,11 @@ static void webStart() {
   web.on("/api/status", HTTP_GET, sendeStatus);
   web.on("/api/kurve", HTTP_GET, sendeKurve);
   web.on("/api/befehl", HTTP_POST, befehl);
+  // Fernzugriff (MQTT): nur im Heimnetz einstellbar, über die Cloud gesperrt
+  web.on("/api/cloud", HTTP_POST, [] {
+    bool ok = cloud::setzen(web.arg("host"), web.arg("port").toInt(), web.arg("user"), web.arg("pass"), web.arg("an") == "1");
+    web.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+  });
   Serial.printf("Firmware %s %s\n", FW_VERSION, KENNUNG);
   static const char *kopf[] = { "Origin" };
   web.collectHeaders(kopf, 1);

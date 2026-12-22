@@ -89,7 +89,8 @@ class AlarmJob : JobService() {
             val prefs = Prefs(ctx)
             val url = prefs.url ?: return
             if (s == null) {
-                if (!wifi) return  // unterwegs ohne VPN ist "nicht erreichbar" normal
+                // unterwegs ohne VPN ist "nicht erreichbar" normal, außer das Gerät ist über die Cloud erreichbar
+                if (!wifi && !(Cloud.enabled() && Cloud.idFor(url) != null)) return
                 val n = prefs.failCount + 1
                 prefs.failCount = n
                 if (n == 3) notify(ctx, "offline", "Automat nicht erreichbar", "Seit ca. 45 Minuten keine Verbindung zu $url")

@@ -20,6 +20,7 @@ void setup() {
   auftraege = xQueueCreate(1, sizeof(Auftrag));
   laden();
   leds::laden();
+  cloud::begin("mg");
   if (!pumpenOk) fehler("Timer fuer Pumpen nicht verfuegbar");
   if (sensor.begin()) status("Bereit, Sensor %s", sensor.name);
   else fehler("Kein AS7341/AS7343 gefunden (SDA %d, SCL %d)", PIN_SDA, PIN_SCL);
@@ -31,6 +32,7 @@ void setup() {
 void loop() {
   web.handleClient();
   netz::schritt();
+  cloud::schritt();
   leds::schritt();
   static uint32_t t = 0;
   if (millis() - t > 10000) {               // Automatik
