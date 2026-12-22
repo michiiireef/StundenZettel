@@ -35,7 +35,8 @@ object Net {
             val code = c.responseCode
             Cloud.Resp(code, runCatching { (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() } }.getOrDefault(""))
         } finally { c.disconnect() }
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { lastErr.set(e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")); null }
+    val lastErr = ThreadLocal<String>()
 
     /**
      * Eine Anfrage an ein Gerät: im Heimnetz direkt, sonst über den Cloud-Server (wenn eingerichtet
