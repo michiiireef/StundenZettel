@@ -37,6 +37,10 @@ object Reef {
     fun read(name: String, url: String, rk: String = ""): JSONObject {
         val out = JSONObject().put("name", name).put("url", url)
         // Eigenes KH/Ca/Mg-Messgerät (nur prüfen, wenn das Gerät nicht schon als ReefManager bekannt ist)
+        // Bekanntes Messgerät: nur dessen Status zählt. Antwortet es nicht, ist es nicht erreichbar
+        // (früher ging es dann weiter zur ReefManager-Erkennung, und die Startseite galt als „Verbunden“).
+        if (rk == "messgeraet") return Net.meter(url, 8000)?.let { readMeter(it, out) }
+            ?: out.put("kind", "messgeraet").put("ok", false).put("items", JSONArray())
         if (rk !in setOf("reefmanager", "multimate")) Net.meter(url, 3000)?.let { return readMeter(it, out) }
         val items = JSONArray()
         val kh = Net.getJson(url, "/api/kh/status", 3000)

@@ -88,7 +88,8 @@
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
 .mgh{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.mgh:first-child{border-top:0}.mgh span{color:var(--mut)}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:0 0 auto}.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:0 0 auto}.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.upd{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.hd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--warn)}.hd.ok{background:var(--ok)}.hd.bad{background:var(--bad)}
 .aqwarn{margin:0 14px 10px;padding:9px 12px;border-radius:12px;background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.4);color:var(--warn);font-size:13.5px;line-height:1.35;cursor:pointer}.aqwarn b{color:var(--txt);font-weight:650}.aqwarn.run{background:rgba(53,214,255,.08);border-color:rgba(53,214,255,.35);color:var(--acc)}
 .aqbtns{display:flex;gap:10px;margin:6px 14px 16px}.aqbtns .aqctl{margin:0;flex:1;width:auto}.aqmt{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 16px;font-size:15px}.aqmt .ic{width:19px;height:19px}
 .mtask,.mtrun{margin:4px 14px 6px;padding:14px;border-radius:16px;background:rgba(255,179,71,.08);border:1px solid rgba(255,179,71,.35)}.mtask small,.mtrun small{display:block;color:var(--mut);margin-top:4px;line-height:1.35}.mtrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.mtrow .in{max-width:140px}.mtq{display:flex;gap:6px;margin-top:10px}.mtq .b{flex:1;min-height:38px;padding:0 4px;font-size:14px}.mtrow2{display:flex;gap:10px;margin-top:12px}.mtrow2 .b{flex:1}
@@ -460,11 +461,11 @@ let PS={},plE=null,plBusy=0;
 const plAq=()=>D.aqs.find(x=>x.id==aqC),plList=()=>{const a=plAq();return a?a.devs.map(dev).filter(isPL):[]};
 // Pausen-Info aus dem Status des zuständigen Automaten
 function plFF(d){const st=d.feed&&D.status[d.feed];if(!st||!st.plugs)return null;return st.plugs.find(x=>x.enabled&&x.host==d.ip&&(+x.ch||0)==(+d.ch||0))||null}
-function plLine(d){const s=PS[d.url],q=plFF(d);if(!s)return['wird abgefragt …',''];if(!s.ok)return[s.err||'nicht erreichbar','bad'];
+function plLine(d){const s=PS[d.url],q=plFF(d);if(!s)return['Wird aktualisiert …','warn'];if(!s.ok)return hlState(d.url)=='bad'?[(s.err?s.err+' · ':'')+hlTxt(d.url),'bad']:['Wird aktualisiert …','warn'];
  let t=s.on==1?'An':s.on==0?'Aus':'?';if(s.w!=null&&s.on==1)t+=' · '+f(s.w,1).replace(/,0$/,'')+' W';
  if(q&&q.maint)t+=' · Wartung';else if(q&&q.paused)t+=q.left<0?' · Futterpause':` · Futterpause, an in ${Math.ceil(q.left/60)} min`;
  return[t,q&&(q.paused||q.maint)?'warn':s.on==1?'ok':'']}
-function plSum(){const l=plList();if(!l.length)return['Keine – tippen zum Hinzufügen',''];const on=l.filter(d=>PS[d.url]&&PS[d.url].on==1).length,off=l.filter(d=>PS[d.url]&&!PS[d.url].ok).length,pz=l.filter(d=>{const x=plFF(d);return x&&(x.paused||x.maint)}).length;
+function plSum(){const l=plList();if(!l.length)return['Keine – tippen zum Hinzufügen',''];const on=l.filter(d=>PS[d.url]&&PS[d.url].on==1).length,off=l.filter(d=>hlState(d.url)=='bad').length,pz=l.filter(d=>{const x=plFF(d);return x&&(x.paused||x.maint)}).length;
  return[`${on} von ${l.length} an`+(pz?` · ${pz} pausiert`:'')+(off?` · ${off} nicht erreichbar`:''),off?'bad':pz?'warn':'']}
 function plDraw(){const l=plList(),a=plAq();$('#plTitle').textContent='Steckdosen'+(a?' · '+(a.name||''):'');
  $('#plList').innerHTML=l.map(d=>{const[t,c]=plLine(d),s=PS[d.url],on=s&&s.on==1;return `<div class="card plc"><div class="plh"><span class="pdot ${s&&s.ok?(on?'on':'off'):s?'bad':''}"></span><div class="pln"><b>${escH(d.name)}</b><span class="st ${c}">${escH(t)}</span></div>
@@ -475,7 +476,7 @@ function plInfo(d){const ff=d.feed&&dev(d.feed),p=[];p.push(['Tasmota','Shelly',
  if(ff){if(d.feedOn)p.push(`Futterpause ${d.pauseMin} min (${ff.name})`);}if(d.maint)p.push('bei Wartung aus');return p.join(' · ')}
 function plugsOpen(){plE=null;$('#plEd').style.display='none';$('#plMain').style.display='';$('#plAdd').style.display='none';show('plugs');plDraw();A.plugInit()}
 function plBack(){if($('#plEd').style.display!='none'){plEdClose();return}show('ctl')}
-window.plugUpdate=m=>{Object.assign(PS,m||{});if(curTab=='plugs'&&$('#plEd').style.display=='none')plDraw();if(curTab=='ctl')plTile()};
+window.plugUpdate=m=>{Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&PS[u]&&PS[u].ok)delete m[u]});Object.assign(PS,m||{});if(curTab=='plugs'&&$('#plEd').style.display=='none')plDraw();if(curTab=='ctl')plTile()};
 function plTile(){const e=$('#plSumT');if(!e)return;const[t,c]=plSum();e.textContent=t;e.className='st '+c}
 function plToggle(u){const s=PS[u];const on=!(s&&s.on==1);if(s)s.on=on?1:0;plDraw();A.plugSet(u,on)}
 function plAddOpen(){const e=$('#plAdd');e.style.display=e.style.display=='none'?'':'none';if(e.style.display=='')e.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -618,9 +619,23 @@ function aqVals(a){const v={},src={},ord=['temp','kh','ca','mg','ph','po4'];let 
  return h}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
-function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);if(!r)return '<span class="st">Öffnen</span>';if(!r.ok)return '<span class="st bad">offline</span>';
- if(r.kind=='messgeraet'){const it=(r.items||[]).map(x=>escH(x.l+' '+x.v)).join(' · ');return `<span class="st${r.alert?' warn':''}">${r.alert?'⚠ '+escH(r.alert):r.busy?escH(r.busy):it||'Verbunden'}</span>`}
- const it=r.items||[],w=it.some(x=>reefLv(x)==2)?'bad':it.some(x=>x.warn||reefLv(x)==1)?'warn':'';return `<span class="st ${w}">${it.length?it.slice(0,2).map(x=>escH(x.l+' '+x.v)).join(' · '):'Verbunden'}</span>`}
+// ---- Verbindungsstatus: EINE Quelle für Kachel und Geräteseite.
+// Zählt nur echte Antworten (nie gespeicherte Daten). grün = Antwort jünger als 90 s, rot = 3 Fehlversuche in Folge, sonst gelb.
+const HL={};try{const o=JSON.parse(lsg('ffHL')||'{}');for(const u in o)HL[u]={ok:0,last:+o[u]||0,f:0}}catch(e){}
+let hlSaveT=0;
+function hlMark(u,ok){if(!u)return;const h=HL[u]||(HL[u]={ok:0,last:0,f:0});if(ok){h.ok=h.last=Date.now();h.f=0;if(Date.now()-hlSaveT>30000){hlSaveT=Date.now();const o={};for(const k in HL)if(HL[k].last)o[k]=HL[k].last;lss('ffHL',JSON.stringify(o))}}else h.f++}
+function hlState(u){const h=HL[u];if(h&&h.f>=3)return'bad';if(h&&h.ok&&Date.now()-h.ok<90000)return'ok';return'upd'}
+const hhmm=t=>{const d=new Date(t),p=x=>String(x).padStart(2,'0'),n=new Date();return (d.toDateString()==n.toDateString()?'':p(d.getDate())+'.'+p(d.getMonth()+1)+'. ')+p(d.getHours())+':'+p(d.getMinutes())};
+function hlTxt(u){const s=hlState(u),h=HL[u];return s=='ok'?'Verbunden':s=='upd'?'Wird aktualisiert …':'Nicht erreichbar'+(h&&h.last?' · zuletzt '+hhmm(h.last):'')}
+const hlCls=u=>({ok:'ok',upd:'warn',bad:'bad'})[hlState(u)];
+function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url),st=hlState(d.url),dot=`<i class="hd ${st}"></i>`;
+ const head=`<span class="st ${hlCls(d.url)}" id="hs-${ue(d.url)}">${dot}${escH(hlTxt(d.url))}</span>`;
+ if(st!='ok'||!r||!r.ok)return head;
+ if(r.kind=='messgeraet'||isMG(d)){const ms=MS[d.url],mt=ms&&ms.tests?ms.tests.filter(x=>x&&x.ok&&isFinite(x.wert)).map(x=>escH(x.name+' '+fmtN(x.wert,x.name=='KH'?2:0)+' '+(x.einheit||''))).join(' · '):'';
+  const it=mt||(r.items||[]).map(x=>escH(x.l+' '+x.v)).join(' · ');
+  return `<span class="st ok" id="hs-${ue(d.url)}">${dot}Verbunden · ${it||'noch nicht gemessen'}</span>`+(r.alert?`<span class="st warn">⚠ ${escH(r.alert)}</span>`:r.busy?`<span class="st">${escH(r.busy)}</span>`:'')}
+ const it=r.items||[],w=it.some(x=>reefLv(x)==2)?'bad':it.some(x=>x.warn||reefLv(x)==1)?'warn':'ok';
+ return `<span class="st ${w}" id="hs-${ue(d.url)}">${dot}${it.length?'Verbunden · '+it.slice(0,2).map(x=>escH(x.l+' '+x.v)).join(' · '):'Verbunden'}</span>`}
 const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
 
 function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
@@ -703,13 +718,14 @@ let mU=null,M=null,MS={},MF={},mTab='home',mPI=0,mKE=0,MK={},mStr='',mKv='',MG=n
 try{MS=JSON.parse(lsg('mgMS')||'{}')}catch(e){MS={}}
 let mSaveT=0;const mgSaveMS=()=>{if(Date.now()-mSaveT>30000){mSaveT=Date.now();lss('mgMS',JSON.stringify(MS))}};
 function mgPrefetch(){if(A.meterStatus)(D.devices||[]).filter(isMG).forEach(d=>A.meterStatus(d.url))}
-function mgOpen(u){mU=u;M=MS[u]||null;mStr='';mKv='';show('mg');mgTab('home');mgLoad()}
+function mgOpen(u){mU=u;M=MS[u]||null;mStr='';mKv='';show('mg');mgTab('home');mgDot();mgLoad()}
 function mgTab(t){mTab=t;$$('#t-mg .mgp').forEach(x=>x.style.display=x.dataset.p==t?'':'none');$$('#mTabs button').forEach(b=>{b.classList.toggle('on',b.dataset.p==t);if(b.dataset.p==t&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'})});
  if(t=='kurve'){mgMal();mgCurve()}mgDraw()}
 function mgLoad(){if(mU&&A.meterStatus)A.meterStatus(mU)}
 setTimeout(mgPrefetch,300);
 const mgNum=q=>String($(q).value).replace(',','.');
-window.meterStatus=o=>{if(!o||!o.url)return;if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS()}if(o.url!=mU)return;if(o.ok)M=o.s;$('#mDot').className='dot'+(o.ok?' on':'');if(!o.ok&&!M)$('#mSub').textContent='Gerät antwortet nicht';
+function mgDot(){if(!mU)return;const st=hlState(mU);$('#mDot').className='dot'+(st=='ok'?' on':st=='upd'?' upd':'')}
+window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS()}if(curTab=='ctl')ctlDraw();if(o.url!=mU)return;if(o.ok)M=o.s;mgDot();
  if(curTab=='mg'){mgDraw();const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
 window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
@@ -721,8 +737,8 @@ const mgClean=q=>$$(q).forEach(e=>delete e.dataset.d);
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('mgf'))e.target.dataset.d='1'});
 const mgBar=(name,txt,q,k)=>`<div class="mgc"><div class="hd"><b>${escH(name)}</b><span>${txt}</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,q)).toFixed(0)}%"></i></div></div>`;
 function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').textContent=$('#mName').textContent=nm;mgSet('#mRen',nm);
- if(!s){$('#mSub').textContent='wird abgefragt …';$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
- $('#mSub').textContent=(MF[mU]?(s.laeuft?'misst gerade':'bereit'):'letzter Stand · wird aktualisiert …')+' · Firmware '+s.fw;
+ mgDot();if(!s){$('#mSub').textContent=hlTxt(mU);$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
+ $('#mSub').textContent=(hlState(mU)=='ok'?'Verbunden · '+(s.laeuft?'misst gerade':'bereit'):hlTxt(mU)+' · letzter Stand')+' · Firmware '+s.fw;
  $('#mBig').innerHTML=(s.tests||[]).map((t,i)=>{const ok=t.ok&&isFinite(t.wert),lv=ok&&i==0?reefLv({k:'kh',n:t.wert}):-1;
   return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small>${ok?`<button class="mgpen" onclick="mgRef(${i})" aria-label="${escH(t.name)} kalibrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:''}<b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
  // Listen nur neu aufbauen, wenn sich Pumpen ändern (sonst springen Eingaben)
@@ -938,19 +954,23 @@ function ledDraw(){const d=dev(lU),r=reefDev(lU);$('#lTitle').textContent=$('#lN
 // ReefManager-Geräte (KH-/PO4-Messgerät, Temperatur-/Behälter-Steuerung): Logo, auch wenn das Gerät gerade offline ist
 const isRM=d=>{const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url);return (r&&(r.kind=='reefmanager'||r.kind=='multimate'))||d.rk=='reefmanager'||d.rk=='multimate'};
 const REEFI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21v-7M12 14c0-3-3-4-3-7M12 14c0-3 3-4 3-7M9 7V4M15 7V4M12 17c-3 0-5-2-6-4M12 17c3 0 5-2 6-4"/></svg>';
-function hubLive(){$('#clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(curTab!='hub'&&curTab!='ctl')return;
+let hlLast='';
+function hlTick(){if(curTab=='mg')mgDot();if(curTab!='ctl')return;const a=D.aqs.find(x=>x.id==aqC);if(!a)return;const k=a.devs.map(u=>u+hlState(u)).join();if(k!=hlLast){hlLast=k;ctlDraw()}}
+function hubLive(){hlTick();$('#clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(curTab!='hub'&&curTab!='ctl')return;
  D.aqs.forEach(a=>{let al=0,lo=0,off=0;a.devs.map(dev).filter(isFF).forEach(d=>{const e=$('#ds-'+ue(d.url))||{},n2=$('#dn-'+ue(d.url))||{};
    const fv=$('#fv-'+ue(d.url));if(fv){const r=D.status[d.url]&&D.status[d.url].res,pc=r&&r.capacity>0?Math.round(Math.min(100,Math.max(0,r.remaining/r.capacity*100))):null;
     fv.className=r?(r.low?'lv2':pc<40?'lv1':'lv0'):'';fv.querySelector('b').textContent=pc==null?(d.url in D.status&&!D.status[d.url]?'off':'–'):pc+' %';fv.querySelector('small').textContent=r?f(r.remaining,0)+' ml':'Vorrat'}
-   if(!(d.url in D.status)){e.textContent='wird abgefragt …';e.className='st';return}
-   const s=D.status[d.url];if(!s){off=1;e.textContent='offline';e.className='st bad';n2.textContent='';return}
+   const hs=hlState(d.url);
+   if(!(d.url in D.status)||(!D.status[d.url]&&hs!='bad')){e.innerHTML=`<i class="hd upd"></i>Wird aktualisiert …`;e.className='st warn';return}
+   const s=D.status[d.url];if(!s||hs=='bad'){off=1;e.innerHTML=`<i class="hd bad"></i>`+escH(hlTxt(d.url));e.className='st bad';n2.textContent='';return}
+   if(hs=='upd'){e.innerHTML=`<i class="hd upd"></i>Wird aktualisiert …`;e.className='st warn';n2.textContent='';return}
    if(s.alarm)al=1;const low=s.res&&s.res.low;if(low)lo=1;const n=s.ntc&&s.cool&&s.cool.enabled&&s.ntc[s.cool.sensor];
-   e.textContent=(s.alarm?'Alarm':low?'Vorrat niedrig':s.phaseText)+(s.res?` · Vorrat ${f(s.res.remaining,0)} ml`:'')+(n&&n.t!=null?` · ${f(n.t)} °C`:'');
+   e.innerHTML=`<i class="hd ok"></i>`+escH((s.alarm?'Alarm':low?'Vorrat niedrig':s.phaseText)+(s.res?` · Vorrat ${f(s.res.remaining,0)} ml`:'')+(n&&n.t!=null?` · ${f(n.t)} °C`:''));
    e.className='st '+(s.alarm?'bad':low?'warn':'ok');n2.textContent=s.nextDose&&s.nextDose!='–'?'Nächste: '+s.nextDose:''});
   const b=$('#ab-'+a.id);if(b){b.style.display=al||lo||off?'':'none';b.textContent=al?'Alarm':lo?'Vorrat niedrig':'offline';b.className='badge '+(al||off?'bad':'warn')}})}
 setInterval(hubLive,1000);
-window.hubUpdate=st=>{Object.assign(D.status,st||{});hubLive()};
-window.reefUpdate=j=>{D.reef=j;if(curTab=='hub')hubDraw();else if(curTab=='ctl')ctlDraw();else if(curTab=='led')ledDraw();else if(curTab=='kh')khDraw()};
+window.hubUpdate=st=>{for(const u in (st||{})){hlMark(u,!!st[u]);if(st[u])D.status[u]=st[u];else if(hlState(u)=='bad'||!(u in D.status))D.status[u]=null}hubLive()};
+window.reefUpdate=j=>{D.reef=j;((j&&j.devices)||[]).forEach(d=>hlMark(d.url,!!d.ok));if(curTab=='hub')hubDraw();else if(curTab=='ctl')ctlDraw();else if(curTab=='led')ledDraw();else if(curTab=='kh')khDraw()};
 window.hubReload=()=>{load();if(curTab=='aq'&&aqNow())aqForm();else if(curTab=='ctl')ctlDraw();else show('hub')};
 
 // Bearbeiten (jede Änderung wird sofort gespeichert)
@@ -975,11 +995,14 @@ let JB={},JD={},pU=null,jbBusy=0;
 // Modelle mit eigener Liste (z.B. Wavemaker Pro) haben Vorrang vor den Standard-Namen
 const jbName=(n,i,u)=>{const a=JD[u||pU]&&JD[u||pU].attrs&&JD[u||pU].attrs.find(x=>x.n==n&&x.de);return(a&&a.en[i])||(JBE[n]&&JBE[n][i])||i};
 const jbFaults=v=>Object.keys(v||{}).filter(k=>k.startsWith('Fault_')&&v[k]);
-function jbLine(r){if(!r)return['wird abgefragt …',''];if(!r.ok)return[r.err&&/Kopplung/.test(r.err)?'nicht im Kopplungsmodus':'offline','bad'];const v=r.v||{},fl=jbFaults(v);
+function jbLine(r){if(!r)return['Wird aktualisiert …','warn'];if(r.u&&hlState(r.u)=='bad')return[r.err&&/Kopplung/.test(r.err)?'nicht im Kopplungsmodus':hlTxt(r.u),'bad'];if(!r.ok||(r.u&&hlState(r.u)=='upd'))return['Wird aktualisiert …','warn'];const v=r.v||{},fl=jbFaults(v);
  if(fl.length)return['Störung: '+fl.map(k=>JBL[k]||k).join(', '),'bad'];if(v.FeedSwitch)return['Futterpause','warn'];if(v.SwitchON===false&&!v.Flow)return['aus',''];
  return[(v.Flow!=null?'Strömung '+v.Flow+' %':'läuft')+(v.Mode!=null?' · '+jbName('Mode',v.Mode,r.u):''),'ok']}
-function jbLive(){D.devices.filter(isJB).forEach(d=>{const e=$('#js-'+ue(d.url));if(!e)return;const[t,c]=jbLine(JB[d.url]);e.textContent=t;e.className='st '+c})}
-let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});Object.keys(m||{}).forEach(u=>{if(m[u])m[u].u=u});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
+const hlDotC=c=>`<i class="hd ${c=='bad'?'bad':c=='warn'?'upd':'ok'}"></i>`;
+function jbLive(){D.devices.filter(isJB).forEach(d=>{const e=$('#js-'+ue(d.url));if(!e)return;const[t,c]=jbLine(JB[d.url]||(HL[d.url]?{u:d.url,ok:false}:null));e.innerHTML=hlDotC(c)+escH(t);e.className='st '+c})}
+let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});
+ // Lesefehler: bis zum 3. Fehlversuch den letzten guten Stand behalten (dann gelb), danach rot
+ Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;x.u=u;if(x.sent)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&JB[u]&&JB[u].ok)delete m[u]});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
 window.jebaoDesc=(u,o)=>{JD[u]=o;if(curTab=='pump'&&u==pU)pumpDraw()};
 window.jebaoFound=list=>{jbBusy=0;const b=$('#jbScanB');b.disabled=false;b.textContent='Pumpen im WLAN suchen';const a=aqNow();
  const known=new Set(D.devices.filter(isJB).map(d=>d.url));list=(list||[]).filter(x=>!known.has('jebao://'+x.ip));
@@ -1028,7 +1051,7 @@ load();try{D.reef=D.reef||null}catch(e){}
 show('hub');
 A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
-A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
+A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='ctl'||curTab=='hub')mgPrefetch();if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
 setInterval(()=>{if(!document.hidden&&curTab=='mg')mgLoad()},4000);
 setInterval(()=>{if(!document.hidden&&curTab=='mg'&&mTab=='kurve'){const K=MK[mU+'/'+mKE];if(!K||K.zustand==1)mgCurve()}},5000);
 // Jebao-Pumpen: Übersicht alle 20 s, geöffnete Pumpe alle 6 s

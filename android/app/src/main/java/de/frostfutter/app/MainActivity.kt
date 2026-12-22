@@ -703,7 +703,7 @@ class MainActivity : Activity() {
                 if (!url.startsWith("http") || !meterBusy.add(url)) return   // läuft schon eine Abfrage, nicht stapeln
                 meterIo.execute {
                     try {
-                        val s = Net.meter(url, 4000) ?: Net.meter(url, 8000)
+                        val s = Net.meter(url, 8000) ?: Net.meter(url, 8000)
                         val o = org.json.JSONObject().put("url", url).put("ok", s != null)
                         if (s != null) o.put("s", s)
                         jsCall("meterStatus", o.toString())

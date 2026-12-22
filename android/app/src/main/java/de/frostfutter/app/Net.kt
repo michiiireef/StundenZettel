@@ -17,20 +17,25 @@ object Net {
     /** true, wenn die letzte lokale POST-Anfrage dieses Threads schon gesendet war (dann nicht wiederholen) */
     private val sent = ThreadLocal<Boolean>()
 
-    private fun local(base: String, path: String, method: String, body: String?, ctype: String?, timeoutMs: Int, network: Network?): Cloud.Resp? = try {
-        sent.set(false)
+    /** true, wenn die letzte lokale Anfrage dieses Threads das Gerät erreicht hat (Verbindung stand) */
+    private val connected = ThreadLocal<Boolean>()
+
+    private fun local(base: String, path: String, method: String, body: String?, ctype: String?, timeoutMs: Int, network: Network?,
+                      connectMs: Int = timeoutMs): Cloud.Resp? = try {
+        sent.set(false); connected.set(false)
         val u = URL("$base$path")
         val c = (network?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-        c.connectTimeout = timeoutMs
-        c.readTimeout = timeoutMs
+        c.connectTimeout = connectMs          // kurz: ist das Gerät im Netz?
+        c.readTimeout = timeoutMs             // lang genug: große Antworten (Messgerät) brauchen Zeit
         c.useCaches = false
         if (method == "POST") {
             c.requestMethod = "POST"
             c.doOutput = true
             if (ctype != null) c.setRequestProperty("Content-Type", ctype)
+            c.connect(); connected.set(true)
             c.outputStream.use { it.write((body ?: "").toByteArray()) }
             sent.set(true)
-        }
+        } else { c.connect(); connected.set(true) }
         try {
             val code = c.responseCode
             Cloud.Resp(code, runCatching { (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() } }.getOrDefault(""))
@@ -50,7 +55,10 @@ object Net {
         if (id != null && (!Cloud.localPossible() || recentMiss))
             return Cloud.request(id, method, path, body, ctype, maxOf(timeoutMs, 12000))?.also { viaCloud[key] = true }
         // mit Cloud als Ersatz nicht lange auf eine lokale Adresse warten (z.B. fremdes WLAN)
-        var r = local(base, path, method, body, ctype, if (id != null) minOf(timeoutMs, 2500) else timeoutMs, network)
+        // nur der Verbindungsaufbau ist begrenzt, das Lesen bekommt die volle Zeit
+        var r = local(base, path, method, body, ctype, timeoutMs, network, if (id != null) minOf(timeoutMs, 2500) else timeoutMs)
+        // Gerät war erreichbar, hat aber zu langsam geantwortet: kein Wechsel auf die Cloud, kein „nicht lokal“
+        if (r == null && connected.get() == true) return null
         // in einem fremden Netz antwortet unter der Adresse evtl. ein anderes Gerät: dann zählt das nicht
         val foreign = r != null && id != null && (r.code >= 500 || r.code == 404 || (path.startsWith("/api/status") && !r.body.contains(id)))
         if (foreign) r = null
