@@ -181,6 +181,10 @@ static void sendeStatus() {
            beh.abfall, beh.abfallMax, TEST_ABFALL_ML, beh.becken, beh.warnProzent, FLASCHE_WARN_ML, SCHLAUCH_ML, pumpen::enHigh ? "true" : "false", warteNr, warteText); j += b;
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
+  snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
+           (int)messTest, messTest >= 0 ? (unsigned long)((millis() - messT0) / 1000) : 0UL, (unsigned)planMaske, (unsigned)planFertig,
+           planMaske ? (unsigned long)((millis() - planT0) / 1000) : 0UL); j += b;
+  for (int i = 0; i < 3; i++) { j += i ? ",[" : "["; for (int k = 0; k < 4; k++) { if (k) j += ','; j += dauer[i][k]; } j += ']'; }
   j += "],\"verlauf\":[";
   for (int i = histN - 1, k = 0; i >= 0 && k < HISTORIE; i--, k++) {
     auto &h = hist[i % HISTORIE];

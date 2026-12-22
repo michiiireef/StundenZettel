@@ -54,6 +54,12 @@ static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: unbekannt 
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
 // 6 Indikator, 7 Vorlauf, 8 Feinschritte, 9 Leeren/Zurueckziehen/Spuelen
 static volatile uint8_t ablaufSchritt = 0;
+// Messfortschritt fuer die App: Dauer der letzten 4 erfolgreichen Messungen je Test (s, NVS "dau1"),
+// laufender Test, geplante und fertige Tests (Bitmasken)
+static uint16_t dauer[3][4];
+static volatile int8_t messTest = -1;
+static volatile uint32_t messT0 = 0, planT0 = 0;
+static volatile uint8_t planMaske = 0, planFertig = 0;
 static Sensor sensor;
 static Preferences nvs;
 static SemaphoreHandle_t mtx;
@@ -102,6 +108,7 @@ static void laden() {
   if (nvs.getBytesLength("dran") == sizeof pumpen::dran) nvs.getBytes("dran", pumpen::dran, sizeof pumpen::dran);
   if (nvs.getBytesLength("hz1") == sizeof pumpen::hz) nvs.getBytes("hz1", pumpen::hz, sizeof pumpen::hz);
   pumpen::enHigh = nvs.getBool("enp", false);
+  if (nvs.getBytesLength("dau1") == sizeof dauer) nvs.getBytes("dau1", dauer, sizeof dauer);
   if (nvs.getBytesLength("port1") == sizeof pumpen::port) nvs.getBytes("port1", pumpen::port, sizeof pumpen::port);
   if (!pumpen::portsGueltig()) pumpen::portsStandard();
   pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt
@@ -325,7 +332,19 @@ static bool bereit(uint8_t id) {
   return true;
 }
 
+static bool messungLauf(uint8_t id);
 static bool messung(uint8_t id) {
+  messTest = id; messT0 = millis();
+  bool ok = messungLauf(id);
+  if (ok) {
+    for (int k = 3; k > 0; k--) dauer[id][k] = dauer[id][k - 1];
+    dauer[id][0] = (uint16_t)min<uint32_t>((millis() - messT0) / 1000, 65535);
+    nvs.putBytes("dau1", dauer, sizeof dauer);
+  }
+  messTest = -1; planFertig |= 1 << id;
+  return ok;
+}
+static bool messungLauf(uint8_t id) {
   const TestCfg &c = TEST[id];
   if (!bereit(id)) return false;
   float vorlauf = min(cfg.erwartet[id] * c.vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
@@ -423,15 +442,17 @@ static bool einmessen(uint8_t p) {
 // ------------------------------------------------------------- Arbeits-Task ----
 static void ausfuehren(const Auftrag &a) {
   switch (a.b) {
-    case B_TEST: messung(a.id); break;
+    case B_TEST: planMaske = 1 << a.id; planFertig = 0; planT0 = millis(); messung(a.id); break;
     case B_ALLE:
+      planMaske = 0; planFertig = 0; planT0 = millis();
+      for (uint8_t i = 0; i < TESTS; i++) if (belegt(i)) planMaske |= 1 << i;
       { Sperre s; cfg.letzterLauf = jetzt(); }
       speichern();
       {
         bool caOk = false; char erster[128] = "";
         for (uint8_t i = 0; i < TESTS && !abbruch; i++) {
           if (!belegt(i)) continue;                  // Pumpen fehlen noch
-          if (i == T_MG && !caOk) continue;          // Mg nie mit altem Ca rechnen
+          if (i == T_MG && !caOk) { planMaske &= ~(1 << i); continue; }   // Mg nie mit altem Ca rechnen
           bool ok = messung(i);
           if (i == T_CA) caOk = ok;
           if (!ok && !erster[0]) strlcpy(erster, fehler_, sizeof erster);
@@ -510,7 +531,7 @@ static void arbeitsTask(void *) {
     if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
     ruehrer(false); sensor.led(false); pumpen::stopp();
     if (fehler_[0]) status("Gestoppt");
-    beschaeftigt = false; ablaufSchritt = 0;
+    beschaeftigt = false; ablaufSchritt = 0; planMaske = 0; planFertig = 0;
   }
 }
 // Nur aus loop()/Webserver aufrufen

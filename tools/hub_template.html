@@ -75,6 +75,7 @@
 .mgs{display:flex;gap:10px;align-items:flex-start;padding:7px 0;color:var(--mut)}.mgs i{flex:0 0 22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700}
 .mgs.ok{color:var(--txt)}.mgs.ok i{background:rgba(80,220,140,.18);border-color:var(--ok);color:var(--ok)}.mgs.now{color:var(--acc);font-weight:650}.mgs.now i{border-color:var(--acc);background:rgba(53,214,255,.18);animation:mgp 1.2s ease-in-out infinite}@keyframes mgp{50%{box-shadow:0 0 0 6px rgba(53,214,255,0)}0%,100%{box-shadow:0 0 0 0 rgba(53,214,255,.45)}}
 .mgs small{display:block;font-weight:400;color:var(--mut)}
+.mgprog{margin-top:12px;padding:12px;border-radius:14px;background:rgba(53,214,255,.07);border:1px solid rgba(53,214,255,.25)}.mgprog .hd{display:flex;justify-content:space-between;align-items:baseline}.mgprog b{font-size:28px;color:var(--acc);font-variant-numeric:tabular-nums}.mgprog .hd span{color:var(--txt);font-size:14px}.mgprog .mgbar{height:10px;margin:8px 0 6px}.mgprog .mgbar i{transition:width .8s ease;background:linear-gradient(90deg,var(--acc2,#0aa6c9),var(--acc))}.mgprog small{color:var(--mut);font-size:12.5px}
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
 .mgh{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.mgh:first-child{border-top:0}.mgh span{color:var(--mut)}
@@ -229,6 +230,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="mgp" data-p="home">
  <div class="card"><h2>Messung</h2>
   <div id="mSt" class="mgst">wird abgefragt …</div><div id="mErr" class="mgerr"></div><div id="mWarn" class="mgwarn"></div>
+  <div id="mProg" class="mgprog" style="display:none"><div class="hd"><b id="mPrP">0 %</b><span id="mPrT"></span></div><div class="mgbar"><i id="mPrB"></i></div><small id="mPrS"></small></div>
   <button class="b p" id="mWeiter" style="display:none;width:100%;margin-top:10px" onclick="mgCmd('weiter',M&&M.warteNr)"></button>
   <div class="btns"><button class="b p" onclick="mgRun('alle')">Alle messen</button></div>
   <div class="btns mgseg"><button class="b" onclick="mgRun('test',0)">KH</button><button class="b" onclick="mgRun('test',1)">Ca</button><button class="b" onclick="mgRun('test',2)">Mg</button></div>
@@ -593,7 +595,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
   mgSet('#mIv',s.intervall);mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
  (s.tests||[]).forEach((t,i)=>{const e=$('#mTf'+i);if(e)e.textContent='· Faktor '+fmtN(t.faktor||1,3)});
  // Messung, Messablauf, Handbetrieb
- mgAbl(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
+ mgAbl(s);mgProg(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
   const rm=+s.roehrchenMax||14,rv=s.roehrchen;$('#mHrT').textContent=rv!=null?fmtN(rv,1)+' von '+fmtN(rm,0)+' ml':'braucht Firmware 1.9.0';$('#mHrB').style.width=rv!=null?Math.min(100,rv/rm*100)+'%':'0';$('#mHrB').className=rv>rm*.8?'w':''}
  $('#mSt').textContent=s.status||'';$('#mErr').textContent=s.fehler||'';
  const wb=$('#mWeiter');wb.style.display=s.warten?'':'none';wb.textContent=s.warten||'';
@@ -618,7 +620,19 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
 const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Zweimal mit Beckenwasser spülen',''],['Probe einfüllen','5 ml Beckenwasser'],['Puffer zugeben und rühren','nur Ca und Mg'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','bei KH steckt er in der HCl'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs'],['Feinschritte bis zum Farbumschlag','jeder Schritt ein Kurvenpunkt'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
 function mgAbl(s){const st=+s.schritt||0,on=s.laeuft&&st>0&&s.schritt!=null,lt=s.laufTest>=0&&s.tests&&s.tests[s.laufTest]?s.tests[s.laufTest].name:'';
  $('#mAblS').textContent=s.schritt==null?'braucht Firmware 1.9.0':on?(lt?lt+': ':'')+'Schritt '+st+' von 9 · '+MGA[st-1][0]:s.laeuft?(s.status||'Gerät arbeitet'):'keine Messung aktiv';
- $('#mAblL').innerHTML=MGA.map((x,i)=>{const k=!on?'':i+1<st?'ok':i+1==st?'now':'';return `<div class="mgs ${k}"><i>${k=='ok'?'✓':i+1}</i><div>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}${k=='now'&&s.status?`<small style="color:var(--acc)">${escH(s.status)}</small>`:''}</div></div>`}).join('')}
+ $('#mAblL').innerHTML=MGA.map((x,i)=>{const k=!on?'':i+1<st?'ok':i+1==st?'now':'';return `<div class="mgs ${k}"><i>${k=='ok'?'✓':i+1}</i><div>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}${k=='now'&&s.status?`<small style="color:var(--acc)">${escH(s.status)}</small>`:''}</div></div>`}).join('')
+  +(s.dauer?'<div class="mut" style="margin-top:8px">Mittlere Dauer: '+[0,1,2].map(i=>{const a=mgAvg(s.dauer[i]),c=(s.dauer[i]||[]).filter(x=>x>0).length;return N3[i]+' '+(a!=null?mgMin(a):c+'/3 Messungen')}).join(' · ')+'</div>':'')}
+// Messfortschritt: ab 3 gespeicherten Messungen je Test aus der mittleren Dauer, vorher aus den Ablaufschritten
+function mgAvg(a){const v=(a||[]).filter(x=>x>0);return v.length>=3?v.reduce((p,c)=>p+c,0)/v.length:null}
+const mgMin=t=>t<60?'unter 1 min':t<5400?Math.round(t/60)+' min':(t/3600).toLocaleString('de-DE',{maximumFractionDigits:1})+' h';
+function mgProg(s){const el=$('#mProg');if(s.plan==null||!s.laeuft||!s.plan){el.style.display='none';return}el.style.display='';
+ const ids=[0,1,2].filter(i=>s.plan>>i&1),av=ids.map(i=>mgAvg(s.dauer&&s.dauer[i])),ok=av.every(x=>x!=null),cur=s.messTest,st=+s.schritt||0;let pct,rest=null;
+ if(ok){const tot=av.reduce((a,b)=>a+b,0);let done=0;ids.forEach((i,k)=>{if(s.planFertig>>i&1)done+=av[k];else if(i==cur)done+=Math.min(+s.messSeit||0,av[k]*.99)});pct=done/tot*100;rest=Math.max(0,tot-done)}
+ else{const f=ids.filter(i=>s.planFertig>>i&1).length;pct=(f+(cur>=0?Math.max(0,st-1)/9:0))/ids.length*100}
+ pct=Math.max(0,Math.min(99,pct));$('#mPrP').textContent=Math.round(pct)+' %';$('#mPrB').style.width=pct.toFixed(1)+'%';
+ $('#mPrT').textContent=rest!=null?'noch ca. '+mgMin(rest):(cur>=0?N3[cur]+' läuft':'');
+ const n=Math.min(...ids.map(i=>((s.dauer&&s.dauer[i])||[]).filter(x=>x>0).length));
+ $('#mPrS').textContent=(ids.length>1?'Gesamt '+ids.map(i=>N3[i]).join(' + '):N3[ids[0]])+' · '+(ok?'aus der mittleren Dauer der letzten '+Math.min(4,n)+' Messungen':'geschätzt, genau ab der 3. Messung'+(n?' ('+n+' von 3)':''))}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 // ---- Titrationskurve
