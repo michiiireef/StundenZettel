@@ -8,6 +8,7 @@
 #include <WiFi.h>
 #include <Preferences.h>
 #include "mqtt_client.h"
+#include "esp_system.h"
 
 namespace cloud {
 
@@ -114,6 +115,11 @@ static char fehler[64] = "";
 static uint16_t lokalPort = 80;
 static uint32_t anfragen = 0;
 static QueueHandle_t q = nullptr;
+// Absturzschutz: stürzt das Gerät zweimal ab, während die Cloud läuft, bleibt sie bis zum nächsten
+// normalen Start (Strom, Neustart, Update) oder neuen Zugangsdaten aus – das Gerät bleibt erreichbar.
+RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcAbsturz, rtcLaeuft;
+static bool pausiert = false;
+static uint32_t tNaechst = 0, tStart = 0;
 
 struct Anf { char rid[24]; char an[32]; char m[8]; char p[120]; char ct[48]; char *b; size_t bl; };
 
@@ -133,7 +139,7 @@ static void antworten(const Anf &a, int code, const String &body) {
   else snprintf(t, sizeof t, "rf/%s/res/%s", id, a.an);
   String o; o.reserve(body.length() + 40);
   o += a.rid; o += '\n'; o += code; o += '\n'; o += body;
-  esp_mqtt_client_publish(cli, t, o.c_str(), o.length(), 0, a.an[0] ? 0 : 1);
+  esp_mqtt_client_publish(cli, t, o.c_str(), o.length(), 0, a.an[0] ? 0 : 1);   // QoS 0: große Antworten gehen in Stücken raus
 }
 
 // Anfragen an den eigenen Webserver weiterreichen (eigene Aufgabe, damit MQTT nicht blockiert)
@@ -226,7 +232,7 @@ inline void stopp() {
   if (!cli) return;
   if (verbunden) esp_mqtt_client_publish(cli, tOn, "0", 1, 1, 1);
   esp_mqtt_client_stop(cli); esp_mqtt_client_destroy(cli);
-  cli = nullptr; verbunden = false;
+  cli = nullptr; verbunden = false; rtcLaeuft = 0;
 }
 
 inline void starten() {
@@ -244,9 +250,10 @@ inline void starten() {
   m.session.keepalive = 60;
   m.network.reconnect_timeout_ms = 15000;
   m.network.timeout_ms = 15000;
-  m.buffer.size = 4096; m.buffer.out_size = 32768;
+  m.buffer.size = 4096; m.buffer.out_size = 2048;   // größere Nachrichten sendet der Client in Stücken
   m.task.stack_size = 6144;
   cli = esp_mqtt_client_init(&m);
+  if (cli) { rtcLaeuft = 1; tStart = millis(); }
   if (!cli) { snprintf(fehler, sizeof fehler, "zu wenig Speicher"); return; }
   esp_mqtt_client_register_event(cli, MQTT_EVENT_ANY, ereignis, nullptr);
   esp_mqtt_client_start(cli);
@@ -261,6 +268,12 @@ inline void begin(const char *typ, uint16_t port = 80) {
   snprintf(tOn, sizeof tOn, "rf/%s/on", id);
   snprintf(tSt, sizeof tSt, "rf/%s/st", id);
   laden();
+  esp_reset_reason_t rr = esp_reset_reason();
+  bool absturz = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT;
+  if (rtcMagic != 0xC10DC10D || !absturz) { rtcMagic = 0xC10DC10D; rtcAbsturz = 0; }
+  else if (rtcLaeuft) rtcAbsturz++;
+  rtcLaeuft = 0;
+  if (rtcAbsturz >= 2) { pausiert = true; snprintf(fehler, sizeof fehler, "nach Absturz pausiert (Gerät neu starten)"); }
   q = xQueueCreate(4, sizeof(Anf));
   xTaskCreate(arbeiter, "cloud", 6144, nullptr, 1, nullptr);
 }
@@ -268,10 +281,22 @@ inline void begin(const char *typ, uint16_t port = 80) {
 // aus loop(): startet nach dem WLAN, übernimmt neue Einstellungen, legt alle 2 min den Status ab
 inline void schritt() {
   static uint32_t tSt0 = 0;
-  if (neu) { neu = false; stopp(); fehler[0] = 0; }
-  bool soll = c.an && c.host[0] && WiFi.status() == WL_CONNECTED;
-  if (soll && !cli) starten();
-  if (!c.an && cli) stopp();
+  if (neu) { neu = false; stopp(); fehler[0] = 0; pausiert = false; rtcAbsturz = 0; tNaechst = millis() + 3000; }
+  // erst 20 s nach dem Start (Bluetooth ist dann aus, Webserver läuft)
+  bool soll = c.an && c.host[0] && WiFi.status() == WL_CONNECTED && !pausiert && millis() > 20000;
+  if (soll && !cli && (int32_t)(millis() - tNaechst) >= 0) {
+    // TLS braucht rund 50 kB; ohne genug freien Speicher gar nicht erst versuchen
+    uint32_t frei = ESP.getFreeHeap(), block = ESP.getMaxAllocHeap();
+    if (frei < 85000 || block < 36000) {
+      snprintf(fehler, sizeof fehler, "zu wenig freier Speicher (%u kB)", (unsigned)(frei / 1024));
+      tNaechst = millis() + 60000;
+    } else {
+      starten();
+      if (!cli) tNaechst = millis() + 60000;
+    }
+  }
+  if (cli && rtcLaeuft && millis() - tStart > 600000) rtcLaeuft = 0;   // 10 min stabil
+  if ((!c.an || pausiert) && cli) stopp();
   if (verbunden && millis() - tSt0 > 120000) {
     tSt0 = millis();
     Anf a = {}; strcpy(a.rid, "st"); strcpy(a.m, "GET"); strcpy(a.p, "/api/status");
