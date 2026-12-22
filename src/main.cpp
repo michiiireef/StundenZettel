@@ -32,7 +32,7 @@
 #include "plugs.h"
 #include "cloud.h"
 
-#define FW_VERSION "1.11.2"
+#define FW_VERSION "1.11.3"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";

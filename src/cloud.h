@@ -110,7 +110,7 @@ static Cfg c;
 static char id[20] = "";
 static char tReq[40], tOn[40], tSt[40];
 static esp_mqtt_client_handle_t cli = nullptr;
-static volatile bool verbunden = false, neu = false;
+static volatile bool verbunden = false, neu = false, weg = false;
 static char fehler[64] = "";
 static uint16_t lokalPort = 80;
 static uint32_t anfragen = 0;
@@ -119,6 +119,8 @@ static QueueHandle_t q = nullptr;
 // normalen Start (Strom, Neustart, Update) oder neuen Zugangsdaten aus – das Gerät bleibt erreichbar.
 RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcAbsturz, rtcLaeuft;
 static bool pausiert = false;
+static void *reserve = nullptr;   // freier Block für TLS, früh gesichert, bevor sich der Speicher zerstückelt
+static const size_t RESERVE = 40000;
 static bool (*blockiert)() = nullptr;   // z.B. Bluetooth noch an: dann warten (braucht viel Speicher)
 inline void warteAuf(bool (*f)()) { blockiert = f; }
 static uint32_t tNaechst = 0, tStart = 0;
@@ -213,13 +215,15 @@ static void ereignis(void *, esp_event_base_t, int32_t eid, void *daten) {
       esp_mqtt_client_subscribe(cli, tReq, 0);
       esp_mqtt_client_publish(cli, tOn, "1", 1, 1, 1);
       break;
-    case MQTT_EVENT_DISCONNECTED: verbunden = false; break;
+    case MQTT_EVENT_DISCONNECTED: verbunden = false; weg = true; break;   // neu aufbauen in schritt()
     case MQTT_EVENT_ERROR:
       if (e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED)
         snprintf(fehler, sizeof fehler, e->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_BAD_USERNAME ||
                                         e->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED
                                           ? "Benutzer oder Passwort falsch" : "Server lehnt ab (%d)", e->error_handle->connect_return_code);
-      else if (e->error_handle->esp_tls_last_esp_err) snprintf(fehler, sizeof fehler, "Verbindung/TLS fehlgeschlagen");
+      else if (e->error_handle->esp_tls_last_esp_err)
+        snprintf(fehler, sizeof fehler, "Verbindung/TLS fehlgeschlagen (0x%x/-0x%x, %u kB)", (unsigned)e->error_handle->esp_tls_last_esp_err,
+                 (unsigned)-e->error_handle->esp_tls_stack_err, (unsigned)(ESP.getMaxAllocHeap() / 1024));
       else snprintf(fehler, sizeof fehler, "Server nicht erreichbar");
       break;
     case MQTT_EVENT_DATA:
@@ -250,12 +254,12 @@ inline void starten() {
   m.session.last_will.topic = tOn; m.session.last_will.msg = "0"; m.session.last_will.msg_len = 1;
   m.session.last_will.qos = 1; m.session.last_will.retain = 1;
   m.session.keepalive = 60;
-  m.network.reconnect_timeout_ms = 15000;
+  m.network.disable_auto_reconnect = true;   // selbst neu verbinden: vorher Speicher sichern
   m.network.timeout_ms = 15000;
   m.buffer.size = 4096; m.buffer.out_size = 2048;   // größere Nachrichten sendet der Client in Stücken
   m.task.stack_size = 6144;
   cli = esp_mqtt_client_init(&m);
-  if (cli) { rtcLaeuft = 1; tStart = millis(); }
+  if (cli) { rtcLaeuft = 1; tStart = millis(); weg = false; }
   if (!cli) { snprintf(fehler, sizeof fehler, "zu wenig Speicher"); return; }
   esp_mqtt_client_register_event(cli, MQTT_EVENT_ANY, ereignis, nullptr);
   esp_mqtt_client_start(cli);
@@ -285,8 +289,17 @@ inline void schritt() {
   static uint32_t tSt0 = 0;
   if (neu) { neu = false; stopp(); fehler[0] = 0; pausiert = false; rtcAbsturz = 0; tNaechst = millis() + 3000; }
   // erst 20 s nach dem Start (Bluetooth ist dann aus, Webserver läuft)
-  bool soll = c.an && c.host[0] && WiFi.status() == WL_CONNECTED && !pausiert && millis() > 20000 && !(blockiert && blockiert());
+  if (weg && cli) {                       // Verbindung verloren oder nicht zustande gekommen: sauber abbauen
+    weg = false; esp_mqtt_client_destroy(cli); cli = nullptr; verbunden = false;
+    tNaechst = millis() + 15000;
+  }
+  bool bereit = c.an && c.host[0] && !pausiert && !(blockiert && blockiert());
+  // sobald Bluetooth aus ist, einen großen Block sichern (der Speicher von Bluetooth ist dann frisch frei)
+  if (bereit && !cli && !reserve && ESP.getMaxAllocHeap() >= RESERVE + 4000) reserve = malloc(RESERVE);
+  if (!bereit && !cli && reserve) { free(reserve); reserve = nullptr; }
+  bool soll = bereit && WiFi.status() == WL_CONNECTED && millis() > 20000;
   if (soll && !cli && (int32_t)(millis() - tNaechst) >= 0) {
+    if (reserve) { free(reserve); reserve = nullptr; }   // jetzt für die Verschlüsselung freigeben
     // TLS braucht rund 45 kB, davon zwei Puffer zu je ~17 kB am Stück
     uint32_t frei = ESP.getFreeHeap(), block = ESP.getMaxAllocHeap();
     if (frei < 60000 || block < 20000) {
