@@ -137,23 +137,34 @@ inline void laden() {
 }
 inline void speichern() { Preferences p; p.begin("cloud", false); p.putBytes("c", &c, sizeof c); p.end(); neu = true; }
 
-static void antworten(const Anf &a, int code, const String &body) {
+// o = fertige Nachricht (Kopf + Inhalt), wird ohne weitere Kopie gesendet
+static void sende(const Anf &a, const String &o) {
   if (!cli || !verbunden) return;
   char t[80];
   if (!a.an[0]) snprintf(t, sizeof t, "%s", tSt);                  // eigener Status (gespeichert)
   else snprintf(t, sizeof t, "rf/%s/res/%s", id, a.an);
+  // immer QoS 0: geht in Stücken direkt raus; QoS 1 hielte eine Kopie der ganzen Nachricht im Speicher
+  esp_mqtt_client_publish(cli, t, o.c_str(), o.length(), 0, a.an[0] ? 0 : 1);
+}
+static void antworten(const Anf &a, int code, const String &body) {
+  if (!cli || !verbunden) return;
   String o; o.reserve(body.length() + 40);
   o += a.rid; o += '\n'; o += code; o += '\n'; o += body;
-  esp_mqtt_client_publish(cli, t, o.c_str(), o.length(), 0, a.an[0] ? 0 : 1);   // QoS 0: große Antworten gehen in Stücken raus
+  sende(a, o);
 }
+// Mindestens so viel Speicher am Stück muss frei bleiben, sonst lehnt die Cloud Anfragen ab
+// (der eigene Webserver und die App im Heimnetz gehen vor)
+static const uint32_t MIN_BLOCK = 14000;
 
 // Anfragen an den eigenen Webserver weiterreichen (eigene Aufgabe, damit MQTT nicht blockiert)
 static void arbeiter(void *) {
   Anf a;
   for (;;) {
     if (xQueueReceive(q, &a, portMAX_DELAY) != pdTRUE) continue;
+    if (ESP.getMaxAllocHeap() < MIN_BLOCK) { free(a.b); antworten(a, 503, ""); continue; }
     // schlichtes HTTP/1.0 an den eigenen Webserver (HTTPClient bräuchte zu viel IRAM)
-    String body; int code = -1;
+    // Die Antwort kommt direkt hinter den Kopf der MQTT-Nachricht: keine zweite Kopie.
+    String body; int code = -1, laenge = -1; size_t kopf = 0; bool ganz = true;
     WiFiClient wc;
     wc.setTimeout(10);
     if (wc.connect(IPAddress(127, 0, 0, 1), lokalPort, 3000)) {
@@ -170,19 +181,26 @@ static void arbeiter(void *) {
       while (wc.connected() || wc.available()) {             // Kopfzeilen überspringen
         z = wc.readStringUntil('\n');
         if (z.length() <= 1) break;
+        if (z.length() > 15 && strncasecmp(z.c_str(), "Content-Length:", 15) == 0) laenge = z.substring(15).toInt();
       }
+      body += a.rid; body += '\n'; body += code; body += '\n';
+      kopf = body.length();
+      // Platz gleich passend holen (bei unbekannter Länge 12 kB), damit beim Anhängen nichts umkopiert wird
+      if (!body.reserve(kopf + (laenge >= 0 && laenge < 31000 ? laenge : 12288) + 1)) body.reserve(kopf + 2048);
       uint32_t t0 = millis();
-      while ((wc.connected() || wc.available()) && millis() - t0 < 10000 && body.length() < 31000) {
+      while ((wc.connected() || wc.available()) && millis() - t0 < 10000 && body.length() < 31000 && ESP.getMaxAllocHeap() > 6000) {
         int n = wc.available();
         if (n <= 0) { delay(2); continue; }
         char buf[512]; n = wc.read((uint8_t *)buf, min(n, (int)sizeof buf));
         if (n > 0) body.concat(buf, n);
       }
+      // abgebrochen (Zeit, Speicher) oder unvollständig: lieber Fehler als halbes JSON
+      ganz = laenge >= 0 ? body.length() - kopf >= (size_t)laenge : !(wc.connected() || wc.available());
       wc.stop();
     }
     free(a.b);
-    if (body.length() > 30000) { code = 413; body = ""; }
-    antworten(a, code > 0 ? code : 502, body);
+    if (code <= 0 || !ganz || body.length() > 30000) { body = ""; antworten(a, code > 0 ? 413 : 502, body); }
+    else sende(a, body);
     anfragen++;
   }
 }
@@ -199,6 +217,7 @@ static void anfrage(const char *d, int n) {
   for (char *x = a.an; *x; x++) if (!isalnum((unsigned char)*x) && *x != '-' && *x != '_') return;   // kein Platzhalter im Thema
   if (!a.an[0]) return;
   // nur die Programmschnittstelle; Zugangsdaten und Firmware-Update nicht von außen
+  if (ESP.getMaxAllocHeap() < MIN_BLOCK) { antworten(a, 503, ""); return; }
   bool ok = strncmp(a.p, "/api/", 5) == 0 && strncmp(a.p, "/api/cloud", 10) != 0 && !strstr(a.p, "..");
   if (!ok) { antworten(a, 403, ""); return; }
   a.bl = e - s;

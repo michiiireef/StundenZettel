@@ -148,21 +148,25 @@ a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy
 addEventListener('resize',mal);u();setInterval(u,2000);setInterval(()=>{if(K&&K.zustand==1)ku()},5000)</script></html>)HTML";
 
 static void sendeStatus() {
-  String j; j.reserve(9500);
+  // in Stücken senden: braucht nur ~2 kB statt eines 9-kB-Blocks (wichtig, wenn der Fernzugriff läuft)
+  String j; j.reserve(1800);
+  web.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  web.send(200, "application/json", "");
+  auto fl = [&] { if (j.length() > 1300) { web.sendContent(j); j = ""; } };
   char b[340];
   { Sperre s;                              // nur beim Zusammenbauen sperren
   // status_/fehler_ enthalten nur eigene Texte; Anfuehrungszeichen trotzdem maskieren
   auto text = [&](const char *t) { j += '"'; for (; *t; t++) { if (*t == '"' || *t == '\\') j += '\\'; j += *t; } j += '"'; };
   j += "{\"status\":"; text(status_); j += ",\"fehler\":"; text(fehler_);
   snprintf(b, sizeof b, ",\"laeuft\":%s,\"intervall\":%u,\"sensor\":\"%s\",\"schritt\":%u,\"roehrchen\":%.1f,\"roehrchenMax\":%.0f,\"roh\":[",
-           beschaeftigt ? "true" : "false", cfg.intervallH, sensor.name, (unsigned)ablaufSchritt, roehrchenMl, ROEHRCHEN_MAX_ML); j += b;
+           beschaeftigt ? "true" : "false", cfg.intervallH, sensor.name, (unsigned)ablaufSchritt, roehrchenMl, ROEHRCHEN_MAX_ML); j += b; fl();
   if (sensor.ok()) for (int i = 0; i < sensor.kanaele(); i++) { if (i) j += ','; j += sensor.roh[i]; }
   j += "],\"tests\":[";
   for (int i = 0; i < TESTS; i++) {
     auto &e = letzte[i];
     snprintf(b, sizeof b, "%s{\"name\":\"%s\",\"einheit\":\"%s\",\"ok\":%s,\"wert\":%.3f,\"ml\":%.3f,\"zeit\":%lu,\"faktor\":%.4f,\"max\":%.2f}",
              i ? "," : "", TEST[i].name, TEST[i].einheit, e.ok ? "true" : "false", e.wert, e.ml, (unsigned long)e.zeit, cfg.faktor[i], cfg.maxMl[i]);
-    j += b;
+    j += b; fl();
   }
   j += "],\"pumpen\":[";
   for (int i = 0; i < PUMPEN; i++) {
@@ -170,18 +174,18 @@ static void sendeStatus() {
              cfg.pumpeKal[i] ? "true" : "false", pumpen::dran[i] ? "true" : "false", cfg.schritteProMl[i], PUMPE[i].reagenz ? "true" : "false", cfg.rest[i],
              pumpen::motor.umkehr[i] ? "true" : "false", pumpen::motor.sanft[i] ? "true" : "false", beh.groesse[i], beh.schlauch[i], beh.leer[i] ? "true" : "false",
              (unsigned)pumpen::hzVon(i), pumpen::hzVon(i) * 60.0f / max(cfg.schritteProMl[i], 1.0f), pumpen::HZ_MAX * 60.0f / max(cfg.schritteProMl[i], 1.0f), (int)pumpen::port[i]);
-    j += b;
+    j += b; fl();
   }
   int lauf = -1;
   j += "],\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
   for (int i = 0; i < TESTS; i++) {
     if (kurven[i].k.zustand == K_LAEUFT) lauf = i;
-    snprintf(b, sizeof b, "%s[%lu,%u]", i ? "," : "", (unsigned long)kurven[i].k.start, kurven[i].k.zustand); j += b;
+    snprintf(b, sizeof b, "%s[%lu,%u]", i ? "," : "", (unsigned long)kurven[i].k.start, kurven[i].k.zustand); j += b; fl();
   }
-  snprintf(b, sizeof b, "],\"laufTest\":%d,\"fw\":\"%s\",\"type\":\"%s\",\"wlan\":\"%s\"", lauf, FW_VERSION, GERAET_TYP, netz::zustand); j += b;
+  snprintf(b, sizeof b, "],\"laufTest\":%d,\"fw\":\"%s\",\"type\":\"%s\",\"wlan\":\"%s\"", lauf, FW_VERSION, GERAET_TYP, netz::zustand); j += b; fl();
   snprintf(b, sizeof b, ",\"abfall\":%.1f,\"abfallMax\":%.0f,\"testAbfall\":%.0f,\"becken\":%.1f,\"warn\":%.0f,\"min\":%.0f,\"schlStd\":%.2f,\"enHigh\":%s,\"warteNr\":%u,\"warten\":\"%s\"",
-           beh.abfall, beh.abfallMax, TEST_ABFALL_ML, beh.becken, beh.warnProzent, FLASCHE_WARN_ML, SCHLAUCH_ML, pumpen::enHigh ? "true" : "false", warteNr, warteText); j += b;
-  snprintf(b, sizeof b, ",\"zeitplan\":[%u,%u,%u],\"faellig\":[", zp.h[0], zp.h[1], zp.h[2]); j += b;
+           beh.abfall, beh.abfallMax, TEST_ABFALL_ML, beh.becken, beh.warnProzent, FLASCHE_WARN_ML, SCHLAUCH_ML, pumpen::enHigh ? "true" : "false", warteNr, warteText); j += b; fl();
+  snprintf(b, sizeof b, ",\"zeitplan\":[%u,%u,%u],\"faellig\":[", zp.h[0], zp.h[1], zp.h[2]); j += b; fl();
   { uint32_t n = jetzt(); for (int i = 0; i < TESTS; i++) { if (i) j += ','; j += (zp.h[i] && n) ? String((long)(zp.letzt[i] + zp.h[i] * 3600UL) - (long)n) : String("null"); } }
   j += "],\"mess\":{\"t\":[";
   for (int i = 0; i < TESTS; i++) {
@@ -189,15 +193,15 @@ static void sendeStatus() {
     snprintf(b, sizeof b, "%s{\"smin\":%.3f,\"smax\":%.3f,\"vorlauf\":%.0f,\"umschlag\":%.2f,\"puffer\":%.2f,\"indikator\":%.2f,\"hatPuffer\":%s,\"hatIndikator\":%s,\"mlMax\":%.2f}",
              i ? "," : "", t.schrittMin, t.schrittMax, t.vorlauf * 100, t.minAenderung, t.pufferMl, t.indikatorMl,
              TEST[i].pufferPumpe >= 0 ? "true" : "false", TEST[i].indikatorPumpe >= 0 ? "true" : "false", cfg.maxMl[i]);
-    j += b;
+    j += b; fl();
   }
   snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f}",
-           mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b;
+           mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b; fl();
   snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"panel\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
            leds::c.pin, leds::c.n, leds::c.hell, leds::c.an ? "true" : "false", leds::zeigt,
            leds::c.panel[0], leds::c.panel[1], leds::c.panel[2],
-           (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b;
-  j += ",\"cloud\":"; j += cloud::json();
+           (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b; fl();
+  j += ",\"cloud\":"; j += cloud::json(); fl();
   {                                       // System-Infos wie beim Futterautomaten
     static const char *RR[] = {"unbekannt","Einschalten","extern","Software (Neustart)","Absturz","Watchdog","Watchdog","Watchdog","Tiefschlaf","Brownout (Spannung zu niedrig)","SDIO"};
     int rr = (int)esp_reset_reason(); if (rr < 0 || rr > 10) rr = 0;
@@ -207,22 +211,23 @@ static void sendeStatus() {
     snprintf(b, sizeof b, ",\"sys\":{\"ssid\":\"%s\",\"rssi\":%d,\"ip\":\"%s\",\"sta\":%s,\"up\":%lu,\"heap\":%u,\"block\":%u,\"min\":%u,\"zeit\":\"%s\",\"reset\":\"%s\",\"mac\":\"%s\"}",
              ss.c_str(), (int)WiFi.RSSI(), WiFi.localIP().toString().c_str(), WiFi.status() == WL_CONNECTED ? "true" : "false",
              (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
-             zt, RR[rr], WiFi.macAddress().c_str()); j += b;
+             zt, RR[rr], WiFi.macAddress().c_str()); j += b; fl();
   }
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
   snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
            (int)messTest, messTest >= 0 ? (unsigned long)((millis() - messT0) / 1000) : 0UL, (unsigned)planMaske, (unsigned)planFertig,
-           planMaske ? (unsigned long)((millis() - planT0) / 1000) : 0UL); j += b;
+           planMaske ? (unsigned long)((millis() - planT0) / 1000) : 0UL); j += b; fl();
   for (int i = 0; i < 3; i++) { j += i ? ",[" : "["; for (int k = 0; k < 4; k++) { if (k) j += ','; j += dauer[i][k]; } j += ']'; }
   j += "],\"verlauf\":[";
   for (int i = histN - 1, k = 0; i >= 0 && k < HISTORIE; i--, k++) {
     auto &h = hist[i % HISTORIE];
-    snprintf(b, sizeof b, "%s[%u,%.2f,%lu]", k ? "," : "", h.test, h.wert, (unsigned long)h.zeit); j += b;
+    snprintf(b, sizeof b, "%s[%u,%.2f,%lu]", k ? "," : "", h.test, h.wert, (unsigned long)h.zeit); j += b; fl();
   }
   j += "]}";
   }
-  web.send(200, "application/json", j);
+  web.sendContent(j);
+  web.sendContent("");
 }
 
 static void befehl() {
