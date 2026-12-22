@@ -111,7 +111,8 @@ object Cloud {
             true
         } catch (e: Exception) {
             lastError = when {
-                e.message?.contains("Not authorized", true) == true || e.message?.contains("Bad user", true) == true -> "Benutzer oder Passwort falsch"
+                (e as? org.eclipse.paho.client.mqttv3.MqttException)?.reasonCode?.let { it == 4 || it == 5 } == true ->
+                    "Benutzer oder Passwort falsch (Benutzer im Broker unter Access Control → Authentication anlegen)"
                 e.cause is java.net.UnknownHostException -> "Server-Adresse unbekannt"
                 e.cause is javax.net.ssl.SSLException -> "Verschlüsselung fehlgeschlagen (Port/Server prüfen)"
                 else -> "Server nicht erreichbar" + (e.message?.let { " ($it)" } ?: "")
