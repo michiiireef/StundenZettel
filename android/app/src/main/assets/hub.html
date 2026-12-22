@@ -237,6 +237,9 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .plsw{width:62px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;padding:0}.plsw i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#cfe3ef;transition:left .2s}.plsw.on{background:var(--ok);border-color:var(--ok)}.plsw.on i{left:29px;background:#fff}
 .mgi{width:46px;height:46px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(160deg,#1d5f8a,#0a2c44);color:#9fe3ff}.mgi svg{width:28px;height:28px}
 .mgbig{grid-template-columns:repeat(3,1fr)!important}.mgbig .no b{color:var(--mut)}
+.mgbig>div{position:relative}.mgpen{position:absolute;top:-4px;right:2px;width:26px;height:26px;border-radius:50%;border:1px solid var(--acc);background:rgba(0,0,0,.25);color:var(--acc);display:grid;place-items:center;padding:0;cursor:pointer}.mgpen svg{width:13px;height:13px}
+#mRefD{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:20px}#mRefD.open{display:flex}
+#mRefD .card{width:100%;max-width:380px;margin:0}#mRefD h2{margin-bottom:6px}#mRefD .big{font-size:15px;color:var(--mut);margin:6px 0 10px}#mRefD .big b{color:var(--txt);font-size:20px}
 .mgst{font-weight:600}.mgerr{color:var(--bad);font-weight:600;margin-top:4px}.mgerr:empty,.mgwarn:empty{display:none}.mgwarn{color:var(--warn);margin-top:6px}
 .mgseg .b{flex:1}.mgstop{background:#b93643!important;border-color:transparent!important;color:#fff!important}
 .mgtabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);scrollbar-width:none}.mgtabs::-webkit-scrollbar{display:none}
@@ -400,6 +403,13 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="btns"><button class="b p" onclick="A.hubOpen(lU)">Weboberfläche öffnen</button><button class="b" onclick="A.reefRefresh()">Aktualisieren</button></div>
 </section>
 
+<div id="mRefD" onclick="if(event.target==this)mgRefZu()"><div class="card"><h2 id="mRefT"></h2>
+ <div class="mut">Richtigen Wert eintragen, z.B. aus einer Referenzlösung oder ICP-Analyse. Das Gerät berechnet daraus den Faktor für diesen Test und korrigiert auch den letzten Wert.</div>
+ <div class="big" id="mRefW"></div>
+ <div class="row"><label>Richtiger Wert</label><div class="in"><input id="mRefI" inputmode="decimal"><span class="unit" id="mRefU"></span></div></div>
+ <div class="mut" id="mRefH" style="margin-top:6px"></div>
+ <div class="btns"><button class="b p" onclick="mgRefOk()">Kalibrieren</button><button class="b" onclick="mgRefZu()">Abbrechen</button></div>
+</div></div>
 <section id="t-mg">
 <div class="ptitle"><button class="hback" onclick="hubBack()" aria-label="Zurück">‹</button><span id="mTitle">Messgerät</span></div>
 <div class="card">
@@ -505,7 +515,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut" id="mInfo"></div>
   <div class="btns" id="mFwB" style="display:none"><button class="b p" onclick="A.meterFirmware(mU)" id="mFw"></button></div>
  </div>
- <div class="card"><h2>Tests kalibrieren</h2><div class="mut">Direkt nach einer Messung den Referenzwert (z.B. vom Labor) eintragen. Erst Ca, dann Mg.</div><div id="mTe"></div></div>
+ <div class="card"><h2>Max. Titriermenge</h2><div class="mut">Sicherung: findet das Gerät bis zu dieser Menge keinen Farbumschlag, bricht es ab. Kalibrieren geht über den Stift neben dem Messwert oben.</div><div id="mTe"></div></div>
  <div class="card"><h2>Automatik und Warnungen</h2>
   <div class="mut" style="margin-bottom:4px">Zeitpläne je Test: Messung → Messeinstellungen</div>
   <div class="row"><label>Warnen unter<small class="mut" style="display:block">Flaschen bzw. freier Platz im Abfall</small></label><div class="in"><input id="mWq" inputmode="decimal"><span class="unit">%</span></div><button class="b" onclick="mgCmd('warn',0,mgNum('#mWq'))">OK</button></div>
@@ -709,7 +719,7 @@ function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'|
 function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
 function recOpen(){const l=D.devices.filter(isRF);$('#recList').innerHTML=l.length?l.map(d=>`<button class="au" onclick="A.recordDevice('${escH(d.url)}')"><div><b>${escH(d.name)}</b><span class="st">${escH(d.url.replace('http://',''))}</span></div>${CHEV}</button>`).join(''):'<div class="card mut">Noch keine fremden Geräte (z.B. ReefManager) hinzugefügt.</div>';show('rec')}
 function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='led'?'LED':t=='kh'||t=='mg'?'Übersicht':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
-window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if((curTab=='pump'||curTab=='led'||curTab=='kh'||curTab=='mg')&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
+window.hubBack=()=>{if($('#menu').classList.contains('open')){menu(0);return 1}if($('#mRefD').classList.contains('open')){mgRefZu();return 1}if((curTab=='pump'||curTab=='led'||curTab=='kh'||curTab=='mg')&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
 function reefLv(x){const g=Object.assign({},RDEF,D.range||{});if(typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
@@ -806,11 +816,11 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  if(!s){$('#mSub').textContent='wird abgefragt …';$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
  $('#mSub').textContent=(s.laeuft?'misst gerade':'bereit')+' · Firmware '+s.fw;
  $('#mBig').innerHTML=(s.tests||[]).map((t,i)=>{const ok=t.ok&&isFinite(t.wert),lv=ok&&i==0?reefLv({k:'kh',n:t.wert}):-1;
-  return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small><b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
+  return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small>${ok?`<button class="mgpen" onclick="mgRef(${i})" aria-label="${escH(t.name)} kalibrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:''}<b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
  // Listen nur neu aufbauen, wenn sich Pumpen ändern (sonst springen Eingaben)
  const P=s.pumpen||[],PO=s.ports||[],pn=p=>p.port>=0&&PO[p.port]?PO[p.port]:'kein Port',str=mU+'|'+P.map(p=>p.name+(+p.da)+(+p.reagenz)).join(',')+'|'+(s.tests||[]).length+'|'+PO.join();
  if(str!=mStr){mStr=str;
-  $('#mTe').innerHTML=(s.tests||[]).map((t,i)=>`<h3>${escH(t.name)} <small class="mut" id="mTf${i}"></small></h3><div class="row"><label>Referenz</label><div class="in"><input id="mR${i}" inputmode="decimal"><span class="unit">${escH(t.einheit)}</span></div><button class="b p" onclick="mgCmd('ref',${i},mgNum('#mR${i}'))">Kalibrieren</button></div><div class="row"><label>max. Titriermenge</label><div class="in"><input id="mX${i}" inputmode="decimal" value="${t.max??''}"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('max',${i},mgNum('#mX${i}'))">OK</button></div>`).join('');
+  $('#mTe').innerHTML=(s.tests||[]).map((t,i)=>`<h3>${escH(t.name)} <small class="mut" id="mTf${i}"></small></h3><div class="row"><label>max. Titriermenge</label><div class="in"><input id="mX${i}" inputmode="decimal" value="${t.max??''}"><span class="unit">ml</span></div><button class="b" onclick="mgCmd('max',${i},mgNum('#mX${i}'))">OK</button></div>`).join('');
   $('#mPo').innerHTML=PO.length?'<option value="-1">kein Port</option>'+PO.map((x,k)=>`<option value="${k}">${escH(x)}</option>`).join(''):'<option>braucht Firmware 1.8.0</option>';$('#mPo').disabled=!PO.length;
   {const hv=$('#mHp').value;$('#mHp').innerHTML=P.map((p,i)=>`<option value="${i}">${escH(p.name)}${PO.length?' · '+escH(pn(p)):''}</option>`).join('');if(hv!=='')$('#mHp').value=hv}
   mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
@@ -899,6 +909,16 @@ function mgChart(p,dec,col,band){const W=320,H=110,L=34,B=16,T=6;if(p.length<2)r
  for(let k=0;k<4;k++){const t=a+(b-a)*k/3;s+=`<text x="${X(t).toFixed(1)}" y="${H-3}" text-anchor="${k==0?'start':k==3?'end':'middle'}">${new Date(t*1000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</text>`}
  s+=`<path d="${p.map((x,i)=>(i?'L':'M')+X(x[0]).toFixed(1)+' '+Y(x[1]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`+p.map(x=>`<circle cx="${X(x[0]).toFixed(1)}" cy="${Y(x[1]).toFixed(1)}" r="2.3" fill="${col}"/>`).join('');
  return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}
+// Kalibrieren per Stift an den Werten
+let mRefI=-1;
+function mgRef(i){const t=M&&M.tests&&M.tests[i];if(!t)return;mRefI=i;$('#mRefT').textContent=t.name+' kalibrieren';
+ $('#mRefW').innerHTML=`Gemessen: <b>${fmtN(t.wert,i?0:2)}</b> ${escH(t.einheit)}`+(t.zeit?' · '+agoTxt(t.zeit):'')+` · Faktor ${fmtN(t.faktor||1,3)}`;
+ $('#mRefU').textContent=t.einheit;$('#mRefI').value='';$('#mRefH').textContent=i==2?'Mg erst kalibrieren, wenn Ca schon stimmt (Ca kalibrieren, dann neu messen).':i==1?'Ca zuerst kalibrieren, danach Mg.':'';
+ $('#mRefD').classList.add('open');setTimeout(()=>$('#mRefI').focus(),50)}
+function mgRefZu(){$('#mRefD').classList.remove('open');mRefI=-1}
+function mgRefOk(){const v=parseFloat(String($('#mRefI').value).replace(',','.'));if(!(v>0)){toast('Bitte einen Wert eintragen');return}
+ const t=M.tests[mRefI],f=v/t.wert;if(f<.5||f>2){toast('Weicht zu stark ab (Faktor '+fmtN(f*(t.faktor||1),2)+'). Erst Pumpen und Reagenz prüfen.');return}
+ mgCmd('ref',mRefI,v);mgRefZu()}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 // ---- Titrationskurve
