@@ -9,10 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object Net {
-    /** Ging die letzte Anfrage an dieses Gerät über die Cloud? */
-    val viaCloud = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-    /** Zeitpunkt, zu dem das Gerät lokal zuletzt nicht (oder als fremdes Gerät) antwortete */
-    private val notLocal = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    class Resp(val code: Int, val body: String)
 
     /** true, wenn die letzte lokale POST-Anfrage dieses Threads schon gesendet war (dann nicht wiederholen) */
     private val sent = ThreadLocal<Boolean>()
@@ -21,7 +18,7 @@ object Net {
     private val connected = ThreadLocal<Boolean>()
 
     private fun local(base: String, path: String, method: String, body: String?, ctype: String?, timeoutMs: Int, network: Network?,
-                      connectMs: Int = timeoutMs): Cloud.Resp? = try {
+                      connectMs: Int = timeoutMs): Resp? = try {
         sent.set(false); connected.set(false)
         val u = URL("$base$path")
         val c = (network?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
@@ -38,42 +35,15 @@ object Net {
         } else { c.connect(); connected.set(true) }
         try {
             val code = c.responseCode
-            Cloud.Resp(code, runCatching { (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() } }.getOrDefault(""))
+            Resp(code, runCatching { (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() } }.getOrDefault(""))
         } finally { c.disconnect() }
     } catch (e: Exception) { lastErr.set(e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")); null }
     val lastErr = ThreadLocal<String>()
 
-    /**
-     * Eine Anfrage an ein Gerät: im Heimnetz direkt, sonst über den Cloud-Server (wenn eingerichtet
-     * und die Kennung des Geräts bekannt ist). null = nicht erreichbar.
-     */
+    /** Eine Anfrage an ein Gerät im Heimnetz. null = nicht erreichbar. */
     fun request(base: String, path: String, method: String = "GET", body: String? = null, ctype: String? = null,
-                timeoutMs: Int = 4000, network: Network? = null): Cloud.Resp? {
-        val key = base.trimEnd('/')
-        val id = if (Cloud.enabled()) Cloud.idFor(key) else null
-        val recentMiss = (notLocal[key] ?: 0L) > System.currentTimeMillis() - 60_000
-        if (id != null && (!Cloud.localPossible() || recentMiss))
-            return Cloud.request(id, method, path, body, ctype, maxOf(timeoutMs, 12000))?.also { viaCloud[key] = true }
-        // mit Cloud als Ersatz nicht lange auf eine lokale Adresse warten (z.B. fremdes WLAN)
-        // nur der Verbindungsaufbau ist begrenzt, das Lesen bekommt die volle Zeit
-        var r = local(base, path, method, body, ctype, timeoutMs, network, if (id != null) minOf(timeoutMs, 2500) else timeoutMs)
-        // Gerät war erreichbar, hat aber zu langsam geantwortet: kein Wechsel auf die Cloud, kein „nicht lokal“
-        if (r == null && connected.get() == true) return null
-        // in einem fremden Netz antwortet unter der Adresse evtl. ein anderes Gerät: dann zählt das nicht
-        val foreign = r != null && id != null && (r.code >= 500 || r.code == 404 || (path.startsWith("/api/status") && !r.body.contains(id)))
-        if (foreign) r = null
-        if (r == null && id != null) notLocal[key] = System.currentTimeMillis()
-        if (r != null) {
-            viaCloud[key] = false; notLocal.remove(key)
-            if (r.code == 200 && path.startsWith("/api/status") && r.body.contains("\"cloud\""))
-                runCatching { JSONObject(r.body).optJSONObject("cloud")?.optString("id") }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { Cloud.remember(key, it) }
-            return r
-        }
-        // ein Befehl, der lokal schon gesendet war, nicht noch einmal über die Cloud (z.B. doppelt füttern)
-        if (method == "POST" && sent.get() == true && !foreign) return null
-        if (id != null) return Cloud.request(id, method, path, body, ctype, maxOf(timeoutMs, 12000))?.also { viaCloud[key] = true }
-        return null
-    }
+                timeoutMs: Int = 4000, network: Network? = null): Resp? =
+        local(base, path, method, body, ctype, timeoutMs, network)
 
     /** Normalisiert Eingaben wie "192.168.1.50" oder "frostfutter.local" zu "http://…". */
     fun normalize(input: String): String {

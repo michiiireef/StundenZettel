@@ -20,8 +20,7 @@ void setup() {
   auftraege = xQueueCreate(1, sizeof(Auftrag));
   laden();
   leds::laden();
-  cloud::begin("mg");
-  cloud::warteAuf([] { return ble::aktiv; });
+  { Preferences p; if (p.begin("cloud", false)) { p.clear(); p.end(); } }   // Reste des früheren Fernzugriffs löschen
   if (!pumpenOk) fehler("Timer fuer Pumpen nicht verfuegbar");
   if (sensor.begin()) status("Bereit, Sensor %s", sensor.name);
   else fehler("Kein AS7341/AS7343 gefunden (SDA %d, SCL %d)", PIN_SDA, PIN_SCL);
@@ -33,7 +32,6 @@ void setup() {
 void loop() {
   web.handleClient();
   netz::schritt();
-  cloud::schritt();
   leds::schritt();
   static uint32_t t = 0;
   if (millis() - t > 10000) {               // Automatik

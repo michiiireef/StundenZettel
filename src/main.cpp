@@ -30,9 +30,9 @@
 #include "pwm.h"
 #include "ble.h"
 #include "plugs.h"
-#include "cloud.h"
+#include <Preferences.h>
 
-#define FW_VERSION "1.11.5"
+#define FW_VERSION "1.11.6"
 
 // Kennung im Firmware-Abbild: das OTA-Update nimmt nur Firmware desselben Gerätetyps an
 __attribute__((used)) static const char DEV_MARK[] = "@@DEVTYPE=" DEV_TYPE "@@";
@@ -1209,7 +1209,6 @@ static void buildStatus() {
   d["msg"] = msg;
   d["msgId"] = msgId;
   d["rebootNeeded"] = rebootNeeded;
-  d["cloud"] = serialized(cloud::json());
 
   String s;
   serializeJson(d, s);
@@ -1461,12 +1460,6 @@ static void setupServer() {
     xSemaphoreGive(mtx);
     r->send(200, "application/json", s);
   });
-  // Fernzugriff (MQTT): nur im Heimnetz einstellbar, über die Cloud gesperrt
-  server.on("/api/cloud", HTTP_POST, [](AsyncWebServerRequest* r) {
-    auto a = [r](const char* k) { return r->hasParam(k, true) ? r->getParam(k, true)->value() : String(); };
-    bool ok = cloud::setzen(a("host"), a("port").toInt(), a("user"), a("pass"), a("an") == "1");
-    r->send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
-  });
   server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest* r) {
     xSemaphoreTake(mtx, portMAX_DELAY);
     String s = configCache;
@@ -1630,8 +1623,7 @@ void setup() {
   bleStart();  // vor dem WLAN, damit die App das Gerät auch während des Verbindens findet
   wifiBegin();
   plugsBegin();
-  cloud::begin(DEVICE_PLANKTON ? "pl" : "ff");
-  cloud::warteAuf(bleActive);
+  { Preferences p; if (p.begin("cloud", false)) { p.clear(); p.end(); } }   // Reste des früheren Fernzugriffs löschen
   configTzTime(cfg.tz.c_str(), cfg.ntp.c_str());
   setupServer();
   stirIntervalStart = millis();
@@ -1661,7 +1653,6 @@ void loop() {
 
   scheduleUpdate();
   doseUpdate();
-  cloud::schritt();
   plugsLoop(run.ph != P_IDLE || pendingMl > 0);
   buttonUpdate();
 

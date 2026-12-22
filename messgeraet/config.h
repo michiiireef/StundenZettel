@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.12.6"
+#define FW_VERSION      "1.12.7"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local

@@ -128,27 +128,9 @@ class Prefs(ctx: Context) {
         get() = p.getStringSet("reefRep", emptySet()) ?: emptySet()
         set(v) = p.edit().putStringSet("reefRep", v).apply()
 
-    // Fernzugriff über MQTT (z.B. HiveMQ Cloud)
-    var cloudOn: Boolean
-        get() = p.getBoolean("cloudOn", false)
-        set(v) = p.edit().putBoolean("cloudOn", v).apply()
-    var cloudHost: String
-        get() = p.getString("cloudHost", "") ?: ""
-        set(v) = p.edit().putString("cloudHost", v).apply()
-    var cloudPort: Int
-        get() = p.getInt("cloudPort", 8883)
-        set(v) = p.edit().putInt("cloudPort", v).apply()
-    var cloudUser: String
-        get() = p.getString("cloudUser", "") ?: ""
-        set(v) = p.edit().putString("cloudUser", v).apply()
-    var cloudPass: String
-        get() = p.getString("cloudPass", "") ?: ""
-        set(v) = p.edit().putString("cloudPass", v).apply()
-    /** Adresse im Heimnetz -> Cloud-Kennung des Geräts (lernt die App aus /api/status) */
-    var cloudIds: String
-        get() = p.getString("cloudIds", "{}") ?: "{}"
-        set(v) = p.edit().putString("cloudIds", v).apply()
-    /** zufällige Kennung dieser App beim MQTT-Server */
-    val cloudAppId: String
-        get() = p.getString("cloudApp", null) ?: ("app" + java.util.UUID.randomUUID().toString().replace("-", "").take(10)).also { p.edit().putString("cloudApp", it).apply() }
+    /** Gespeicherte Daten des früheren Fernzugriffs (Cloud) entfernen */
+    fun dropCloud() {
+        if (listOf("cloudOn", "cloudHost", "cloudPort", "cloudUser", "cloudPass", "cloudIds", "cloudApp").none { p.contains(it) }) return
+        p.edit().remove("cloudOn").remove("cloudHost").remove("cloudPort").remove("cloudUser").remove("cloudPass").remove("cloudIds").remove("cloudApp").apply()
+    }
 }

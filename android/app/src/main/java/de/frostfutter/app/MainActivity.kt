@@ -47,8 +47,6 @@ class MainActivity : Activity() {
     private val found = HashSet<String>()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var currentBase: String? = null
-    /** Gerät wird gerade über die Cloud bedient (Seite aus dem Speicher, Daten über MQTT) */
-    @Volatile private var remoteBase: String? = null
     // Tatsächlich geladene Adresse (z.B. IP statt name.local, das bei jeder Anfrage langsam aufgelöst wird)
     private var loadBase: String? = null
     private var loadFor: String? = null
@@ -218,8 +216,6 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): android.webkit.WebResourceResponse? {
                 Recorder.note(req.method ?: "GET", req.url.toString())
-                val rb = remoteBase
-                if (rb != null && req.url.toString().startsWith("$rb/")) return remoteResponse(rb, req)
                 return null
             }
 
@@ -638,65 +634,6 @@ class MainActivity : Activity() {
             }
 
             /** Reef Analyser (KH/Ca/Mg-Messgerät): vollständiger Status für seine Seite in der App */
-            // ---- Fernzugriff über die Cloud (MQTT)
-            @android.webkit.JavascriptInterface
-            fun cloudInfo(): String = Cloud.info().toString()
-
-            @android.webkit.JavascriptInterface
-            fun cloudSave(json: String) {
-                val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
-                val host = o.optString("host").trim()
-                if (host.isNotEmpty() && !host.matches(Regex("[A-Za-z0-9.-]{1,79}"))) { jsCall("cloudState", Cloud.info().put("fehler", "Server-Adresse ungültig").toString()); return }
-                prefs.cloudHost = host
-                prefs.cloudPort = o.optInt("port", 8883).coerceIn(1, 65535)
-                prefs.cloudUser = o.optString("user").trim().take(47)
-                o.optString("pass").takeIf { it.isNotEmpty() }?.let { prefs.cloudPass = it.take(79) }
-                prefs.cloudOn = o.optBoolean("an")
-                meterIo.execute {
-                    Cloud.disconnect()
-                    if (Cloud.enabled()) Cloud.connect()
-                    jsCall("cloudState", Cloud.info().toString())
-                }
-            }
-
-            /** Zugangsdaten an die Geräte (nur direkt im Heimnetz) */
-            @android.webkit.JavascriptInterface
-            fun cloudPush(urlsJson: String) {
-                val urls = runCatching { org.json.JSONArray(urlsJson) }.getOrNull() ?: return
-                meterIo.execute {
-                    val form = mapOf("host" to prefs.cloudHost, "port" to prefs.cloudPort.toString(), "user" to prefs.cloudUser,
-                        "pass" to prefs.cloudPass, "an" to if (prefs.cloudOn) "1" else "0")
-                    val out = org.json.JSONArray()
-                    for (i in 0 until urls.length()) {
-                        val u = urls.optString(i)
-                        if (!u.startsWith("http")) continue
-                        // erst über die bekannte IP (schneller als name.local), sonst über die gespeicherte Adresse
-                        val ip = synchronized(devStatus) { devStatus[u] }?.optJSONObject("wifi")?.optString("ip")
-                            ?.takeIf { it.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) && it != "0.0.0.0" }
-                        val viaIp = if (ip != null) Net.postFormLocal("http://$ip", "/api/cloud", form, 6000) else null
-                        var res = viaIp ?: (-1 to "")
-                        if (!res.second.contains("\"ok\":true")) res = Net.postFormLocal(u, "/api/cloud", form, 8000)
-                        if (res.first == -1 && viaIp != null && viaIp.first != -1) res = viaIp
-                        val (code, txt) = res
-                        // nur echte Zustimmung zählt (alte Firmware leitet unbekannte Adressen auf die Startseite um)
-                        val ok = code == 200 && txt.contains("\"ok\":true")
-                        val why = when {
-                            ok -> ""
-                            code == -1 -> "nicht erreichbar (" + (ip ?: u.removePrefix("http://")) + " – " + txt + ")"
-                            code == 400 -> "Gerät lehnt die Daten ab"
-                            code in 200..399 || code == 404 -> "Firmware zu alt – erst Update installieren"
-                            else -> "Fehler $code"
-                        }
-                        val r = org.json.JSONObject().put("url", u).put("ok", ok).put("why", why)
-                        if (ok) {
-                            Thread.sleep(300)
-                            Net.getJson(u, "/api/status", 4000)?.let { r.put("s", it) }   // lernt dabei die Kennung
-                        }
-                        out.put(r)
-                    }
-                    jsCall("cloudPushed", out.toString())
-                }
-            }
 
             @android.webkit.JavascriptInterface
             fun meterStatus(url: String) {
@@ -774,7 +711,6 @@ class MainActivity : Activity() {
                     val s = Net.meter(url, 5000)
                     ui.post {
                         if (s == null) android.widget.Toast.makeText(this@MainActivity, "Messgerät antwortet nicht", android.widget.Toast.LENGTH_SHORT).show()
-                        else if (Net.viaCloud[url.trimEnd('/')] == true) android.widget.Toast.makeText(this@MainActivity, "Firmware-Update geht nur im Heimnetz", android.widget.Toast.LENGTH_LONG).show()
                         else Firmware.install(this@MainActivity, url, s.optString("fw"), s.optBoolean("laeuft"), "messgeraet") {
                             io.execute { Thread.sleep(10_000); meterStatus(url) }
                         }
@@ -872,10 +808,6 @@ class MainActivity : Activity() {
             return
         }
         val nb = netBase ?: base
-        if (remoteBase != null) {
-            if (force) android.widget.Toast.makeText(this, "Firmware-Update geht nur im Heimnetz", android.widget.Toast.LENGTH_LONG).show()
-            return
-        }
         io.execute {
             val s = Net.getJson(nb, "/api/status", 4000)?.takeIf { it.has("phase") || it.optString("type") == "messgeraet" }
             val fw = s?.optString("fw") ?: ""
@@ -955,35 +887,9 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Antwort für die WebView im Fernmodus: Seite aus dem Speicher, /api/... über die Cloud */
-    private fun remoteResponse(base: String, req: WebResourceRequest): android.webkit.WebResourceResponse {
-        fun resp(code: Int, mime: String, body: String) = android.webkit.WebResourceResponse(mime, "utf-8", code,
-            if (code == 200) "OK" else "Fehler", mapOf("Cache-Control" to "no-store"), body.byteInputStream())
-        val path = req.url.encodedPath ?: "/"
-        if (path == "/" || path == "/index.html") {
-            val html = PageCache.load(this, base)
-                ?: return resp(200, "text/html", "<meta name=viewport content='width=device-width'><body style='background:#020D16;color:#cde;font:16px sans-serif;padding:24px'>" +
-                    "<h3>Seite noch nicht gespeichert</h3>Öffne den Automaten einmal im Heimnetz. Danach geht es auch unterwegs über die Cloud.</body>")
-            return resp(200, "text/html", PageCache.withShim(html))
-        }
-        if (!path.startsWith("/api/")) return resp(404, "text/plain", "")
-        val h = req.requestHeaders.entries.associate { it.key.lowercase() to it.value }
-        val method = h["x-rf-method"] ?: req.method ?: "GET"
-        val body = h["x-rf-body"]?.let { runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() }
-        val q = req.url.encodedQuery?.let { "?$it" } ?: ""
-        val id = Cloud.idFor(base) ?: return resp(503, "application/json", "{\"ok\":false}")
-        val r = Cloud.request(id, method, path + q, body, h["content-type"], 15000)
-            ?: return resp(504, "application/json", "{\"ok\":false,\"msg\":\"Cloud: keine Antwort\"}")
-        return resp(r.code, if (r.body.trimStart().startsWith("{") || r.body.trimStart().startsWith("[")) "application/json" else "text/plain", r.body)
-    }
-
     private fun openDevice(url: String) {
         stopSearch()
         currentBase = url
-        val key = url.trimEnd('/')
-        remoteBase = if (Cloud.enabled() && Cloud.idFor(key) != null && (Net.viaCloud[key] == true || !Cloud.localPossible())) key else null
-        // im Heimnetz die Seite für unterwegs speichern
-        if (remoteBase == null && url.startsWith("http")) meterIo.execute { Net.getText(url, "/", 6000, 900_000)?.takeIf { it.length > 2000 }?.let { PageCache.save(this, key, it) } }
         savedType(url)?.let { currentType = it }
         loading.visibility = View.VISIBLE
         web.clearHistory()
