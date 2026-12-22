@@ -695,7 +695,14 @@ window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o
 function mgSysCmd(c){if(M&&M.laeuft)return toast('Gerät misst gerade – bitte warten');
  if(!confirm(c=='werk'?'Alle Einstellungen, Kalibrierungen, Behälter und Messwerte des Reef Analysers löschen?\n\nDas WLAN bleibt erhalten. Das Gerät startet danach neu.':'Reef Analyser neu starten?'))return;
  mgCmd(c);toast(c=='werk'?'Werkseinstellungen, Neustart …':'Neustart …')}
-function mgCmd(c,id,w,x){if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
+function mgCmd(c,id,w,x){
+ // Pumpenläufe vorher prüfen: das Gerät nimmt sie sonst an ("ok") und bricht dann still ab
+ if(['kallauf','testml','manuell','entlueften'].includes(c)&&M&&M.pumpen){const p=M.pumpen[+id||0];
+  if(p&&!p.da){toast('„'+p.name+'“: erst „Pumpe angeschlossen“ einschalten (Portverwaltung)');return}
+  if(p&&p.port<0){toast('„'+p.name+'“ hat keinen Port – in der Portverwaltung einen wählen');return}
+  if(p&&!p.kal&&(c=='testml'||c=='manuell')){toast('„'+p.name+'“ erst kalibrieren');return}
+  if(M.laeuft){toast('Gerät ist gerade beschäftigt');return}}
+ if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
 function mgRun(c,id){const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
 const mgSet=(q,v)=>{const e=$(q);if(e&&document.activeElement!==e&&e.dataset.d!='1')e.value=v};
