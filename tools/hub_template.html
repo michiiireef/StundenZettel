@@ -847,7 +847,7 @@ function mgFarbe(w){return w<415?'#a879ff':w<440?'#8d86ff':w<460?'#6f9bff':w<485
 function mgStep(a){const p=10**Math.floor(Math.log10(a||1)),f=a/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
 function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE));if(curTab!='mg'||mTab!='kurve')return;const K=MK[mU+'/'+mKE],n=fmtN;$('#mTip').style.display='none';MG=null;
  if(!K){$('#mKt').textContent='wird geladen …';$('#mSv').innerHTML='';$('#mLg').innerHTML='';return}
- const an=$('#mAn'),va=an.value||'r',kan=K.kan||[];an.innerHTML='<option value="r">Standard (Farbumschlag)</option><option value="a">Alle '+kan.length+' optischen Kanäle</option>'+kan.map((x,i)=>`<option value="${i}">Nur ${escH(x[0])} (${x[1]} nm)</option>`).join('');an.value=va;if(an.selectedIndex<0)an.value='r';
+ const an=$('#mAn'),va=an.value||'r',kan=K.kan||[];an.innerHTML='<option value="r">Standard (Farbumschlag)</option>'+(kan.length?'<option value="a">Alle '+kan.length+' optischen Kanäle</option>':'<option value="x" disabled>Einzelne Kanäle: erst nach einer Messung</option>')+kan.map((x,i)=>`<option value="${i}">Nur ${escH(x[0])} (${x[1]} nm)</option>`).join('');an.value=va;if(an.selectedIndex<0)an.value='r';
  const p=K.p||[],a=an.value,W=Math.max(280,$('#mCh').clientWidth||320),H=250,L=40,R=36,T=22,B=34;
  const st=['noch keine Messung','Messung läuft','fertig','abgebrochen'][K.zustand]||'';
  $('#mKt').textContent=`${N3[mKE]}: ${p.length} Punkte, ${st}`+(K.start?', '+new Date(K.start*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'')+(K.zustand==2&&K.end?`. Endpunkt ${n(K.end,3)} ml`:'');
