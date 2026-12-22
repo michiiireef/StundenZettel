@@ -834,7 +834,7 @@ function mgEl(i){mKE=i;mgMal();mgCurve()}
 function mgCurve(){if(mU&&A.meterCurve)A.meterCurve(mU,mKE)}
 // ---- Spektrum live (nur während eines Tests gesperrt; das Gerät ruht dabei)
 let spLed=true,spLive=false,spBusy=false,spD=null,spTm=0;
-function mgSpLed(){spLed=!spLed;mgSpBtn();mgSp(spLive)}
+function mgSpLed(){spLed=!spLed;mgSpBtn();$('#mSpT').textContent='LED '+(spLed?'an':'aus')+' – neues Bild kommt …';if(!spLive)mgSp(0)}
 function mgSpLive(){spLive=!spLive;mgSpBtn();if(spLive)mgSp(1)}
 function mgSpBtn(){$('#mSpL').classList.toggle('on',spLed);$('#mSpL').textContent=spLed?'LED an':'LED aus';$('#mSpV').classList.toggle('on',spLive)}
 function mgSp(live){if(!mU||spBusy||!A.meterSpectrum)return;spBusy=true;if(!spD)$('#mSpT').textContent='misst …';A.meterSpectrum(mU,live?1:0,spLed?1:0)}
@@ -849,7 +849,7 @@ function mgSpMal(){const d=spD;if(!d||!d.k||!d.k.length)return;const k=d.k.slice
  g+=`<polygon points="${X(k[0][1]).toFixed(1)},${H-B} ${pts} ${X(k[k.length-1][1]).toFixed(1)},${H-B}" fill="url(#spg)" fill-opacity=".35"/><polyline points="${pts}" fill="none" stroke="url(#spg)" stroke-width="2.5"/>`;
  k.forEach(e=>{g+=`<circle cx="${X(e[1])}" cy="${Y(e[2])}" r="4" fill="${mgFarbe(e[1])}"/><text x="${X(e[1])}" y="${Y(e[2])-8}" text-anchor="middle" fill="var(--mut)" font-size="9">${escH(e[0])}</text>`});
  $('#mSpS').setAttribute('viewBox',`0 0 ${W} ${H}`);$('#mSpS').innerHTML=g;
- $('#mSpT').textContent=`${d.sensor||'Sensor'} · Verstärkung ${fmtN(d.gain,d.gain<1?1:0)}x · LED ${d.led?'an':'aus'}${d.voll?' · ZU HELL':''} · `+k.map(e=>e[0]+' '+e[1]+' nm: '+fmtN(e[2],0)).join(', ')}
+ $('#mSpT').textContent=`${d.sensor||'Sensor'} · Verstärkung ${fmtN(d.gain,d.gain<1?1:0)}x · LED ${d.led?'an':'aus'}${d.voll?' · ZU HELL':''} · `+k.map(e=>e[0]+' '+e[1]+' nm: '+fmtN(e[2],e[2]<10?2:0)).join(', ')}
 function mgFarbe(w){return w<415?'#a879ff':w<440?'#8d86ff':w<460?'#6f9bff':w<485?'#4fc3ff':w<530?'#3fe0c0':w<552?'#4fdc6a':w<570?'#b5e04a':w<610?'#ffc65c':w<650?'#ff9a4a':w<700?'#ff6b6b':w<800?'#d9566f':'#b0a3a8'}
 function mgStep(a){const p=10**Math.floor(Math.log10(a||1)),f=a/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
 function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE));if(curTab!='mg'||mTab!='kurve')return;const K=MK[mU+'/'+mKE],n=fmtN;$('#mTip').style.display='none';MG=null;
