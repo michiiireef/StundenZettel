@@ -263,6 +263,7 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .mgld{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgld b{flex:1}.mgld select{flex:0 1 110px}.mgld input[type=color]{width:44px;height:38px;padding:2px;border-radius:10px;flex:0 0 auto}.mgld .b{flex:0 0 auto;padding:9px 12px}
 .mgvc{margin-top:10px}.mgvc .hd{display:flex;justify-content:space-between;align-items:baseline}.mgvc .hd b{font-size:15px}.mgvc .hd span{color:var(--mut);font-size:13px}.mgvc svg{display:block;width:100%;height:auto;margin-top:4px}.mgvc svg text{fill:var(--mut);font-size:10px}
 .mgzp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgzp:first-child{border-top:0}.mgzp b{flex:0 0 34px}.mgzp .in{flex:0 1 120px}.mgzp small{flex:1;text-align:right;color:var(--mut);font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:14px}.kv span{color:var(--mut)}.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
 .mgh{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.mgh:first-child{border-top:0}.mgh span{color:var(--mut)}
@@ -449,7 +450,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="lhead"><div class="pi mgi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg></div><div style="flex:1;min-width:0"><b id="mName"></b><small id="mSub"></small></div><span class="dot" id="mDot"></span></div>
  <div class="lbig mgbig" id="mBig"></div>
 </div>
-<div class="mgtabs" id="mTabs"><button data-p="home" onclick="mgTab('home')">Messung</button><button data-p="kurve" onclick="mgTab('kurve')">Kurven</button><button data-p="beh" onclick="mgTab('beh')">Behälter</button><button data-p="pump" onclick="mgTab('pump')">Portverwaltung</button><button data-p="set" onclick="mgTab('set')">Optionen</button></div>
+<div class="mgtabs" id="mTabs"><button data-p="home" onclick="mgTab('home')">Messung</button><button data-p="kurve" onclick="mgTab('kurve')">Kurven</button><button data-p="beh" onclick="mgTab('beh')">Behälter</button><button data-p="pump" onclick="mgTab('pump')">Portverwaltung</button><button data-p="set" onclick="mgTab('set')">Optionen</button><button data-p="sys" onclick="mgTab('sys')">System</button></div>
 
 <div class="mgp" data-p="home">
  <div class="card"><h2>Messung</h2>
@@ -573,12 +574,22 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut" id="mLi" style="margin-top:8px"></div>
  </div>
  <div class="card"><h2>Sensor</h2><div class="mut" id="mSe"></div><div class="btns"><button class="b" onclick="mgCmd('sensor')">Sensor prüfen</button></div></div>
+ <div class="card" id="mLook"></div>
+</div>
+<div class="mgp" data-p="sys">
+ <div class="card"><h2>Info</h2>
+  <div class="kv" id="mSys"></div>
+  <div class="btns"><button class="b" onclick="mgSysCmd('neustart')">Neustart</button><button class="b r" onclick="mgSysCmd('werk')">Werkseinstellungen</button></div>
+ </div>
+ <div class="card"><h2>Firmware-Update</h2>
+  <div class="mut" id="mFwT"></div>
+  <div class="btns"><button class="b p" onclick="A.meterFirmware(mU)" id="mFwS">Firmware aus der App installieren</button></div>
+ </div>
  <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
   <div class="row"><input id="mWs" placeholder="WLAN-Name" autocapitalize="off"></div>
   <div class="row"><input id="mWp" type="password" placeholder="Passwort"><button class="b" onclick="mgCmd('wlan',0,0,{ssid:$('#mWs').value,pass:$('#mWp').value})">Verbinden</button></div>
   <div class="mut" id="mWz"></div>
  </div>
- <div class="card" id="mLook"></div>
  <div class="btns"><button class="b" onclick="A.hubOpen(mU)">Weboberfläche öffnen</button></div>
 </div>
 </section>
@@ -907,6 +918,9 @@ window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.u
  if(curTab=='mg'){mgDraw();const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
 window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
+function mgSysCmd(c){if(M&&M.laeuft)return toast('Gerät misst gerade – bitte warten');
+ if(!confirm(c=='werk'?'Alle Einstellungen, Kalibrierungen, Behälter und Messwerte des Reef Analysers löschen?\n\nWLAN und Fernzugriff bleiben erhalten. Das Gerät startet danach neu.':'Reef Analyser neu starten?'))return;
+ mgCmd(c);toast(c=='werk'?'Werkseinstellungen, Neustart …':'Neustart …')}
 function mgCmd(c,id,w,x){if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
 function mgRun(c,id){const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
@@ -950,7 +964,11 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mInfo').textContent=`Firmware ${s.fw} · `+(s.zeitplan?(s.zeitplan.some(x=>x)?'Zeitpläne: '+s.zeitplan.map((h,i)=>N3[i]+' '+(h?h+' h':'aus')).join(', '):'misst nur von Hand'):(s.intervall?`misst alle ${s.intervall} h`:'misst nur von Hand'));
  mgMe(s);mgLed(s);mgHist(s);$('#mSe').textContent=s.sensor||'–';$('#mEnC').style.display=s.enHigh!=null?'':'none';$('#mEn').checked=!!s.enHigh;
  $('#mWz').textContent={connecting:'Verbinde …',ok:'Verbunden und gespeichert',fail:'Verbindung fehlgeschlagen, altes WLAN bleibt'}[s.wlan]||'';
- const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`}
+ const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`;
+ $('#mFwT').innerHTML=`Installiert: <b>${escH(s.fw)}</b>`+(b?` · in der App: <b>${escH(b)}</b>`+(nw?' (neuer)':' (aktuell)'):'')+'<br>Einstellungen und Kalibrierungen bleiben erhalten. Nicht während einer Messung.';
+ $('#mFwS').textContent=nw?`Firmware ${b} installieren`:'Firmware erneut installieren';$('#mFwS').disabled=!b;
+ const y=s.sys,cl=s.cloud||{},p2=x=>String(x).padStart(2,'0');
+ $('#mSys').innerHTML=`<span>Firmware</span><b>${escH(s.fw)}</b>`+(y?`<span>WLAN</span><b>${y.sta?escH(y.ssid)+' ('+y.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${y.sta?escH(y.ip):'–'}</b><span>Uhrzeit</span><b>${y.zeit?escH(y.zeit):'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(y.up/86400)?Math.floor(y.up/86400)+' d ':''}${Math.floor(y.up/3600)%24} h ${p2(Math.floor(y.up/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(y.heap/1024)} kB (Block ${Math.round(y.block/1024)} kB, min. ${Math.round(y.min/1024)} kB)</b><span>Letzter Neustart</span><b style="${/Brownout|Absturz|Watchdog/.test(y.reset)?'color:var(--bad)':''}">${escH(y.reset)}</b><span>MAC</span><b>${escH(y.mac)}</b>`:`<span>Freier RAM</span><b>${cl.heap?Math.round(cl.heap/1024)+' kB':'–'}</b><span></span><b class="mut" style="font-weight:400">Mehr Infos ab Firmware 1.12.5</b>`)+`<span>Sensor</span><b>${escH(s.sensor||'–')}</b><span>Fernzugriff</span><b>${cl.an?(cl.verbunden?'verbunden':escH(cl.fehler||'verbindet …')):'aus'}</b>`}
 const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Zweimal mit Beckenwasser spülen',''],['Probe einfüllen','5 ml Beckenwasser'],['Puffer zugeben und rühren','nur Ca und Mg'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','bei KH steckt er in der HCl'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs'],['Feinschritte bis zum Farbumschlag','jeder Schritt ein Kurvenpunkt'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
 function mgAbl(s){const st=+s.schritt||0,on=s.laeuft&&st>0&&s.schritt!=null,lt=s.laufTest>=0&&s.tests&&s.tests[s.laufTest]?s.tests[s.laufTest].name:'';
  $('#mAblS').textContent=s.schritt==null?'braucht Firmware 1.9.0':on?(lt?lt+': ':'')+'Schritt '+st+' von 9 · '+MGA[st-1][0]:s.laeuft?(s.status||'Gerät arbeitet'):'keine Messung aktiv';

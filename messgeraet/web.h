@@ -198,6 +198,17 @@ static void sendeStatus() {
            leds::c.panel[0], leds::c.panel[1], leds::c.panel[2],
            (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b;
   j += ",\"cloud\":"; j += cloud::json();
+  {                                       // System-Infos wie beim Futterautomaten
+    static const char *RR[] = {"unbekannt","Einschalten","extern","Software (Neustart)","Absturz","Watchdog","Watchdog","Watchdog","Tiefschlaf","Brownout (Spannung zu niedrig)","SDIO"};
+    int rr = (int)esp_reset_reason(); if (rr < 0 || rr > 10) rr = 0;
+    time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt); char zt[24] = "";
+    if (t > 1700000000) strftime(zt, sizeof zt, "%d.%m.%Y %H:%M", &lt);
+    String ss = WiFi.SSID(); ss.replace("\\", ""); ss.replace("\"", "");
+    snprintf(b, sizeof b, ",\"sys\":{\"ssid\":\"%s\",\"rssi\":%d,\"ip\":\"%s\",\"sta\":%s,\"up\":%lu,\"heap\":%u,\"block\":%u,\"min\":%u,\"zeit\":\"%s\",\"reset\":\"%s\",\"mac\":\"%s\"}",
+             ss.c_str(), (int)WiFi.RSSI(), WiFi.localIP().toString().c_str(), WiFi.status() == WL_CONNECTED ? "true" : "false",
+             (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
+             zt, RR[rr], WiFi.macAddress().c_str()); j += b;
+  }
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
   snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
@@ -220,6 +231,11 @@ static void befehl() {
   float w = web.arg("w").toFloat();
   bool pOk = id >= 0 && id < PUMPEN, tOk = id >= 0 && id < TESTS, ok = false;
 
+  if (c == "neustart" || c == "werk") {
+    if (beschaeftigt) { web.send(409, "text/plain", "Gerät misst gerade"); return; }
+    if (c == "werk") { Sperre s; nvs.clear(); }   // Messwerte, Kalibrierung, Einstellungen; WLAN und Cloud bleiben
+    web.send(200, "text/plain", "ok"); delay(400); ESP.restart(); return;
+  }
   if (c == "stopp") { abbruch = true; web.send(200, "text/plain", "ok"); return; }
   if (c == "weiter") { if (warteText[0] && id == warteNr) weiter = true; web.send(200, "text/plain", "ok"); return; }
   if (c == "live" && (liveAn || !beschaeftigt)) {   // id 1 = laufend, 0 = ein Bild; w = LED
