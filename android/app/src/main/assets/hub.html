@@ -240,7 +240,7 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .mgst{font-weight:600}.mgerr{color:var(--bad);font-weight:600;margin-top:4px}.mgerr:empty,.mgwarn:empty{display:none}.mgwarn{color:var(--warn);margin-top:6px}
 .mgseg .b{flex:1}.mgstop{background:#b93643!important;border-color:transparent!important;color:#fff!important}
 .mgtabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);scrollbar-width:none}.mgtabs::-webkit-scrollbar{display:none}
-.mgtabs button{flex:1 1 0;min-width:0;background:none;border:0;border-radius:12px;padding:9px 2px;color:var(--mut);font:inherit;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;font-weight:600;cursor:pointer;white-space:nowrap}.mgtabs button.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e}
+.mgtabs button{flex:1 0 auto;background:none;border:0;border-radius:12px;padding:9px 7px;color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}.mgtabs button.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e}
 .mgseg .b.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e;border-color:transparent}
 #mCh{position:relative;touch-action:pan-y;margin-top:10px}#mSv{display:block;width:100%}#mSv text{fill:var(--mut);font-size:11px}
 #mTip{position:absolute;top:6px;pointer-events:none;background:rgba(4,32,47,.95);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
@@ -397,7 +397,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="lhead"><div class="pi mgi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg></div><div style="flex:1;min-width:0"><b id="mName"></b><small id="mSub"></small></div><span class="dot" id="mDot"></span></div>
  <div class="lbig mgbig" id="mBig"></div>
 </div>
-<div class="mgtabs" id="mTabs"><button data-p="home" onclick="mgTab('home')">Messung</button><button data-p="kurve" onclick="mgTab('kurve')">Kurven</button><button data-p="beh" onclick="mgTab('beh')">Behälter</button><button data-p="pump" onclick="mgTab('pump')">Pumpen</button><button data-p="set" onclick="mgTab('set')">Optionen</button></div>
+<div class="mgtabs" id="mTabs"><button data-p="home" onclick="mgTab('home')">Messung</button><button data-p="kurve" onclick="mgTab('kurve')">Kurven</button><button data-p="beh" onclick="mgTab('beh')">Behälter</button><button data-p="pump" onclick="mgTab('pump')">Portverwaltung</button><button data-p="set" onclick="mgTab('set')">Optionen</button></div>
 
 <div class="mgp" data-p="home">
  <div class="card"><h2>Messung</h2>
@@ -430,7 +430,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 </div>
 
 <div class="mgp" data-p="pump">
- <div class="card"><h2>Anschlüsse</h2><div class="mut" style="margin-bottom:8px">Antippen zum Einstellen.</div><div id="mPl"></div></div>
+ <div class="card"><h2>Portverwaltung</h2><div class="mut" style="margin-bottom:8px">Pumpe antippen, um Port, Geschwindigkeit und Kalibrierung einzustellen.</div><div id="mPl"></div></div>
  <div class="card"><h2 id="mPt">Pumpe</h2>
   <div class="mut" id="mPr"></div>
   <div class="row"><label for="mPo">Port<small class="mut" style="display:block">Anschluss auf der Platine; ist er belegt, wird getauscht</small></label><select id="mPo" style="flex:0 1 150px" onchange="mgCmd('port',mPI,this.value)"></select></div>
@@ -440,7 +440,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <h3>Geschwindigkeit</h3>
   <div class="row"><label>ml pro Minute<small class="mut" style="display:block" id="mPv"></small></label><div class="in"><input id="mPq" inputmode="decimal"></div><button class="b p" onclick="mgCmd('tempo',mPI,mgNum('#mPq'))">OK</button></div>
   <h3>Kalibrieren</h3>
-  <div class="mut">Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
+  <div class="mut">Treiber laufen mit 1/16 Mikroschritt (fest auf der Platine), alle Schrittzahlen gelten dafür. Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
   <div class="row"><label>Schritte</label><div class="in"><input id="mPn" type="number" value="20000"></div><button class="b" onclick="mgCmd('kallauf',mPI,$('#mPn').value)">Lauf starten</button></div>
   <div class="row"><label>Gefördert</label><div class="in"><input id="mPm" inputmode="decimal"><span class="unit">ml</span></div><button class="b p" onclick="mgCmd('kalwert',mPI,mgNum('#mPm'),{n:$('#mPn').value})">Speichern</button></div>
   <h3>Probelauf</h3>
@@ -729,7 +729,7 @@ function devTap(u){const r=reefDev(u),d=dev(u)||{};
 const MGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg>',N3=['KH','Ca','Mg'];
 let mU=null,M=null,MS={},mTab='home',mPI=0,mKE=0,MK={},mStr='',mKv='',MG=null;
 function mgOpen(u){mU=u;M=MS[u]||null;mStr='';mKv='';show('mg');mgTab('home');mgLoad()}
-function mgTab(t){mTab=t;$$('#t-mg .mgp').forEach(x=>x.style.display=x.dataset.p==t?'':'none');$$('#mTabs button').forEach(b=>b.classList.toggle('on',b.dataset.p==t));
+function mgTab(t){mTab=t;$$('#t-mg .mgp').forEach(x=>x.style.display=x.dataset.p==t?'':'none');$$('#mTabs button').forEach(b=>{b.classList.toggle('on',b.dataset.p==t);if(b.dataset.p==t&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'})});
  if(t=='kurve'){mgMal();mgCurve()}mgDraw()}
 function mgLoad(){if(mU&&A.meterStatus)A.meterStatus(mU)}
 const mgNum=q=>String($(q).value).replace(',','.');
