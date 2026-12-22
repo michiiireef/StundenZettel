@@ -152,8 +152,8 @@ static void sendeStatus() {
   // status_/fehler_ enthalten nur eigene Texte; Anfuehrungszeichen trotzdem maskieren
   auto text = [&](const char *t) { j += '"'; for (; *t; t++) { if (*t == '"' || *t == '\\') j += '\\'; j += *t; } j += '"'; };
   j += "{\"status\":"; text(status_); j += ",\"fehler\":"; text(fehler_);
-  snprintf(b, sizeof b, ",\"laeuft\":%s,\"intervall\":%u,\"sensor\":\"%s\",\"roh\":[",
-           beschaeftigt ? "true" : "false", cfg.intervallH, sensor.name); j += b;
+  snprintf(b, sizeof b, ",\"laeuft\":%s,\"intervall\":%u,\"sensor\":\"%s\",\"schritt\":%u,\"roehrchen\":%.1f,\"roehrchenMax\":%.0f,\"roh\":[",
+           beschaeftigt ? "true" : "false", cfg.intervallH, sensor.name, (unsigned)ablaufSchritt, roehrchenMl, ROEHRCHEN_MAX_ML); j += b;
   if (sensor.ok()) for (int i = 0; i < sensor.kanaele(); i++) { if (i) j += ','; j += sensor.roh[i]; }
   j += "],\"tests\":[";
   for (int i = 0; i < TESTS; i++) {
@@ -245,6 +245,7 @@ static void befehl() {
       nvs.putBytes("port1", pumpen::port, sizeof pumpen::port);
     }
   }
+  else if (c == "manuell")   ok = pOk && fabsf(w) >= 0.01f && fabsf(w) <= 50 && beauftrage(B_MANUELL, id, (uint32_t)(int32_t)lroundf(w * 1000));
   else if (c == "testml")    ok = pOk && w >= 0.01f && w <= 20 && beauftrage(B_TESTML, id, (uint32_t)lroundf(w * 1000));
   else if (c == "enpol") {
     ok = w == 0 || w == 1;

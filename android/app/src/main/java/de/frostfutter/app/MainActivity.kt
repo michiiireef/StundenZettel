@@ -647,7 +647,7 @@ class MainActivity : Activity() {
             fun meterCmd(url: String, cmd: String, id: Int, w: String, extra: String) {
                 val ok = setOf("alle", "test", "stopp", "weiter", "leeren", "abfallleer", "beckennull", "wechsel", "einmessen", "schlauch",
                     "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
-                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml")
+                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml", "manuell")
                 if (!url.startsWith("http") || cmd !in ok) return
                 io.execute {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
