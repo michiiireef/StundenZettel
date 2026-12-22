@@ -40,6 +40,9 @@ class MainActivity : Activity() {
 
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    /** Eigene Threads fürs Messgerät: nicht hinter Bluetooth-Suche oder anderen Geräten warten */
+    private val meterIo = Executors.newFixedThreadPool(3)
+    private val meterBusy = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var discovery: Discovery? = null
     private val found = HashSet<String>()
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -633,12 +636,14 @@ class MainActivity : Activity() {
             /** Reef Analyser (KH/Ca/Mg-Messgerät): vollständiger Status für seine Seite in der App */
             @android.webkit.JavascriptInterface
             fun meterStatus(url: String) {
-                if (!url.startsWith("http")) return
-                io.execute {
-                    val s = Net.meter(url, 5000)
-                    val o = org.json.JSONObject().put("url", url).put("ok", s != null)
-                    if (s != null) o.put("s", s)
-                    jsCall("meterStatus", o.toString())
+                if (!url.startsWith("http") || !meterBusy.add(url)) return   // läuft schon eine Abfrage, nicht stapeln
+                meterIo.execute {
+                    try {
+                        val s = Net.meter(url, 4000) ?: Net.meter(url, 8000)
+                        val o = org.json.JSONObject().put("url", url).put("ok", s != null)
+                        if (s != null) o.put("s", s)
+                        jsCall("meterStatus", o.toString())
+                    } finally { meterBusy.remove(url) }
                 }
             }
 
@@ -650,7 +655,7 @@ class MainActivity : Activity() {
                     "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml", "manuell", "mess", "messreset", "plan",
                     "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest")
                 if (!url.startsWith("http") || cmd !in ok) return
-                io.execute {
+                meterIo.execute {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
                     runCatching { val e = org.json.JSONObject(extra); for (k in listOf("ssid", "pass", "n", "smin", "smax", "vorlauf", "umschlag", "puffer", "indikator", "probe", "spuelv", "spueln", "misch", "ruhe", "pruehr")) if (e.has(k)) form[k] = e.optString(k) }
                     val (code, txt) = Net.postForm(url, "/api/befehl", form, 8000)

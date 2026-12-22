@@ -795,13 +795,18 @@ function devTap(u){const r=reefDev(u),d=dev(u)||{};
  A.hubOpen(u)}
 // ---------------- Reef Analyser (eigenes KH/Ca/Mg-Messgerät): alles in der App
 const MGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg>',N3=['KH','Ca','Mg'];
-let mU=null,M=null,MS={},mTab='home',mPI=0,mKE=0,MK={},mStr='',mKv='',MG=null;
+let mU=null,M=null,MS={},MF={},mTab='home',mPI=0,mKE=0,MK={},mStr='',mKv='',MG=null;
+// letzter Stand bleibt gespeichert: beim Öffnen sofort da, frische Werte kommen nach
+try{MS=JSON.parse(lsg('mgMS')||'{}')}catch(e){MS={}}
+let mSaveT=0;const mgSaveMS=()=>{if(Date.now()-mSaveT>30000){mSaveT=Date.now();lss('mgMS',JSON.stringify(MS))}};
+function mgPrefetch(){if(A.meterStatus)(D.devices||[]).filter(isMG).forEach(d=>A.meterStatus(d.url))}
 function mgOpen(u){mU=u;M=MS[u]||null;mStr='';mKv='';show('mg');mgTab('home');mgLoad()}
 function mgTab(t){mTab=t;$$('#t-mg .mgp').forEach(x=>x.style.display=x.dataset.p==t?'':'none');$$('#mTabs button').forEach(b=>{b.classList.toggle('on',b.dataset.p==t);if(b.dataset.p==t&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'})});
  if(t=='kurve'){mgMal();mgCurve()}mgDraw()}
 function mgLoad(){if(mU&&A.meterStatus)A.meterStatus(mU)}
+setTimeout(mgPrefetch,300);
 const mgNum=q=>String($(q).value).replace(',','.');
-window.meterStatus=o=>{if(!o||!o.url)return;if(o.ok)MS[o.url]=o.s;if(o.url!=mU)return;if(o.ok)M=o.s;$('#mDot').className='dot'+(o.ok?' on':'');if(!o.ok&&!M)$('#mSub').textContent='Gerät antwortet nicht';
+window.meterStatus=o=>{if(!o||!o.url)return;if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS()}if(o.url!=mU)return;if(o.ok)M=o.s;$('#mDot').className='dot'+(o.ok?' on':'');if(!o.ok&&!M)$('#mSub').textContent='Gerät antwortet nicht';
  if(curTab=='mg'){mgDraw();const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
 window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
@@ -814,7 +819,7 @@ document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.
 const mgBar=(name,txt,q,k)=>`<div class="mgc"><div class="hd"><b>${escH(name)}</b><span>${txt}</span></div><div class="mgbar"><i class="${k}" style="width:${Math.max(0,Math.min(100,q)).toFixed(0)}%"></i></div></div>`;
 function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').textContent=$('#mName').textContent=nm;mgSet('#mRen',nm);
  if(!s){$('#mSub').textContent='wird abgefragt …';$('#mBig').innerHTML=N3.map(x=>`<div class="no"><small>${x}</small><b>–</b><small>&nbsp;</small></div>`).join('');return}
- $('#mSub').textContent=(s.laeuft?'misst gerade':'bereit')+' · Firmware '+s.fw;
+ $('#mSub').textContent=(MF[mU]?(s.laeuft?'misst gerade':'bereit'):'letzter Stand · wird aktualisiert …')+' · Firmware '+s.fw;
  $('#mBig').innerHTML=(s.tests||[]).map((t,i)=>{const ok=t.ok&&isFinite(t.wert),lv=ok&&i==0?reefLv({k:'kh',n:t.wert}):-1;
   return `<div class="${ok?(lv>=0?'lv'+lv:''):'no'}"><small>${escH(t.name)}</small>${ok?`<button class="mgpen" onclick="mgRef(${i})" aria-label="${escH(t.name)} kalibrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:''}<b>${ok?fmtN(t.wert,i==0?2:0):'–'}</b><small>${escH(t.einheit)}${ok&&t.zeit?'<br>'+agoTxt(t.zeit):'<br>noch nicht gemessen'}</small></div>`}).join('');
  // Listen nur neu aufbauen, wenn sich Pumpen ändern (sonst springen Eingaben)
