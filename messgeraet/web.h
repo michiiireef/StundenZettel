@@ -152,7 +152,7 @@ static void sendeStatus() {
   web.setContentLength(CONTENT_LENGTH_UNKNOWN);
   web.send(200, "application/json", "");
   auto fl = [&] { if (j.length() > 1300) { web.sendContent(j); j = ""; } };
-  char b[340];
+  char b[400];
   { Sperre s;                              // nur beim Zusammenbauen sperren
   // status_/fehler_ enthalten nur eigene Texte; Anfuehrungszeichen trotzdem maskieren
   auto text = [&](const char *t) { j += '"'; for (; *t; t++) { if (*t == '"' || *t == '\\') j += '\\'; j += *t; } j += '"'; };
@@ -169,10 +169,10 @@ static void sendeStatus() {
   }
   j += "],\"pumpen\":[";
   for (int i = 0; i < PUMPEN; i++) {
-    snprintf(b, sizeof b, "%s{\"name\":\"%s\",\"kal\":%s,\"da\":%s,\"spm\":%.1f,\"reagenz\":%s,\"rest\":%.1f,\"inv\":%s,\"sanft\":%s,\"gr\":%.0f,\"schl\":%.3f,\"leer\":%s,\"hz\":%u,\"mlmin\":%.2f,\"mlminMax\":%.2f,\"port\":%d}", i ? "," : "", PUMPE[i].name,
+    snprintf(b, sizeof b, "%s{\"name\":\"%s\",\"kal\":%s,\"da\":%s,\"spm\":%.1f,\"reagenz\":%s,\"rest\":%.1f,\"inv\":%s,\"sanft\":%s,\"gr\":%.0f,\"schl\":%.3f,\"leer\":%s,\"hz\":%u,\"mlmin\":%.2f,\"mlminMax\":%.2f,\"port\":%d,\"dc\":%s}", i ? "," : "", PUMPE[i].name,
              cfg.pumpeKal[i] ? "true" : "false", pumpen::dran[i] ? "true" : "false", cfg.schritteProMl[i], PUMPE[i].reagenz ? "true" : "false", cfg.rest[i],
              pumpen::motor.umkehr[i] ? "true" : "false", pumpen::motor.sanft[i] ? "true" : "false", beh.groesse[i], beh.schlauch[i], beh.leer[i] ? "true" : "false",
-             (unsigned)pumpen::hzVon(i), pumpen::hzVon(i) * 60.0f / max(cfg.schritteProMl[i], 1.0f), pumpen::HZ_MAX * 60.0f / max(cfg.schritteProMl[i], 1.0f), (int)pumpen::port[i]);
+             (unsigned)pumpen::hzVon(i), pumpen::hzVon(i) * 60.0f / max(cfg.schritteProMl[i], 1.0f), (pumpen::dc[i] ? pumpen::DC_HZ : pumpen::HZ_MAX) * 60.0f / max(cfg.schritteProMl[i], 1.0f), (int)pumpen::port[i], pumpen::dc[i] ? "true" : "false");
     j += b; fl();
   }
   int lauf = -1;
@@ -271,6 +271,15 @@ static void befehl() {
       nvs.putBytes("mot1", &pumpen::motor, sizeof pumpen::motor);
     }
   }
+  else if (c == "dc") {                   // 1 = DC-Pumpe am Schrittmotor-Treiber, 0 = Schrittmotor; danach neu kalibrieren
+    ok = pOk && (w == 0 || w == 1);
+    if (ok && pumpen::dc[id] != (w == 1)) {
+      Sperre s; pumpen::dc[id] = w == 1; cfg.pumpeKal[id] = false;
+      cfg.schritteProMl[id] = pumpen::dc[id] ? 1000 : 5000;   // Startwert: 1 ml/s bzw. 5000 Schritte/ml
+      nvs.putBytes("dc1", pumpen::dc, sizeof pumpen::dc);
+    }
+  }
+  else if (c == "tempo" && pOk && pumpen::dc[id]) ok = false;   // DC: Tempo nur über Vref
   else if (c == "tempo") {                // w = ml/min (Pumpe muss kalibriert sein)
     float spm = pOk ? cfg.schritteProMl[id] : 0;
     float h = w * spm / 60.0f;

@@ -85,6 +85,7 @@
 .mgld{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgld b{flex:1}.mgld select{flex:0 1 110px}.mgld input[type=color]{width:44px;height:38px;padding:2px;border-radius:10px;flex:0 0 auto}.mgld .b{flex:0 0 auto;padding:9px 12px}
 .mgvc{margin-top:10px}.mgvc .hd{display:flex;justify-content:space-between;align-items:baseline}.mgvc .hd b{font-size:15px}.mgvc .hd span{color:var(--mut);font-size:13px}.mgvc svg{display:block;width:100%;height:auto;margin-top:4px}.mgvc svg text{fill:var(--mut);font-size:10px}
 .mgzp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgzp:first-child{border-top:0}.mgzp b{flex:0 0 34px}.mgzp .in{flex:0 1 120px}.mgzp small{flex:1;text-align:right;color:var(--mut);font-size:12.5px}
+.mgdc{margin:6px 0 10px;padding:12px 14px;border:1px solid rgba(94,234,212,.45);border-radius:14px;font-size:13.5px;line-height:1.45;color:var(--mut)}.mgdc b{color:var(--fg,#e6f4ff)}.mgdc ol{margin:6px 0 6px 18px;padding:0}.mgdc li{margin:3px 0}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:14px}.kv span{color:var(--mut)}.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mgc{padding:10px 0;border-top:1px solid var(--line)}.mgc:first-child{border-top:0;padding-top:0}.mgc .hd{display:flex;justify-content:space-between;gap:8px}.mgc .hd b{font-weight:600}.mgc .hd span{color:var(--mut);font-size:13px;white-space:nowrap}
 .mgbar{height:8px;border-radius:5px;background:rgba(3,20,31,.65);overflow:hidden;margin-top:6px}.mgbar i{display:block;height:100%;border-radius:5px;background:var(--acc)}.mgbar i.w{background:var(--warn)}.mgbar i.x{background:var(--bad)}
@@ -327,15 +328,22 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="card"><h2 id="mPt">Pumpe</h2>
   <div class="mut" id="mPr"></div>
   <div class="row"><label for="mPo">Port<small class="mut" style="display:block">Anschluss auf der Platine; ist er belegt, wird getauscht</small></label><select id="mPo" style="flex:0 1 150px" onchange="mgCmd('port',mPI,this.value)"></select></div>
+  <div class="row"><label for="mPdc">Motor</label><select id="mPdc" style="flex:0 1 190px" onchange="mgPdc(this.value)"><option value="0">Schrittmotor</option><option value="1">DC-Pumpe</option></select></div>
+  <div class="mgdc" id="mPdcI" style="display:none"><b>DC-Pumpe am Schrittmotor-Treiber</b> (DRV8825 oder A4988)<ol>
+   <li>Pumpe an <b>A1/A2</b> (Spule A), B1/B2 bleiben frei.</li>
+   <li>Der Port-Pin (EN) schaltet die Pumpe ein und aus, RST (GPIO 5) ist für alle Treiber gemeinsam, SLP an 3,3 V.</li>
+   <li><b>Vref</b> begrenzt den Strom der Pumpe (DRV8825: Strom = Vref × 2). Damit stellst du auch die Geschwindigkeit ein.</li>
+   <li>Läuft sie nicht an, die Pumpe an <b>B1/B2</b> umstecken. Läuft sie falsch herum: „Richtung invertieren“.</li></ol>
+   Vor jedem Start setzt das Gerät alle Treiber zurück (45°) und stellt diesen auf 0° (vorwärts) bzw. 180° (rückwärts). Kalibriert wird über die Laufzeit (ml pro Sekunde). Gut für Probe und Abwasser, für die Titration lieber Schrittmotoren.</div>
   <div class="row"><label for="mPda">Pumpe angeschlossen</label><input type="checkbox" id="mPda" onchange="mgCmd('dran',mPI,+this.checked)"></div>
   <div class="row"><label for="mPiv">Richtung invertieren</label><input type="checkbox" id="mPiv" onchange="mgCmd('umkehr',mPI,+this.checked)"></div>
-  <div class="row"><label for="mPsa">Anlauf-Rampe (Soft-Start)<small class="mut" style="display:block">nach dem Umstellen neu kalibrieren</small></label><input type="checkbox" id="mPsa" onchange="mgCmd('sanft',mPI,+this.checked)"></div>
-  <h3>Geschwindigkeit</h3>
-  <div class="row"><label>ml pro Minute<small class="mut" style="display:block" id="mPv"></small></label><div class="in"><input id="mPq" inputmode="decimal"></div><button class="b p" onclick="mgCmd('tempo',mPI,mgNum('#mPq'))">OK</button></div>
+  <div class="row" id="mPsaR"><label for="mPsa">Anlauf-Rampe (Soft-Start)<small class="mut" style="display:block">nach dem Umstellen neu kalibrieren</small></label><input type="checkbox" id="mPsa" onchange="mgCmd('sanft',mPI,+this.checked)"></div>
+  <h3 id="mPgH">Geschwindigkeit</h3>
+  <div class="row" id="mPgR"><label>ml pro Minute<small class="mut" style="display:block" id="mPv"></small></label><div class="in"><input id="mPq" inputmode="decimal"></div><button class="b p" onclick="mgCmd('tempo',mPI,mgNum('#mPq'))">OK</button></div>
   <h3>Kalibrieren</h3>
-  <div class="mut">Treiber laufen mit 1/16 Mikroschritt (fest auf der Platine), alle Schrittzahlen gelten dafür. Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
-  <div class="row"><label>Schritte</label><div class="in"><input id="mPn" type="number" value="20000"></div><button class="b" onclick="mgCmd('kallauf',mPI,$('#mPn').value)">Lauf starten</button></div>
-  <div class="row"><label>Gefördert</label><div class="in"><input id="mPm" inputmode="decimal"><span class="unit">ml</span></div><button class="b p" onclick="mgCmd('kalwert',mPI,mgNum('#mPm'),{n:$('#mPn').value})">Speichern</button></div>
+  <div class="mut" id="mPkT">Treiber laufen mit 1/16 Mikroschritt (fest auf der Platine), alle Schrittzahlen gelten dafür. Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.</div>
+  <div class="row"><label id="mPnL">Schritte</label><div class="in"><input id="mPn" type="number" value="20000"><span class="unit" id="mPnU"></span></div><button class="b" onclick="mgCmd('kallauf',mPI,mgKn())">Lauf starten</button></div>
+  <div class="row"><label>Gefördert</label><div class="in"><input id="mPm" inputmode="decimal"><span class="unit">ml</span></div><button class="b p" onclick="mgCmd('kalwert',mPI,mgNum('#mPm'),{n:mgKn()})">Speichern</button></div>
   <h3>Probelauf</h3>
   <div class="mut">Pumpt die Menge laut Kalibrierung, z.B. in ein Gefäß auf der Waage zum Nachprüfen.</div>
   <div class="btns mgseg"><button class="b" onclick="mgCmd('testml',mPI,1)">1 ml</button><button class="b" onclick="mgCmd('testml',mPI,0.5)">0,5 ml</button><button class="b" onclick="mgCmd('testml',mPI,0.05)">0,05 ml</button></div>
@@ -692,6 +700,10 @@ window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.u
  if(curTab=='mg'){mgDraw();const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
 window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
+// DC-Pumpe: Laufzeit in Sekunden eingeben, das Gerät rechnet in Millisekunden ("Schritte")
+let mPdcV=null;
+function mgKn(){const p=M&&M.pumpen&&M.pumpen[mPI],v=parseFloat(String($('#mPn').value).replace(',','.'))||0;return p&&p.dc?Math.round(v*1000):Math.round(v)}
+function mgPdc(v){const p=M&&M.pumpen&&M.pumpen[mPI];if(!p)return;if(!confirm((v=='1'?'Auf DC-Pumpe am Schrittmotor-Treiber umstellen?':'Auf Schrittmotor umstellen?')+'\n\nDie Kalibrierung dieser Pumpe wird zurückgesetzt.')){$('#mPdc').value=p.dc?'1':'0';return}mgCmd('dc',mPI,v)}
 function mgSysCmd(c){if(M&&M.laeuft)return toast('Gerät misst gerade – bitte warten');
  if(!confirm(c=='werk'?'Alle Einstellungen, Kalibrierungen, Behälter und Messwerte des Reef Analysers löschen?\n\nDas WLAN bleibt erhalten. Das Gerät startet danach neu.':'Reef Analyser neu starten?'))return;
  mgCmd(c);toast(c=='werk'?'Werkseinstellungen, Neustart …':'Neustart …')}
@@ -736,10 +748,13 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
   $('#mAbf').innerHTML=mgBar('Abfall',`${fmtN(s.abfall,0)} von ${fmtN(s.abfallMax,0)} ml`,a,v?'x':w?'w':'')}
  $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
  // Pumpen
- $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}${PO.length?`<small class="mut" style="display:block;font-weight:400">${escH(pn(p))}</small>`:''}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.inv?' · invertiert':'')}</span></button>`).join('');
+ $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}${PO.length?`<small class="mut" style="display:block;font-weight:400">${escH(pn(p))}</small>`:''}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.dc?' · DC-Pumpe':'')+(p.inv?' · invertiert':'')}</span></button>`).join('');
  const p=P[mPI];if(p){if(PO.length)mgSet('#mPo',p.port);const sp=p.mlmin!=null;$('#mPq').disabled=!sp||!p.kal;if(sp&&p.kal)mgSet('#mPq',fmtN(p.mlmin,1));else if(document.activeElement!==$('#mPq'))$('#mPq').value='';
   $('#mPv').textContent=!sp?'braucht Firmware 1.7.0':!p.kal?'erst kalibrieren':'max. '+fmtN(p.mlminMax,1)+' ml/min · '+p.hz+' Schritte/s';$('#mPt').textContent=p.name;$('#mPda').checked=!!p.da;$('#mPiv').checked=!!p.inv;$('#mPsa').checked=!!p.sanft;$('#mPeB').style.display=mPI==1?'none':'';
-  $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?fmtN(p.spm,0)+' Schritte/ml':'Noch nicht kalibriert')+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
+  const dc=!!p.dc;$('#mPdc').value=dc?'1':'0';$('#mPdc').disabled=p.dc==null;$('#mPdcI').style.display=dc?'':'none';$('#mPsaR').style.display=$('#mPgH').style.display=$('#mPgR').style.display=dc?'none':'';
+  $('#mPkT').textContent=dc?'Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten (z.B. 10 s), geförderte Gramm als ml eintragen.':'Treiber laufen mit 1/16 Mikroschritt (fest auf der Platine), alle Schrittzahlen gelten dafür. Schlauchauslass in ein Gefäß auf der Waage halten, Lauf starten, geförderte Gramm als ml eintragen.';
+  $('#mPnL').textContent=dc?'Laufzeit':'Schritte';$('#mPnU').textContent=dc?'s':'';if(mPdcV!==dc+'/'+mPI){mPdcV=dc+'/'+mPI;$('#mPn').value=dc?'10':'20000'}
+  $('#mPr').textContent=(!p.da?'Noch nicht angeschlossen':p.kal?(p.dc?fmtN(1000/p.spm,2)+' ml/s (DC-Pumpe)':fmtN(p.spm,0)+' Schritte/ml'):'Noch nicht kalibriert'+(p.dc?' (DC-Pumpe)':''))+(p.reagenz?' · Rest '+fmtN(p.rest,0)+' ml':'')}
  // Verlauf und Einstellungen
  const h=(s.verlauf||[]).slice(0,10);$('#mHist').innerHTML=h.map(e=>{const t=(s.tests||[])[e[0]]||{};return `<div class="mgh"><span>${e[2]?new Date(e[2]*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</span><b>${escH(t.name||N3[e[0]]||'')} ${fmtN(e[1],e[0]?0:2)} ${escH(t.einheit||'')}</b></div>`}).join('')||'<div class="mut">Noch keine Messung seit dem letzten Einschalten des Geräts.</div>';
  $('#mInfo').textContent=`Firmware ${s.fw} · `+(s.zeitplan?(s.zeitplan.some(x=>x)?'Zeitpläne: '+s.zeitplan.map((h,i)=>N3[i]+' '+(h?h+' h':'aus')).join(', '):'misst nur von Hand'):(s.intervall?`misst alle ${s.intervall} h`:'misst nur von Hand'));
@@ -749,7 +764,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mFwT').innerHTML=`Installiert: <b>${escH(s.fw)}</b>`+(b?` · in der App: <b>${escH(b)}</b>`+(nw?' (neuer)':' (aktuell)'):'')+'<br>Einstellungen und Kalibrierungen bleiben erhalten. Nicht während einer Messung.';
  $('#mFwS').textContent=nw?`Firmware ${b} installieren`:'Firmware erneut installieren';$('#mFwS').disabled=!b;
  const y=s.sys,p2=x=>String(x).padStart(2,'0');
- $('#mSys').innerHTML=`<span>Firmware</span><b>${escH(s.fw)}</b>`+(y?`<span>WLAN</span><b>${y.sta?escH(y.ssid)+' ('+y.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${y.sta?escH(y.ip):'–'}</b><span>Uhrzeit</span><b>${y.zeit?escH(y.zeit):'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(y.up/86400)?Math.floor(y.up/86400)+' d ':''}${Math.floor(y.up/3600)%24} h ${p2(Math.floor(y.up/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(y.heap/1024)} kB (Block ${Math.round(y.block/1024)} kB, min. ${Math.round(y.min/1024)} kB)</b><span>Letzter Neustart</span><b style="${/Brownout|Absturz|Watchdog/.test(y.reset)?'color:var(--bad)':''}">${escH(y.reset)}</b><span>MAC</span><b>${escH(y.mac)}</b>`:`<span></span><b class="mut" style="font-weight:400">Mehr Infos ab Firmware 1.12.7</b>`)+`<span>Sensor</span><b>${escH(s.sensor||'–')}</b>`}
+ $('#mSys').innerHTML=`<span>Firmware</span><b>${escH(s.fw)}</b>`+(y?`<span>WLAN</span><b>${y.sta?escH(y.ssid)+' ('+y.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${y.sta?escH(y.ip):'–'}</b><span>Uhrzeit</span><b>${y.zeit?escH(y.zeit):'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(y.up/86400)?Math.floor(y.up/86400)+' d ':''}${Math.floor(y.up/3600)%24} h ${p2(Math.floor(y.up/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(y.heap/1024)} kB (Block ${Math.round(y.block/1024)} kB, min. ${Math.round(y.min/1024)} kB)</b><span>Letzter Neustart</span><b style="${/Brownout|Absturz|Watchdog/.test(y.reset)?'color:var(--bad)':''}">${escH(y.reset)}</b><span>MAC</span><b>${escH(y.mac)}</b>`:`<span></span><b class="mut" style="font-weight:400">Mehr Infos ab Firmware 1.12.8</b>`)+`<span>Sensor</span><b>${escH(s.sensor||'–')}</b>`}
 const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Zweimal mit Beckenwasser spülen',''],['Probe einfüllen','5 ml Beckenwasser'],['Puffer zugeben und rühren','nur Ca und Mg'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','bei KH steckt er in der HCl'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs'],['Feinschritte bis zum Farbumschlag','jeder Schritt ein Kurvenpunkt'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
 function mgAbl(s){const st=+s.schritt||0,on=s.laeuft&&st>0&&s.schritt!=null,lt=s.laufTest>=0&&s.tests&&s.tests[s.laufTest]?s.tests[s.laufTest].name:'';
  $('#mAblS').textContent=s.schritt==null?'braucht Firmware 1.9.0':on?(lt?lt+': ':'')+'Schritt '+st+' von 9 · '+MGA[st-1][0]:s.laeuft?(s.status||'Gerät arbeitet'):'keine Messung aktiv';

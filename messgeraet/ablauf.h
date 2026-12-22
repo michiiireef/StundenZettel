@@ -142,6 +142,7 @@ static void laden() {
   if (nvs.getBytesLength("mot1") == sizeof pumpen::motor) nvs.getBytes("mot1", &pumpen::motor, sizeof pumpen::motor);
   if (nvs.getBytesLength("dran") == sizeof pumpen::dran) nvs.getBytes("dran", pumpen::dran, sizeof pumpen::dran);
   if (nvs.getBytesLength("hz1") == sizeof pumpen::hz) nvs.getBytes("hz1", pumpen::hz, sizeof pumpen::hz);
+  if (nvs.getBytesLength("dc1") == sizeof pumpen::dc) nvs.getBytes("dc1", pumpen::dc, sizeof pumpen::dc);
   pumpen::enHigh = nvs.getBool("enp", false);
   messStandard();
   if (nvs.getBytesLength("mes1") == sizeof mes) nvs.getBytes("mes1", &mes, sizeof mes);
@@ -507,7 +508,8 @@ static void ausfuehren(const Auftrag &a) {
       }
       break;
     case B_PUMPE_KAL:
-      status("Kalibrierlauf %s: %lu Schritte", PUMPE[a.id].name, (unsigned long)a.wert);
+      if (pumpen::dc[a.id]) status("Kalibrierlauf %s: %.1f s", PUMPE[a.id].name, a.wert / 1000.0f);
+      else status("Kalibrierlauf %s: %lu Schritte", PUMPE[a.id].name, (unsigned long)a.wert);
       if (fahreSchritte(a.id, a.wert, false)) status("Kalibrierlauf fertig - Menge eintragen");
       break;
     case B_ENTLUEFTEN:                               // 2 ml ins Roehrchen, danach leeren

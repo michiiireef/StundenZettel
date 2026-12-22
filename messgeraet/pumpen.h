@@ -10,12 +10,20 @@ static hw_timer_t *timer = nullptr;
 static volatile bool     laeuft = false, high = false;
 static volatile uint32_t rest = 0, rampe = 0, phase = 0, inc = 0, incZiel = 0, incRampe = 0, incMin = 0;
 static volatile gpio_num_t pin = GPIO_NUM_NC;
+// DC-Pumpe am Schrittmotor-Treiber: der Treiber wird per RST auf 45° gesetzt und dann auf 0° (Spule A +100 %)
+// bzw. 180° (Spule A -100 %) gestellt. Dort bleibt er stehen: die DC-Pumpe an A1/A2 läuft mit dem per Vref
+// begrenzten Strom. "Schritte" sind dann Millisekunden Laufzeit, Kalibrierung also ms pro ml.
+static const uint32_t DC_HZ = 1000;
+static volatile bool dcModus = false;
+static volatile uint16_t dcTick = 0;
+static volatile gpio_num_t dcEn = GPIO_NUM_NC;
 
 // Je Pumpe auf der Weboberflaeche einstellbar, gilt ab dem naechsten Lauf
 struct Motor { bool umkehr[PUMPEN], sanft[PUMPEN]; };
 static Motor motor;
 static bool dran[PUMPEN];                  // angeschlossen? sonst gesperrt
 static uint16_t hz[PUMPEN];                // Schritte/s je Pumpe (App: ml/min), eigener NVS-Eintrag "hz1"
+static bool dc[PUMPEN];                    // DC-Pumpe statt Schrittmotor, NVS "dc1"
 static bool enHigh = false;                // false: EN LOW = Treiber an (A4988, DRV8825, TMC). true: umgekehrt. NVS "enp"
 static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
 
@@ -36,11 +44,18 @@ inline bool portsGueltig() {
   return true;
 }
 inline int8_t enPin(uint8_t id) { return port[id] >= 0 ? PORT[port[id]].pin : -1; }
-inline void standard() { for (int i = 0; i < PUMPEN; i++) { motor.umkehr[i] = PUMPE[i].invertieren; motor.sanft[i] = true; dran[i] = i < ERSTE_PUMPEN; hz[i] = PUMPE[i].schritteProSek; } portsStandard(); }
-inline uint32_t hzVon(uint8_t id) { return constrain((uint32_t)hz[id], HZ_MIN, HZ_MAX); }
+inline void standard() { for (int i = 0; i < PUMPEN; i++) { dc[i] = false; motor.umkehr[i] = PUMPE[i].invertieren; motor.sanft[i] = true; dran[i] = i < ERSTE_PUMPEN; hz[i] = PUMPE[i].schritteProSek; } portsStandard(); }
+inline uint32_t hzVon(uint8_t id) { return dc[id] ? DC_HZ : constrain((uint32_t)hz[id], HZ_MIN, HZ_MAX); }
 
 static void IRAM_ATTR isr() {
   if (!laeuft) return;
+  if (dcModus) {                           // DC: nur die Zeit zählen, kein Schrittsignal
+    if (++dcTick < TAKT / DC_HZ) return;
+    dcTick = 0;
+    if (rest == 0) { laeuft = false; gpio_set_level(dcEn, enHigh ? 0 : 1); return; }
+    rest = rest - 1;
+    return;
+  }
   if (high) {
     gpio_set_level((gpio_num_t)pin, 0); high = false;
     if (rest == 0) { laeuft = false; return; }
@@ -78,6 +93,21 @@ inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
   const PumpeCfg &p = PUMPE[id];
   if (!schritte || !dran[id] || enPin(id) < 0) return;
   motorenAus();
+  dcModus = false;
+  if (dc[id]) {
+    // alle Treiber auf 45° zurücksetzen, dann 8 Mikroschritte (-> 0°) bzw. 24 (-> 180°)
+    digitalWrite(PIN_RST, LOW); delayMicroseconds(50); digitalWrite(PIN_RST, HIGH); delay(2);
+    digitalWrite(enPin(id), enHigh ? HIGH : LOW);
+    delay(1);
+    if (p.dir >= 0) digitalWrite(p.dir, LOW);
+    delayMicroseconds(5);
+    int n = (rueckwaerts != motor.umkehr[id]) ? 24 : 8;
+    for (int i = 0; i < n; i++) { digitalWrite(p.step, HIGH); delayMicroseconds(4); digitalWrite(p.step, LOW); delayMicroseconds(300); }
+    dcEn = (gpio_num_t)enPin(id); dcTick = 0; rest = schritte; high = false;
+    dcModus = true;
+    laeuft = true;
+    return;
+  }
   if (p.dir >= 0) digitalWrite(p.dir, (rueckwaerts != motor.umkehr[id]) ? HIGH : LOW);
   digitalWrite(enPin(id), enHigh ? HIGH : LOW);
   delay(3);
