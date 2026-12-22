@@ -673,14 +673,16 @@ class MainActivity : Activity() {
                         // erst über die bekannte IP (schneller als name.local), sonst über die gespeicherte Adresse
                         val ip = synchronized(devStatus) { devStatus[u] }?.optJSONObject("wifi")?.optString("ip")
                             ?.takeIf { it.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) && it != "0.0.0.0" }
-                        var res = if (ip != null) Net.postFormLocal("http://$ip", "/api/cloud", form, 6000) else (-1 to "")
+                        val viaIp = if (ip != null) Net.postFormLocal("http://$ip", "/api/cloud", form, 6000) else null
+                        var res = viaIp ?: (-1 to "")
                         if (!res.second.contains("\"ok\":true")) res = Net.postFormLocal(u, "/api/cloud", form, 8000)
+                        if (res.first == -1 && viaIp != null && viaIp.first != -1) res = viaIp
                         val (code, txt) = res
                         // nur echte Zustimmung zählt (alte Firmware leitet unbekannte Adressen auf die Startseite um)
                         val ok = code == 200 && txt.contains("\"ok\":true")
                         val why = when {
                             ok -> ""
-                            code == -1 -> "nicht erreichbar"
+                            code == -1 -> "nicht erreichbar (" + (ip ?: u.removePrefix("http://")) + " – " + txt + ")"
                             code == 400 -> "Gerät lehnt die Daten ab"
                             code in 200..399 || code == 404 -> "Firmware zu alt – erst Update installieren"
                             else -> "Fehler $code"

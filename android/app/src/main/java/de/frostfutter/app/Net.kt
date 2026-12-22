@@ -159,7 +159,7 @@ object Net {
     /** Nur im Heimnetz (z.B. Zugangsdaten an ein Gerät schicken) */
     fun postFormLocal(base: String, path: String, form: Map<String, String>, timeoutMs: Int = 5000): Pair<Int, String> {
         val body = form.entries.joinToString("&") { java.net.URLEncoder.encode(it.key, "UTF-8") + "=" + java.net.URLEncoder.encode(it.value, "UTF-8") }
-        return local(base, path, "POST", body, "application/x-www-form-urlencoded", timeoutMs, null)?.let { it.code to it.body } ?: (-1 to "Keine Verbindung")
+        return local(base, path, "POST", body, "application/x-www-form-urlencoded", timeoutMs, null)?.let { it.code to it.body } ?: (-1 to (lastErr.get() ?: "Keine Verbindung"))
     }
 
     /** WLAN-Netz suchen (wichtig im Setup-WLAN ohne Internet: sonst nimmt Android die mobilen Daten). */
