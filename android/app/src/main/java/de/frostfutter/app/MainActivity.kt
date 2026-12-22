@@ -463,6 +463,12 @@ class MainActivity : Activity() {
                     val a = prefs.savedDevices
                     for (i in 0 until a.length()) if (a.getJSONObject(i).optString("url") == url) a.getJSONObject(i).put("name", name.take(40))
                     prefs.savedDevices = a
+                    prefs.reefJson?.let { s -> runCatching {
+                        val j = org.json.JSONObject(s)
+                        val ds = j.optJSONArray("devices")
+                        if (ds != null) for (i in 0 until ds.length()) ds.optJSONObject(i)?.takeIf { it.optString("url") == url }?.put("name", name.take(40))
+                        prefs.reefJson = j.toString()
+                    } }
                 }
             }
 
@@ -624,6 +630,48 @@ class MainActivity : Activity() {
                 io.execute { val body = org.json.JSONObject().put("range", old).toString(); for (u in ff) runCatching { Net.post(u, "/api/config", body, 4000) } }
             }
 
+            /** Reef Analyser (KH/Ca/Mg-Messgerät): vollständiger Status für seine Seite in der App */
+            @android.webkit.JavascriptInterface
+            fun meterStatus(url: String) {
+                if (!url.startsWith("http")) return
+                io.execute {
+                    val s = Net.meter(url, 5000)
+                    val o = org.json.JSONObject().put("url", url).put("ok", s != null)
+                    if (s != null) o.put("s", s)
+                    jsCall("meterStatus", o.toString())
+                }
+            }
+
+            /** Befehl an das Messgerät, nur auf ausdrückliches Antippen (Messungen bewegen Pumpen und Chemie) */
+            @android.webkit.JavascriptInterface
+            fun meterCmd(url: String, cmd: String, id: Int) {
+                if (!url.startsWith("http") || cmd !in setOf("alle", "test", "stopp", "weiter", "leeren")) return
+                io.execute {
+                    val (code, txt) = Net.postForm(url, "/api/befehl", mapOf("cmd" to cmd, "id" to id.toString(), "w" to "0"), 6000)
+                    jsCall("meterCmdDone", org.json.JSONObject().put("url", url).put("cmd", cmd).put("ok", code == 200).put("msg", txt.take(200)).toString())
+                    val s = Net.meter(url, 5000)
+                    jsCall("meterStatus", org.json.JSONObject().put("url", url).put("ok", s != null).apply { if (s != null) put("s", s) }.toString())
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun meterFwBundled(): String = Firmware.bundledVersion(this@MainActivity, "messgeraet")
+
+            /** Mitgelieferte Firmware auf das Messgerät spielen (fragt vorher nach) */
+            @android.webkit.JavascriptInterface
+            fun meterFirmware(url: String) {
+                if (!url.startsWith("http")) return
+                io.execute {
+                    val s = Net.meter(url, 5000)
+                    ui.post {
+                        if (s == null) android.widget.Toast.makeText(this@MainActivity, "Messgerät antwortet nicht", android.widget.Toast.LENGTH_SHORT).show()
+                        else Firmware.install(this@MainActivity, url, s.optString("fw"), s.optBoolean("laeuft"), "messgeraet") {
+                            io.execute { Thread.sleep(10_000); meterStatus(url) }
+                        }
+                    }
+                }
+            }
+
             /** Detailseite eines Messgeräts (KH/PO4): Werte, Verlauf, Behälter */
             @android.webkit.JavascriptInterface
             fun reefDetail(url: String) {
@@ -715,7 +763,7 @@ class MainActivity : Activity() {
         }
         val nb = netBase ?: base
         io.execute {
-            val s = Net.status(nb, 4000) ?: Net.meter(nb, 4000)
+            val s = Net.getJson(nb, "/api/status", 4000)?.takeIf { it.has("phase") || it.optString("type") == "messgeraet" }
             val fw = s?.optString("fw") ?: ""
             val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
             val busy = s != null && if (type == "messgeraet") s.optBoolean("laeuft") else s.optString("phase", "idle") != "idle"
@@ -1324,7 +1372,16 @@ class MainActivity : Activity() {
     }
 
     /** Weboberfläche eines anderen Geräts (z.B. ReefManager) in der App öffnen. */
+    /** Hat das Gerät bei der letzten Abfrage (höchstens 2 min alt) geantwortet? */
+    private fun reefFresh(url: String): Boolean = runCatching {
+        val j = org.json.JSONObject(prefs.reefJson ?: return false)
+        if (System.currentTimeMillis() - j.optLong("time") > 120_000) return false
+        val ds = j.optJSONArray("devices") ?: return false
+        (0 until ds.length()).any { ds.optJSONObject(it)?.let { d -> d.optString("url") == url && d.optBoolean("ok") } == true }
+    }.getOrDefault(false)
+
     private fun openWeb(url: String) {
+        if (reefFresh(url)) { openDevice(url); return }
         loading.visibility = View.VISIBLE
         io.execute {
             val ok = Net.probe(url, 4000)

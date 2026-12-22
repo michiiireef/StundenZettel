@@ -118,6 +118,22 @@ object Net {
         try { c.responseCode == 200 } finally { c.disconnect() }
     } catch (e: Exception) { false }
 
+    /** Formular senden (application/x-www-form-urlencoded). Ergebnis: HTTP-Code (-1 = keine Verbindung) und Antworttext. */
+    fun postForm(base: String, path: String, form: Map<String, String>, timeoutMs: Int = 5000): Pair<Int, String> = try {
+        val body = form.entries.joinToString("&") { java.net.URLEncoder.encode(it.key, "UTF-8") + "=" + java.net.URLEncoder.encode(it.value, "UTF-8") }
+        val c = URL("$base$path").openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        c.outputStream.use { it.write(body.toByteArray()) }
+        try {
+            val code = c.responseCode
+            code to runCatching { (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() } }.getOrDefault("")
+        } finally { c.disconnect() }
+    } catch (e: Exception) { -1 to "Keine Verbindung" }
+
     /** WLAN-Netz suchen (wichtig im Setup-WLAN ohne Internet: sonst nimmt Android die mobilen Daten). */
     fun wifiNetwork(ctx: Context): Network? {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
