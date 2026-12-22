@@ -124,6 +124,7 @@ static const size_t RESERVE = 40000;
 static bool (*blockiert)() = nullptr;   // z.B. Bluetooth noch an: dann warten (braucht viel Speicher)
 inline void warteAuf(bool (*f)()) { blockiert = f; }
 static uint32_t tNaechst = 0, tStart = 0;
+static uint8_t fehlversuche = 0;   // in Folge; macht die Pausen länger, damit ein Gerät ohne Verbindung nicht dauernd Speicher bindet
 
 struct Anf { char rid[24]; char an[32]; char m[8]; char p[120]; char ct[48]; char *b; size_t bl; };
 
@@ -211,7 +212,7 @@ static void ereignis(void *, esp_event_base_t, int32_t eid, void *daten) {
   auto e = (esp_mqtt_event_handle_t)daten;
   switch ((esp_mqtt_event_id_t)eid) {
     case MQTT_EVENT_CONNECTED:
-      verbunden = true; fehler[0] = 0;
+      verbunden = true; fehler[0] = 0; fehlversuche = 0;
       esp_mqtt_client_subscribe(cli, tReq, 0);
       esp_mqtt_client_publish(cli, tOn, "1", 1, 1, 1);
       break;
@@ -287,11 +288,13 @@ inline void begin(const char *typ, uint16_t port = 80) {
 // aus loop(): startet nach dem WLAN, übernimmt neue Einstellungen, legt alle 2 min den Status ab
 inline void schritt() {
   static uint32_t tSt0 = 0;
-  if (neu) { neu = false; stopp(); fehler[0] = 0; pausiert = false; rtcAbsturz = 0; tNaechst = millis() + 3000; }
+  if (neu) { neu = false; stopp(); fehler[0] = 0; pausiert = false; rtcAbsturz = 0; fehlversuche = 0; tNaechst = millis() + 3000; }
   // erst 20 s nach dem Start (Bluetooth ist dann aus, Webserver läuft)
   if (weg && cli) {                       // Verbindung verloren oder nicht zustande gekommen: sauber abbauen
     weg = false; esp_mqtt_client_destroy(cli); cli = nullptr; verbunden = false;
-    tNaechst = millis() + 15000;
+    if (fehlversuche < 8) fehlversuche++;
+    // 15 s, 30 s, 1 min, 2 min, dann alle 5 min
+    tNaechst = millis() + min(15000UL << (fehlversuche - 1), 300000UL);
   }
   bool bereit = c.an && c.host[0] && !pausiert && !(blockiert && blockiert());
   // sobald Bluetooth aus ist, einen großen Block sichern (der Speicher von Bluetooth ist dann frisch frei)
