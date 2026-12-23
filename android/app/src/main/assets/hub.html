@@ -210,8 +210,8 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .aqsp span{position:absolute;right:12px;bottom:6px;font-size:11px;color:rgba(255,255,255,.8);text-shadow:0 1px 3px #000}.aqname{z-index:1}.aqname b{text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .updc{border:1px solid rgba(60,200,255,.45)}.updh{display:flex;align-items:center;gap:12px}.updh svg{width:28px;height:28px;color:var(--acc);flex:0 0 auto}.updh div{flex:1}.updh small{display:block;font-size:12.5px}
 .updbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:10px 0 2px;overflow:hidden}.updbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-.aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:4px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
-.aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
+.aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:4px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;pointer-events:none}
+.aqbub:empty{display:none}.aqbub.one{justify-content:flex-end}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
 .bh{font-size:9.5px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:7px;padding:1px 6px;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .bq{display:flex;align-items:baseline;gap:3px;white-space:nowrap;background:rgba(3,14,24,.62);border:1px solid rgba(255,255,255,.13);border-radius:8px;padding:0 6px;font-size:9px;color:rgba(230,240,248,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .bq b{font-size:11px;font-weight:700;color:#fff}.bq small{font-size:8.5px;opacity:.8}.bq.lv0 b{color:var(--ok)}.bq.lv1 b{color:var(--warn)}.bq.lv2 b{color:var(--bad)}
@@ -893,9 +893,12 @@ function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.r
  const rm=rd.filter(d=>d.kind!='messgeraet');if(rm.length)grp(rm.length==1?rm[0].name:'ReefManager',rm);
  rd.filter(d=>d.kind=='messgeraet').forEach(d=>grp(d.name||'Reef Analyser',[d]));
  a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{G.push([2,`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div><div class="bq" id="ft-${ue(d.url)}" style="display:none"><b>–</b><small>°C Becher</small></div></div>`])});
- // Gerät mit den meisten Werten ganz rechts
+ // Reihenfolge nach Anzahl Werte, siehe bubSort()
  return G.map((g,i)=>[g[0],i,g[1]]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(g=>g[2]).join('')}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+// Gruppen nach Anzahl sichtbarer Werte ordnen: wenigste ganz links, meiste ganz rechts, dazwischen verteilt
+function bubSort(){document.querySelectorAll('.aqbub').forEach(b=>{const g=[...b.children];b.classList.toggle('one',g.length<2);
+ g.forEach((x,i)=>{const n=[...x.querySelectorAll('.bq')].filter(q=>q.style.display!='none').length;x.style.order=n*100+i})})}
 function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
 // ---- Verbindungsstatus: EINE Quelle für Kachel und Geräteseite.
 // Zählt nur echte Antworten (nie gespeicherte Daten). grün = Antwort jünger als 90 s, rot = 3 Fehlversuche in Folge, sonst gelb.
@@ -921,7 +924,7 @@ function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqIm
  ${aqWarn(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
  <div class="mtbox" id="mt-${a.id}"></div>${aqLight(a)}
  <div class="aqbtns"><button class="b aqmt" onclick="mtOpen('${a.id}')" aria-label="Wartung">${MTI}Wartung</button><button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button></div>
-</div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe oben rechts auf ☰ → „Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';
+</div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe oben rechts auf ☰ → „Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';bubSort();
  D.aqs.forEach(a=>{const im=lsg('ffAqImg_'+a.id);if(im)$(`.aqpic[data-a="${a.id}"]`).style.backgroundImage=`url(${im})`});hubLive();jbLive();mtDraw()}
 // Aquarium antippen: mit nur einem Automaten direkt dessen Steuerung, sonst bearbeiten
 function aqOpen(id){aqCtl(id)}
@@ -1305,7 +1308,7 @@ function hubLive(){hlTick();$('#clock').textContent=new Date().toLocaleTimeStrin
     fv.className='bq '+(r?(r.low?'lv2':pc<40?'lv1':'lv0'):'');fv.querySelector('b').textContent=pc==null?(d.url in D.status&&!D.status[d.url]?'off':'–'):pc+' %';fv.querySelector('small').textContent=r?'· '+f(r.remaining,0)+' ml':'Vorrat'}
    // Bechertemperatur: der Fühler, nach dem gekühlt wird (sonst Fühler 1)
    const ft=$('#ft-'+ue(d.url));if(ft){const s0=D.status[d.url],nt=s0&&s0.ntc&&s0.ntc[(s0.cool&&s0.cool.sensor)||0];
-    if(nt&&nt.t!=null&&isFinite(nt.t)){ft.style.display='';ft.querySelector('b').textContent=f(nt.t);ft.className='bq'+(s0.alarm?' lv2':'')}else ft.style.display='none'}
+    if(nt&&nt.t!=null&&isFinite(nt.t)){ft.style.display='';ft.querySelector('b').textContent=f(nt.t);ft.className='bq'+(s0.alarm?' lv2':'')}else ft.style.display='none';bubSort()}
    const hs=hlState(d.url);
    if(!(d.url in D.status)||(!D.status[d.url]&&hs!='bad')){e.innerHTML=`<i class="hd upd"></i>Wird aktualisiert …`;e.className='st warn';return}
    const s=D.status[d.url];if(!s||hs=='bad'){off=1;e.innerHTML=`<i class="hd bad"></i>`+escH(hlTxt(d.url));e.className='st bad';n2.textContent='';return}

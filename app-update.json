@@ -1,7 +1,7 @@
 {
- "code": 3,
- "name": "1.1.1",
- "notes": "Absturz nach App-Updates behoben, Fehlerbericht beim nächsten Start. Updates kommen jetzt direkt in der App. Neu: Bechertemperatur in der Frosty-Blase.",
+ "code": 4,
+ "name": "1.1.2",
+ "notes": "Blasen auf der Aquarium-Karte nach Anzahl der Werte verteilt: wenigste links, meiste rechts.",
  "apk": "Frostfutter-App.apk",
- "size": 3895891
+ "size": 3896051
 }
