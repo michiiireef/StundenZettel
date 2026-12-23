@@ -1221,6 +1221,9 @@ A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ct
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='ctl'||curTab=='hub')mgPrefetch();if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
 setInterval(()=>{if(!document.hidden&&curTab=='mg')mgLoad()},4000);
+// Nach unten ziehen (von der App ausgelöst): alles auf der aktuellen Seite neu abfragen
+window.ffRefresh=()=>{A.hubRefresh();A.reefRefresh();if(A.plugReadAll&&plList().length)A.plugReadAll();if(A.jebaoReadAll)A.jebaoReadAll();
+ if(curTab=='mg')mgLoad();else mgPrefetch();if(curTab=='mg'&&mTab=='kurve')mgCurve();if(curTab=='kh')khLoad();if(curTab=='pump'&&pU&&A.jebaoRead)A.jebaoRead(pU);toast('Wird aktualisiert …')};
 setInterval(()=>{if(!document.hidden&&curTab=='mg'&&mTab=='kurve'){const K=MK[mU+'/'+mKE];if(!K||K.zustand==1)mgCurve()}},5000);
 // Jebao-Pumpen: Übersicht alle 20 s, geöffnete Pumpe alle 6 s
 let jbT=0;if(A.jebaoReadAll){A.jebaoReadAll();setInterval(()=>{if(document.hidden)return;jbT++;if(curTab=='pump'&&pU)A.jebaoRead(pU);else if((curTab=='hub'&&jbT%3==0)||curTab=='ctl')A.jebaoReadAll()},6000)}

@@ -110,6 +110,7 @@ class MainActivity : Activity() {
         address = findViewById(R.id.address)
 
         initWebView()
+        setupPullRefresh()
 
         findViewById<Button>(R.id.connect).setOnClickListener { connectManual() }
         address.setOnEditorActionListener { _, id, _ ->
@@ -884,6 +885,51 @@ class MainActivity : Activity() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Nach unten ziehen zum Aktualisieren (oben auf der Seite): Aquarien-Seite fragt alle Geräte neu ab,
+     * Geräteseiten werden neu geladen. Ohne Zusatzbibliothek, die WebView bekommt die Berührungen weiter.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupPullRefresh() {
+        val root = web.parent as? android.widget.FrameLayout ?: return
+        val d = resources.displayMetrics.density
+        val ind = ProgressBar(this).apply { isIndeterminate = true; alpha = 0f; elevation = 8 * d; visibility = View.GONE }
+        root.addView(ind, android.widget.FrameLayout.LayoutParams((36 * d).toInt(), (36 * d).toInt(),
+            android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (56 * d).toInt() })
+        val schwelle = 120 * d
+        var y0 = -1f; var x0 = 0f; var zieht = false; var busy = false
+        fun weg() { ind.animate().alpha(0f).translationY(0f).setDuration(200).withEndAction { ind.visibility = View.GONE }.start() }
+        web.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { y0 = if (!busy && !web.canScrollVertically(-1)) e.y else -1f; x0 = e.x; zieht = false }
+                android.view.MotionEvent.ACTION_POINTER_DOWN -> { y0 = -1f; if (zieht) weg(); zieht = false }
+                android.view.MotionEvent.ACTION_MOVE -> if (y0 >= 0) {
+                    val dy = e.y - y0; val dx = kotlin.math.abs(e.x - x0)
+                    when {
+                        // lange gedrückt (Verschieben von Kacheln) oder seitlich (Schieberegler): kein Aktualisieren
+                        !zieht && (e.eventTime - e.downTime > 350 || dx > 24 * d) -> y0 = -1f
+                        dy < 0 || web.canScrollVertically(-1) -> { y0 = -1f; if (zieht) weg(); zieht = false }
+                        dy > 16 * d && dx < dy / 2 -> {
+                            zieht = true; ind.visibility = View.VISIBLE
+                            ind.alpha = minOf(1f, dy / schwelle); ind.translationY = minOf(dy, schwelle * 1.4f) * 0.5f
+                        }
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (zieht && e.actionMasked == android.view.MotionEvent.ACTION_UP && e.y - y0 >= schwelle) {
+                        busy = true
+                        ind.alpha = 1f
+                        if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) web.evaluateJavascript("window.ffRefresh&&ffRefresh()", null)
+                        else web.reload()
+                        ui.postDelayed({ busy = false; weg() }, 1200)
+                    } else if (zieht) weg()
+                    y0 = -1f; zieht = false
+                }
+            }
+            false
         }
     }
 
