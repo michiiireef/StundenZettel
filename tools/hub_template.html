@@ -28,6 +28,14 @@
 .aqspec{padding:4px 14px 6px}.aqspec .sph{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}.aqspec .sph b{color:var(--txt);font-weight:600}
 .aqspec .spec{display:block;width:100%;height:78px;margin-top:2px}.aqspec .spec text{font-size:9px;fill:var(--mut)}
 .aqspec .spch{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-top:2px}.aqspec .spch i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}.aqspec .spch b{color:var(--txt);font-weight:600}
+.aqpk{display:none;margin:0 0 4px 34px;border-left:2px solid rgba(255,255,255,.15)}.aqpk.open{display:block}.aqpk button{display:flex!important;justify-content:space-between;align-items:center;gap:10px;font-size:15px!important;padding:9px 12px!important}.aqpk small{color:var(--mut);font-size:12px}
+#aqPkB .pkc{margin-left:auto;transition:transform .2s}#aqPkB[aria-expanded=true] .pkc{transform:rotate(90deg)}
+.aqbub{position:absolute;top:12px;right:8px;left:8px;bottom:62px;overflow:hidden;display:flex;gap:5px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
+.aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:3px;align-items:stretch;pointer-events:auto}
+.bh{font-size:11px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:8px;padding:2px 8px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bq{display:flex;align-items:baseline;gap:4px;white-space:nowrap;background:rgba(3,14,24,.62);border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:1px 8px;font-size:10.5px;color:rgba(230,240,248,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bq b{font-size:13px;font-weight:700;color:#fff}.bq small{font-size:10px;opacity:.8}.bq.lv0 b{color:var(--ok)}.bq.lv1 b{color:var(--warn)}.bq.lv2 b{color:var(--bad)}
+.aqled{display:flex;align-items:center;gap:8px;padding:8px 14px 0;font-size:11.5px;color:var(--mut)}.aqled i{flex:1;height:5px;border-radius:3px}.aqled b{color:var(--txt);font-weight:600}
 .aqvals .lv0 b{color:var(--ok)}.aqvals .lv1 b{color:var(--warn)}.aqvals .lv2 b{color:var(--bad)}
 .aqlist{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
 .aqadd{display:block;width:100%;min-height:56px;margin-top:18px;border-style:dashed}.aqempty{color:var(--mut);text-align:center;padding:30px 10px;grid-column:1/-1}
@@ -135,6 +143,8 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div id="mShade" onclick="menu(0)"></div>
 <div id="menu" role="menu">
  <button onclick="menu(0);aqNew()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Aquarium anlegen</button>
+ <button onclick="aqChoose()" aria-expanded="false" id="aqPkB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Aquarium bearbeiten<span class="pkc">›</span></button>
+ <div id="aqPk" class="aqpk"></div>
  <button onclick="menu(0);A.hubDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Demo ansehen (ohne Gerät)</button>
  <button onclick="menu(0);A.widgetSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>Widget anpassen</button>
  <button onclick="menu(0);lookOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.6-.4-1-.1-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg>Darstellung (Farben)</button>
@@ -614,7 +624,9 @@ const ICON={frostfutter:'{{ICON_FF}}',plankton:'{{ICON_PL}}'};
 const AUTN={frostfutter:'Frostfutter-Automat',plankton:'Plankton-Automat'};
 
 let aqC=null;
-function menu(on){const o=on===undefined?!$('#menu').classList.contains('open'):!!on;$('#menu').classList.toggle('open',o);$('#mShade').classList.toggle('open',o)}
+function aqChoose(){const k=$('#aqPk'),o=!k.classList.contains('open');k.classList.toggle('open',o);$('#aqPkB').setAttribute('aria-expanded',o);
+ k.innerHTML=D.aqs.length?D.aqs.map(a=>`<button onclick="menu(0);aqEdit('${a.id}')">${escH(a.name||'Aquarium')}<small>${a.devs.length} Gerät${a.devs.length==1?'':'e'}</small></button>`).join(''):'<div class="mut" style="padding:8px 14px">Noch kein Aquarium angelegt.</div>'}
+function menu(on){if(!on){const k=$('#aqPk');if(k)k.classList.remove('open')}const o=on===undefined?!$('#menu').classList.contains('open'):!!on;$('#menu').classList.toggle('open',o);$('#mShade').classList.toggle('open',o)}
 const LKA=[['Blau','#35d6ff'],['Türkis','#3fe0c8'],['Grün','#5be38a'],['Gelb','#ffe14a'],['Gold','#e2b23a'],['Orange','#ff9a3c'],['Rot','#ff4d5a'],['Dunkelrot','#b8242f'],['Pink','#ff6fb5'],['Violett','#b28cff'],['Weiß','#ffffff']],
  LKT=[['Standard','#e8f6ff'],['Weiß','#ffffff'],['Creme','#fff3d6'],['Gelb','#fff07a'],['Gold','#f3cd6b'],['Hellgrau','#d6dde2']];
 let LK={};
@@ -677,18 +689,21 @@ function specSvg(led,id){const pk=led.pk||[],W=300,H=74,x0=380,x1=780,y=[];let m
  return `<svg viewBox="0 0 ${W} ${H+12}" preserveAspectRatio="none" class="spec"><defs><linearGradient id="sg${id}">${stops.join('')}</linearGradient></defs>`
   +`<path d="${line}L${W} ${H}L0 ${H}Z" fill="url(#sg${id})" opacity=".35"/><path d="${line}" fill="none" stroke="url(#sg${id})" stroke-width="2.2" stroke-linejoin="round"/>`
   +[400,500,600,700].map(l=>`<text x="${((l-x0)/(x1-x0)*W).toFixed(0)}" y="${H+11}" text-anchor="middle">${l}</text>`).join('')+`</svg>`}
-function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)).map((d,i)=>{const L=d.led,sv=specSvg(L,ue(a.id)+i);
- return `<div class="aqspec"><div class="sph"><span>${escH(d.name)}</span><b>${L.w!=null?escH(String(Math.round(L.w)))+' W':''}</b></div>${sv||'<div class="mut" style="padding:8px 0">Licht aus</div>'}
- <div class="spch">${(L.ch||[]).map(c=>`<span><i style="background:${escH(c.c)}"></i>${escH(c.n)} <b>${Math.round(c.b)} %</b></span>`).join('')}</div></div>`}).join('')}
+function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)).map(d=>{const L=d.led,ch=(L.ch||[]).filter(c=>c&&c.c),on=ch.some(c=>c.b>0.5);
+ const cs=ch.length?ch.map(c=>c.c):['#ff3b3b','#ffb000','#f5ff3b','#3bff7a','#3bd8ff','#5b6bff','#c53bff'];
+ const g=cs.length>1?`linear-gradient(90deg,${cs.map((c,i)=>c+' '+Math.round(i/(cs.length-1)*100)+'%').join(',')})`:cs[0];
+ return `<div class="aqled"><i style="background:${escH(g)};opacity:${on?1:.55}"></i><span>${escH(d.name)} <b>${on?(L.w!=null?escH(String(Math.round(L.w)))+' W':'an'):'aus'}</b></span></div>`}).join('')}
 // Messzeit kurz: heute nur Uhrzeit, sonst Datum
 function tsTxt(t){if(!t)return'';const d=new Date(t*1000),n=new Date(),p=x=>String(x).padStart(2,'0');return d.toDateString()==n.toDateString()?p(d.getHours())+':'+p(d.getMinutes()):p(d.getDate())+'.'+p(d.getMonth()+1)+'.'}
-function aqVals(a){const v={},src={},ord=['temp','kh','ca','mg','ph','po4'];let h='';
- // ein Messwert pro Art; ein echter Wert geht vor „–“ (z.B. KH vom Messgerät ohne Messung, KH-Fix mit Messung)
- ((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&a.devs.includes(d.url)).forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&(!v[x.k]||(typeof v[x.k].n!='number'&&typeof x.n=='number'))){v[x.k]=x;src[x.k]=d}}));
- ord.forEach(k=>{const x=v[k];if(!x)return;const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x),me=src[k].kind=='messgeraet',sm=(m[2]||'')+(x.ts?' · '+tsTxt(x.ts):'');
-  h+=`<div class="${lv>=0?'lv'+lv:''}"${me?` data-u="${escH(src[k].url)}" onclick="devTap(this.dataset.u)" style="cursor:pointer"`:''}><span>${escH(k=='temp'?'Temp.':x.l)}</span><b>${escH(m[1])}</b><small>${escH(sm)||'&nbsp;'}</small></div>`});
- // Füllstand der Futterautomaten (wird in hubLive aktualisiert)
- a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div id="fv-${ue(d.url)}"><span>${escH(d.name||'Automat')}</span><b>–</b><small>Vorrat</small></div>`});
+function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&a.devs.includes(d.url));let h='';
+ // eine Blasen-Gruppe je Gerät; alle ReefManager-Geräte zusammen in einer Gruppe, Messgeräte und Futterautomaten einzeln
+ const row=(x,dv)=>{const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x),me=dv&&dv.kind=='messgeraet';
+  return `<div class="bq${lv>=0?' lv'+lv:''}"${me?` data-u="${escH(dv.url)}" onclick="event.stopPropagation();devTap(this.dataset.u)"`:''}${x.ts?` title="${escH(tsTxt(x.ts))}"`:''}><small>${escH(x.k=='temp'?'':x.l)}</small><b>${escH(m[1])}</b><small>${escH(m[2]||'')}</small></div>`};
+ const grp=(name,list)=>{const v={},src={};list.forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&(!v[x.k]||(typeof v[x.k].n!='number'&&typeof x.n=='number'))){v[x.k]=x;src[x.k]=d}}));
+  const rs=ord.filter(k=>v[k]).map(k=>row(v[k],src[k])).join('');if(rs)h+=`<div class="bgp"><div class="bh">${escH(name)}</div>${rs}</div>`};
+ const rm=rd.filter(d=>d.kind!='messgeraet');if(rm.length)grp(rm.length==1?rm[0].name:'ReefManager',rm);
+ rd.filter(d=>d.kind=='messgeraet').forEach(d=>grp(d.name||'Reef Analyser',[d]));
+ a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div></div>`});
  return h}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
@@ -712,9 +727,9 @@ function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url),s
 const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
 
 function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
- return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
- <button class="kb aqkb" onclick="aqEdit('${a.id}')" title="Bearbeiten" aria-label="${escH(a.name)} bearbeiten">⋮</button><div class="aqvals">${aqVals(a)}</div>${aqWarn(a)}${aqLight(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
- <div class="mtbox" id="mt-${a.id}"></div>
+ return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqbub">${aqVals(a)}</div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
+ ${aqWarn(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
+ <div class="mtbox" id="mt-${a.id}"></div>${aqLight(a)}
  <div class="aqbtns"><button class="b aqmt" onclick="mtOpen('${a.id}')" aria-label="Wartung">${MTI}Wartung</button><button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button></div>
 </div>`}).join('')||'<div class="aqempty">Noch kein Aquarium angelegt.<br>Tippe oben rechts auf ☰ → „Aquarium anlegen“ und wähle danach die Geräte aus, die dazugehören.</div>';
  D.aqs.forEach(a=>{const im=lsg('ffAqImg_'+a.id);if(im)$(`.aqpic[data-a="${a.id}"]`).style.backgroundImage=`url(${im})`});hubLive();jbLive();mtDraw()}
@@ -1094,7 +1109,7 @@ function hlTick(){if(curTab=='mg')mgDot();if(curTab!='ctl')return;const a=D.aqs.
 function hubLive(){hlTick();$('#clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(curTab!='hub'&&curTab!='ctl')return;
  D.aqs.forEach(a=>{let al=0,lo=0,off=0;a.devs.map(dev).filter(isFF).forEach(d=>{const e=$('#ds-'+ue(d.url))||{},n2=$('#dn-'+ue(d.url))||{};
    const fv=$('#fv-'+ue(d.url));if(fv){const r=D.status[d.url]&&D.status[d.url].res,pc=r&&r.capacity>0?Math.round(Math.min(100,Math.max(0,r.remaining/r.capacity*100))):null;
-    fv.className=r?(r.low?'lv2':pc<40?'lv1':'lv0'):'';fv.querySelector('b').textContent=pc==null?(d.url in D.status&&!D.status[d.url]?'off':'–'):pc+' %';fv.querySelector('small').textContent=r?f(r.remaining,0)+' ml':'Vorrat'}
+    fv.className='bq '+(r?(r.low?'lv2':pc<40?'lv1':'lv0'):'');fv.querySelector('b').textContent=pc==null?(d.url in D.status&&!D.status[d.url]?'off':'–'):pc+' %';fv.querySelector('small').textContent=r?'· '+f(r.remaining,0)+' ml':'Vorrat'}
    const hs=hlState(d.url);
    if(!(d.url in D.status)||(!D.status[d.url]&&hs!='bad')){e.innerHTML=`<i class="hd upd"></i>Wird aktualisiert …`;e.className='st warn';return}
    const s=D.status[d.url];if(!s||hs=='bad'){off=1;e.innerHTML=`<i class="hd bad"></i>`+escH(hlTxt(d.url));e.className='st bad';n2.textContent='';return}
