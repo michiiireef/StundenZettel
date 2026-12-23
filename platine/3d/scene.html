@@ -1,0 +1,82 @@
+<!doctype html><html><body style="margin:0;background:#0e1620"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const P=new URLSearchParams(location.search),MODE=P.get('m')||'c70',W=+P.get('w')||1600,H=+P.get('h')||1200;
+const D=await (await fetch('fp.json')).json();
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x0e1620);{const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.55}
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.55,metalness:o.m??0,...(o.x||{})});
+const mat={blk:M(0x151515,{r:.6}),blk2:M(0x222222,{r:.45}),gold:M(0xd8b34a,{r:.3,m:.9}),tin:M(0xc9ccd0,{r:.25,m:.9}),wht:M(0xefe9dc,{r:.7}),
+ red:M(0xb3122a,{r:.5}),purple:M(0x5b2a86,{r:.5}),blue:M(0x1d4fa8,{r:.5}),alu:M(0xb8bfc8,{r:.35,m:.8}),beige:M(0xd9c39a,{r:.6}),
+ cap:M(0x1b2a4a,{r:.4}),capTop:M(0xa8adb3,{r:.3,m:.7}),yel:M(0xe2b21a,{r:.5}),orange:M(0xd8791a,{r:.5}),grn:M(0x31d65a,{r:.2,x:{transparent:true,opacity:.85,emissive:0x0a3a14}}),
+ esp:M(0x16181c,{r:.5}),can:M(0xcfd3d8,{r:.2,m:1}),pcbB:M(0x141a38,{r:.5}),jumper:M(0x101010,{r:.5}),wire:M(0x777777,{r:.3,m:.8})};
+const box=(g,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+const cyl=(g,r,h,x,y,z,m,seg=32)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.position.set(x,y+h/2,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+function hcyl(g,r,len,x,y,z,m){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24),m);o.rotation.z=Math.PI/2;o.position.set(x,y,z);o.castShadow=true;g.add(o);return o}
+function text(t,size,col='#fff',bg=null){const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,512,128)}x.fillStyle=col;x.font='bold 64px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,256,64);
+ const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const o=new THREE.Mesh(new THREE.PlaneGeometry(size*4,size),new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.8}));o.rotation.x=-Math.PI/2;return o}
+async function boardTex(n){const img=new Image();img.src=n+'_tex.svg';await img.decode();const k=24,c=document.createElement('canvas');c.width=70*k;c.height=100*k;const x=c.getContext('2d');
+ x.fillStyle='#15572f';x.fillRect(0,0,c.width,c.height);const [ox,oy]=D[n+'_off'],vb=D[n+'_vb'];x.drawImage(img,-ox*k,-oy*k,vb[2]*k,vb[3]*k);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+function shape70(){const s=new THREE.Shape(),r=3,w=70,h=100;s.moveTo(r,0);s.lineTo(w-r,0);s.quadraticCurveTo(w,0,w,r);s.lineTo(w,h-r);s.quadraticCurveTo(w,h,w-r,h);s.lineTo(r,h);s.quadraticCurveTo(0,h,0,h-r);s.lineTo(0,r);s.quadraticCurveTo(0,0,r,0);
+ for(const [hx,hy] of [[4.5,18.75],[65.5,18.75],[4.5,81.25],[65.5,81.25]]){const p=new THREE.Path();p.absarc(hx,hy,1.6,0,Math.PI*2,true);s.holes.push(p)}return s}
+async function board(n,y0,first){const g=new THREE.Group();g.position.y=y0;S.add(g);
+ const geo=new THREE.ExtrudeGeometry(shape70(),{depth:1.6,bevelEnabled:false});geo.rotateX(Math.PI/2);geo.translate(0,0,0); // y von 0 bis -1.6, z = Platinen-y
+ const tex=await boardTex(n);const uv=geo.attributes.uv,pos=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/70,1-pos.getZ(i)/100);
+ const top=M(0xffffff,{r:.45,x:{map:tex}}),side=M(0x1a4a2c,{r:.6});const pcb=new THREE.Mesh(geo,[top,side]);pcb.receiveShadow=true;pcb.castShadow=true;g.add(pcb);
+ for(const f of D[n]){const c=new THREE.Group();c.position.set(f.x,0,f.y);c.rotation.y=f.rot*Math.PI/180;g.add(c);
+  // Lötpads (verzinnt)
+  for(const p of f.pads){const lx=p[0]-f.x,ly=p[1]-f.y,t=f.rot*Math.PI/180,ax=lx*Math.cos(t)-ly*Math.sin(t),ay=lx*Math.sin(t)+ly*Math.cos(t);
+   if(!f.fp.startsWith('Mounting')){const o=new THREE.Mesh(new THREE.CylinderGeometry(p[2]/2,p[2]/2,.06,20),mat.tin);o.position.set(ax,.03,ay);c.add(o)}}
+  part(c,f,first)}
+ return g}
+function pads(f){const t=f.rot*Math.PI/180;return f.pads.map(p=>{const lx=p[0]-f.x,ly=p[1]-f.y;return [lx*Math.cos(t)-ly*Math.sin(t),lx*Math.sin(t)+ly*Math.cos(t)]})}
+function hdrPins(c,pp,h0,len){for(const [x,y] of pp)box(c,.64,len,.64,x,h0,y,mat.gold)}
+function part(c,f,first){const fp=f.fp,pp=pads(f),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),cx=(x0+x1)/2,cy=(y0+y1)/2;
+ if(fp.startsWith('JST_XH')){const w=x1-x0+4.9;const b=box(c,w,7,5.75,cx,0,.525,mat.wht);box(c,w-1.6,.1,4.2,cx,6.95,.5,M(0x8a8478));box(c,w-1.6,6.3,.4,cx,.7,-1.85,mat.wht);
+  hdrPins(c,pp,0,6.4);box(c,w*0.35,5.5,.6,cx,1.5,3.4,mat.wht);return}
+ if(fp.startsWith('Pololu')){for(const xx of [0,12.7]){box(c,2.54,8.5,20.4,xx,0,8.89,mat.blk);hdrPins(c,pp.filter(p=>Math.abs(p[0]-xx)<.1),8.5,2)}
+  box(c,15.24,1.6,20.32,6.35,9.2,8.89,mat.purple);box(c,5,0.9,6,6.35,10.8,8.89,mat.blk2);const hs=box(c,9,1.5,9,6.35,11.7,8.89,mat.alu);
+  for(let i=0;i<6;i++)box(c,.7,3,9,2.6+i*1.5,13.2,8.89,mat.alu);cyl(c,1.2,1.4,9.3,10.8,16,mat.alu,16);return}
+ if(fp=='ESP32_DevKit_30'){for(const xx of [0,22.86])box(c,2.54,8.5,38.2,xx,0,17.78,mat.blk);
+  box(c,28,1.6,53,12.7,8.5,18,mat.esp);box(c,18,3.1,25.5,12.7,10.1,-1.2,mat.can);box(c,18,.8,6,12.7,10.1,-11.5+4,mat.blk2);
+  const lb=text('ESP32-WROOM-32',3.2,'#333');lb.position.set(12.7,13.25,-1);lb.rotation.z=Math.PI/2;c.add(lb);
+  box(c,7.6,3,5.6,12.7,10.1,42.2,mat.tin);box(c,3,1.4,2.2,5,10.1,38,mat.blk2);box(c,3,1.4,2.2,20.4,10.1,38,mat.blk2);box(c,1,.6,1.6,8,10.1,32,M(0xff2020,{x:{emissive:0x880000}}));return}
+ if(fp.startsWith('PinSocket')){box(c,2.54,8.5,x1-x0+2.54,cx,0,cy,mat.blk);if(Math.abs(x1-x0)<1){/* senkrecht */}
+  hdrPins(c,pp,8.5,2.5);box(c,17.8,1.6,27.9,-7.6,11,cy+.2,mat.pcbB);box(c,3,0.9,3,-8,12.6,cy-4,mat.blk2);const t1=text('ADS1115',2.6,'#e8e8e8');t1.position.set(-9,12.65,cy+5);t1.rotation.z=Math.PI/2;c.add(t1);return}
+ if(fp.startsWith('PinHeader')){const w=x1-x0+2.54,d=y1-y0+2.54;box(c,w,2.5,d,cx,0,cy,mat.blk);hdrPins(c,pp,0,8.5);
+  if(fp.includes('2x08')&&first)for(let k=0;k<8;k++){const q=pp.slice(2*k,2*k+2);box(c,Math.abs(q[0][0]-q[1][0])+2.4,6,Math.abs(q[0][1]-q[1][1])+2.4,(q[0][0]+q[1][0])/2,2.5,(q[0][1]+q[1][1])/2,mat.jumper)}
+  if(fp.includes('1x03')&&f.ref.startsWith('JP')){box(c,Math.abs(pp[1][0]-pp[0][0])+2.4+(x1-x0<1?0:0),6,Math.abs(pp[1][1]-pp[0][1])+2.4,(pp[0][0]+pp[1][0])/2,2.5,(pp[0][1]+pp[1][1])/2,mat.jumper)}
+  if(fp.includes('2x03')){const q=[pp[0],pp[1]];box(c,Math.abs(q[0][0]-q[1][0])+2.4,6,Math.abs(q[0][1]-q[1][1])+2.4,(q[0][0]+q[1][0])/2,2.5,(q[0][1]+q[1][1])/2,mat.jumper)}
+  return}
+ if(fp.startsWith('CP_Radial')){const d=+fp.match(/D([\d.]+)mm/)[1],h=d<7?11:d<9?12:16;cyl(c,d/2,h-.6,cx,.4,cy,mat.cap);cyl(c,d/2-.15,.6,cx,h-.2,cy,mat.capTop);
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(d/2+.02,d/2+.02,h-1.2,24,1,true,Math.PI/2-.5,1),M(0xd9dde6));st.position.set(cx,h/2,cy);c.add(st);return}
+ if(fp.startsWith('C_Disc')){const o=cyl(c,2.5,2.5,cx,1.5,cy,mat.orange);o.rotation.x=Math.PI/2;o.position.y=4;return}
+ if(fp.startsWith('R_Axial')){hcyl(c,1.25,6.3,cx,1.6,cy,M(0x3d7fc4));for(const [i,col] of [[-2,0x8b4513],[-1,0x111111],[0,0xff8800],[1.6,0xd4af37]]){const b=hcyl(c,1.3,.5,cx+i,1.6,cy,M(col))}
+  box(c,x1-x0,.5,.5,cx,1.35,cy,mat.wire);return}
+ if(fp.startsWith('R_Array')){const w=x1-x0+2.6,d=y1-y0+2.6;box(c,Math.max(w,2.4),5,Math.max(d,2.4),cx,.6,cy,mat.blk);return}
+ if(fp.startsWith('DIP')){const n2=pp.length/2,len=(n2-1)*2.54;box(c,10,3,len+2.6,3.81,0,len/2,mat.blk2);box(c,6.4,3.3,len+1.3,3.81,3,len/2,mat.blk);
+  const dot=cyl(c,.6,.05,1.6,6.3,.8,mat.blk2);return}
+ if(fp.startsWith('Converter')){box(c,11.6,10.2,7.5,2.54,0,-1,mat.blk);const t1=text('TSR 2-2450',2,'#ddd');t1.position.set(2.54,10.25,-1);c.add(t1);return}
+ if(fp.startsWith('TO-220')){box(c,10,9,4.5,2.54,3,0,mat.blk);box(c,10,15,1.3,2.54,3,1.9,mat.alu);hdrPins(c,pp,0,3);return}
+ if(fp.startsWith('TO-92')){const o=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,5,24,1,false,0,Math.PI),mat.blk);o.position.set(2.54,4.5,0);c.add(o);hdrPins(c,pp,0,2.5);return}
+ if(fp.startsWith('D_DO-201')){cyl(c,2.65,9.5,pp[0][0],.3,pp[0][1],mat.blk);cyl(c,2.7,1.2,pp[0][0],8.2,pp[0][1],mat.capTop);return}
+ if(fp.startsWith('D_DO-41')){cyl(c,1.35,5.2,pp[0][0],.3,pp[0][1],mat.blk);cyl(c,1.4,.8,pp[0][0],4.3,pp[0][1],mat.capTop);return}
+ if(fp.startsWith('Fuse')){const o=box(c,7.4,8,3,cx,3,cy,mat.yel);return}
+ if(fp.startsWith('Buzzer')){cyl(c,6,9.5,cx,0,cy,mat.blk);cyl(c,1,.1,cx,9.5,cy,M(0x000000));return}
+ if(fp.startsWith('LED_D3')){cyl(c,1.5,3.5,cx,1,cy,mat.grn);const s=new THREE.Mesh(new THREE.SphereGeometry(1.5,16,8,0,Math.PI*2,0,Math.PI/2),mat.grn);s.position.set(cx,4.5,cy);c.add(s);return}
+ if(fp.startsWith('Mounting')){return}
+}
+S.add(new THREE.HemisphereLight(0xdfe8ff,0x20242a,1.1));
+const L=new THREE.DirectionalLight(0xffffff,2.2);L.position.set(-60,160,40);L.castShadow=true;L.shadow.mapSize.set(4096,4096);Object.assign(L.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:1,far:500});L.shadow.bias=-0.0004;L.target.position.set(35,0,50);S.add(L);S.add(L.target);
+const L2=new THREE.DirectionalLight(0x9fc4ff,.6);L2.position.set(120,60,-60);S.add(L2);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.ShadowMaterial({opacity:.35}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.7;floor.receiveShadow=true;
+const cam=new THREE.PerspectiveCamera(30,W/H,1,2000);
+if(MODE=='stack'){await board('d70',0,true);const g=await board('c70',32,false);
+ // Abstandsbolzen
+ for(const [hx,hy] of [[4.5,18.75],[65.5,18.75],[4.5,81.25],[65.5,81.25]]){const o=new THREE.Mesh(new THREE.CylinderGeometry(2.75,2.75,30.4,6),M(0xc8a24a,{r:.3,m:.9}));o.position.set(hx,15.2,hy);o.castShadow=true;S.add(o);
+  const o2=o.clone();o2.scale.y=.25;o2.position.y=-5.5;S.add(o2)}
+ floor.position.y=-9.5;S.add(floor);cam.position.set(-50,165,240);cam.lookAt(35,8,54)}
+else{await board(MODE,0,true);S.add(floor);const top=P.get('top');if(top){cam.position.set(35,230,52);cam.lookAt(35,0,50.01)}else{cam.position.set(-28,150,205);cam.lookAt(35,0,56)}}
+R.render(S,cam);window.DONE=1;
+</script></body></html>
