@@ -30,6 +30,8 @@
 .aqspec .spch{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-top:2px}.aqspec .spch i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}.aqspec .spch b{color:var(--txt);font-weight:600}
 .aqpk{display:none;margin:0 0 4px 34px;border-left:2px solid rgba(255,255,255,.15)}.aqpk.open{display:block}.aqpk button{display:flex!important;justify-content:space-between;align-items:center;gap:10px;font-size:15px!important;padding:9px 12px!important}.aqpk small{color:var(--mut);font-size:12px}
 #aqPkB .pkc{margin-left:auto;transition:transform .2s}#aqPkB[aria-expanded=true] .pkc{transform:rotate(90deg)}
+.aqsp{position:absolute;left:0;right:0;bottom:0;height:58%;pointer-events:none}.aqsp svg{display:block;width:100%;height:100%;overflow:visible}.aqsp text{display:none}
+.aqsp span{position:absolute;right:12px;bottom:6px;font-size:11px;color:rgba(255,255,255,.8);text-shadow:0 1px 3px #000}.aqname{z-index:1}.aqname b{text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .aqbub{position:absolute;top:12px;right:8px;left:8px;bottom:62px;overflow:hidden;display:flex;gap:5px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
 .aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:3px;align-items:stretch;pointer-events:auto}
 .bh{font-size:11px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:8px;padding:2px 8px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -689,7 +691,11 @@ function specSvg(led,id){const pk=led.pk||[],W=300,H=74,x0=380,x1=780,y=[];let m
  return `<svg viewBox="0 0 ${W} ${H+12}" preserveAspectRatio="none" class="spec"><defs><linearGradient id="sg${id}">${stops.join('')}</linearGradient></defs>`
   +`<path d="${line}L${W} ${H}L0 ${H}Z" fill="url(#sg${id})" opacity=".35"/><path d="${line}" fill="none" stroke="url(#sg${id})" stroke-width="2.2" stroke-linejoin="round"/>`
   +[400,500,600,700].map(l=>`<text x="${((l-x0)/(x1-x0)*W).toFixed(0)}" y="${H+11}" text-anchor="middle">${l}</text>`).join('')+`</svg>`}
-function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)).map(d=>{const L=d.led,ch=(L.ch||[]).filter(c=>c&&c.c),on=ch.some(c=>c.b>0.5);
+// LED an: Spektrum direkt im Aquarium-Bild (wie ReefManager); aus: bunter Streifen unter dem Bild
+const ledOn=L=>{const ch=(L.ch||[]).filter(c=>c&&c.c);return ch.length?ch.some(c=>c.b>0.5):(L.w>0)};
+function aqSpec(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)&&ledOn(d.led)).slice(0,1).map(d=>{const sv=specSvg(d.led,'p'+ue(a.id));
+ return sv?`<div class="aqsp">${sv}<span>${escH(d.name)}${d.led.w!=null?' · '+escH(String(Math.round(d.led.w)))+' W':''}</span></div>`:''}).join('')}
+function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&a.devs.includes(d.url)&&!(ledOn(d.led)&&specSvg(d.led,'x'))).map(d=>{const L=d.led,ch=(L.ch||[]).filter(c=>c&&c.c),on=ledOn(L);
  const cs=ch.length?ch.map(c=>c.c):['#ff3b3b','#ffb000','#f5ff3b','#3bff7a','#3bd8ff','#5b6bff','#c53bff'];
  const g=cs.length>1?`linear-gradient(90deg,${cs.map((c,i)=>c+' '+Math.round(i/(cs.length-1)*100)+'%').join(',')})`:cs[0];
  return `<div class="aqled"><i style="background:${escH(g)};opacity:${on?1:.55}"></i><span>${escH(d.name)} <b>${on?(L.w!=null?escH(String(Math.round(L.w)))+' W':'an'):'aus'}</b></span></div>`}).join('')}
@@ -727,7 +733,7 @@ function devSt(d){const r=((D.reef&&D.reef.devices)||[]).find(x=>x.url==d.url),s
 const ue=u=>String(u).replace(/[^a-zA-Z0-9]/g,'_');
 
 function hubDraw(){$('#aqList').innerHTML=D.aqs.map((a,i)=>{const im=lsg('ffAqImg_'+a.id),ds=a.devs.map(dev).filter(Boolean),ff=ds.filter(isFF),jb=ds.filter(isJB),rf=ds.filter(isRF);
- return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div><div class="aqbub">${aqVals(a)}</div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
+ return `<div class="aq"><div class="aqpic${im?' own':''}" data-a="${a.id}" onclick="aqOpen('${a.id}')">${im?'':aqScene(i)}<div class="aqshade"></div>${aqSpec(a)}<div class="aqbub">${aqVals(a)}</div><div class="aqname"><b>${escH(a.name||'Aquarium')}</b><span class="badge" id="ab-${a.id}" style="display:none"></span></div></div>
  ${aqWarn(a)}${aqVals(a)?'':`<div class="aqhint">${ds.length?'Keine Messwerte von den Geräten dieses Aquariums.':'Noch keine Geräte.'}</div>`}
  <div class="mtbox" id="mt-${a.id}"></div>${aqLight(a)}
  <div class="aqbtns"><button class="b aqmt" onclick="mtOpen('${a.id}')" aria-label="Wartung">${MTI}Wartung</button><button class="b p aqctl" onclick="aqCtl('${a.id}')">Steuerung${CHEV}</button></div>
