@@ -287,7 +287,7 @@ section .ptitle{display:flex;align-items:center;gap:8px;font-size:19px}section .
 .mgs.ok{color:var(--txt)}.mgs.ok i{background:rgba(80,220,140,.18);border-color:var(--ok);color:var(--ok)}.mgs.now{color:var(--acc);font-weight:650}.mgs.now i{border-color:var(--acc);background:rgba(53,214,255,.18);animation:mgp 1.2s ease-in-out infinite}@keyframes mgp{50%{box-shadow:0 0 0 6px rgba(53,214,255,0)}0%,100%{box-shadow:0 0 0 0 rgba(53,214,255,.45)}}
 .mgs small{display:block;font-weight:400;color:var(--mut)}
 .mgprog{margin-top:12px;padding:12px;border-radius:14px;background:rgba(53,214,255,.07);border:1px solid rgba(53,214,255,.25)}.mgprog .hd{display:flex;justify-content:space-between;align-items:baseline}.mgprog b{font-size:28px;color:var(--acc);font-variant-numeric:tabular-nums}.mgprog .hd span{color:var(--txt);font-size:14px}.mgprog .mgbar{height:10px;margin:8px 0 6px}.mgprog .mgbar i{transition:width .8s ease;background:linear-gradient(90deg,var(--acc2,#0aa6c9),var(--acc))}.mgprog small{color:var(--mut);font-size:12.5px}
-.mgld{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgld b{flex:1}.mgld select{flex:0 1 110px}.mgld input[type=color]{width:44px;height:38px;padding:2px;border-radius:10px;flex:0 0 auto}.mgld .b{flex:0 0 auto;padding:9px 12px}
+.mgld{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgld b{flex:1}.mgld select{flex:0 1 110px}.mgld input[type=color]{width:44px;height:38px;padding:2px;border-radius:10px;flex:0 0 auto}.mgld .b{flex:0 0 auto;padding:9px 12px}.mgld .mgln{width:66px;flex:0 0 66px;text-align:center;padding-left:4px;padding-right:4px}
 .mgvc{margin-top:10px}.mgvc .hd{display:flex;justify-content:space-between;align-items:baseline}.mgvc .hd b{font-size:15px}.mgvc .hd span{color:var(--mut);font-size:13px}.mgvc svg{display:block;width:100%;height:auto;margin-top:4px}.mgvc svg text{fill:var(--mut);font-size:10px}
 .mgzp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mgzp:first-child{border-top:0}.mgzp b{flex:0 0 34px}.mgzp .in{flex:0 1 120px}.mgzp small{flex:1;text-align:right;color:var(--mut);font-size:12.5px}
 .mgdc{margin:6px 0 10px;padding:12px 14px;border:1px solid rgba(94,234,212,.45);border-radius:14px;font-size:13.5px;line-height:1.45;color:var(--mut)}.mgdc b{color:var(--fg,#e6f4ff)}.mgdc ol{margin:6px 0 6px 18px;padding:0}.mgdc li{margin:3px 0}
@@ -634,10 +634,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut">Werden die Pumpen auch im Stillstand heiß oder lassen sie sich dann nicht von Hand drehen, sind die Treiber ständig eingeschaltet. Dann diesen Schalter umlegen. Danach müssen sich alle Pumpen im Stillstand von Hand drehen lassen und beim Kalibrierlauf darf nur die gewählte Pumpe laufen.</div>
   <div class="row"><label for="mEn">Treiber-Freigabe (EN) umgekehrt<small class="mut" style="display:block">aus = EN LOW schaltet ein (A4988, DRV8825, TMC2209)</small></label><input type="checkbox" id="mEn" onchange="mgCmd('enpol',0,+this.checked)"></div>
  </div>
- <div class="card" id="mLedC"><h2>LED-Panele</h2>
-  <div class="mut">Drei WS2812-Panele hintereinander an einer Datenleitung. Es leuchtet das Panel des Tests, der gerade gemessen wird.</div>
+ <div class="card" id="mLedC"><h2>LEDs</h2>
+  <div class="mut">WS2812-LEDs (z.B. zwei 8×8-Panele hintereinander, DOUT von Panel 1 an DIN von Panel 2) an einer Datenleitung. Für jeden Test stellst du ein, welche LEDs leuchten (von – bis, gezählt ab 1). Während einer Messung leuchtet der Bereich des laufenden Tests.</div>
   <div class="row"><label>Datenpin</label><select id="mLpin" style="flex:0 1 150px" onchange="mgCmd('ledpin',0,this.value)"></select></div>
-  <div class="row"><label>LEDs je Panel</label><div class="in"><input id="mLn" class="mgf" type="number" min="1" max="256"></div><button class="b" onclick="mgCmd('ledn',0,$('#mLn').value);mgClean('#mLn')">OK</button></div>
+  <div class="row"><label>LEDs gesamt<small class="mut" style="display:block">2 Panele 8×8 = 128</small></label><div class="in"><input id="mLn" class="mgf" type="number" min="1" max="512"></div><button class="b" onclick="mgCmd('ledn',0,$('#mLn').value);mgClean('#mLn')">OK</button></div>
   <div class="row"><label>Helligkeit <b id="mLhV"></b></label><input type="range" id="mLh" min="0" max="255" oninput="$('#mLhV').textContent=Math.round(this.value/2.55)+' %'" onchange="mgCmd('ledhell',0,this.value)"></div>
   <div class="row"><label for="mLan">Während der Messung leuchten</label><input type="checkbox" id="mLan" onchange="mgCmd('ledan',0,+this.checked)"></div>
   <div id="mLt"></div>
@@ -1134,12 +1134,15 @@ function mgMeSave(){const x={};['smin','smax','vorlauf','umschlag','puffer','ind
 function mgMeAll(){const x={};['probe','spuelv','spueln','misch','ruhe','pruehr'].forEach(k=>x[k]=String($('#mM'+k).value).replace(',','.'));mgCmd('mess',9,0,x);mgClean('#mMeC .mgf')}
 function mgZpSave(){if(!M||!M.zeitplan)return;N3.forEach((n,i)=>{const v=parseInt($('#mZ'+i).value)||0;if(v!=M.zeitplan[i])mgCmd('plan',i,v)});mgClean('#mZp .mgf');toast('Zeitpläne gesendet')}
 // ---- LED-Panele
+// Bereich senden (bei Änderung von „bis“ oder vor dem Test)
+function mgLedB(i,t){const v=+$('#mLv'+i).value,b=+$('#mLb'+i).value;if(!(v>=1&&b>=v)){toast('Bereich ungültig: von muss ≤ bis sein');return}
+ mgCmd('ledbereich',i,v,{b});mgClean('#mLv'+i);mgClean('#mLb'+i);if(t)setTimeout(()=>mgCmd('ledtest',i),400)}
 function mgLed(s){const c=$('#mLedC');if(!s.led){c.style.display='none';return}c.style.display='';const L=s.led,ps=$('#mLpin');
  if(!ps.options.length)ps.innerHTML='<option value="-1">aus</option>'+L.pins.map(p=>`<option value="${p}">GPIO ${p}</option>`).join('');
  if(document.activeElement!==ps)ps.value=L.pin;mgSet('#mLn',L.n);const h=$('#mLh');if(document.activeElement!==h){h.value=L.hell;$('#mLhV').textContent=Math.round(L.hell/2.55)+' %'}$('#mLan').checked=!!L.an;
- if(!$('#mLt').children.length)$('#mLt').innerHTML=N3.map((n,i)=>`<div class="mgld"><b>${n}</b><select id="mLp${i}" onchange="mgCmd('ledpanel',${i},this.value)"><option value="0">Panel 1</option><option value="1">Panel 2</option><option value="2">Panel 3</option></select><input type="color" id="mLc${i}" onchange="mgCmd('ledfarbe',${i},parseInt(this.value.slice(1),16))"><button class="b" onclick="mgCmd('ledtest',+$('#mLp${i}').value)">Test</button></div>`).join('');
- N3.forEach((n,i)=>{const p=$('#mLp'+i),cc=$('#mLc'+i);if(document.activeElement!==p)p.value=L.panel[i];if(document.activeElement!==cc)cc.value='#'+(L.farbe[i]>>>0).toString(16).padStart(6,'0')});
- $('#mLi').textContent=L.pin<0?'Aus. Erst den Datenpin wählen (GPIO 2, 16 oder 17; alle anderen Pins sind belegt).':`GPIO ${L.pin} · ${3*L.n} LEDs · `+(L.zeigt>=0?'leuchtet: Panel '+(L.zeigt+1):'gerade aus')+'. Netzteil passend wählen: je LED bis 60 mA bei voller Helligkeit.'}
+ if(!$('#mLt').children.length)$('#mLt').innerHTML=N3.map((n,i)=>`<div class="mgld"><b>${n}</b><input type="number" class="mgf mgln" id="mLv${i}" min="1" max="512" aria-label="${n} erste LED"><span class="mut">–</span><input type="number" class="mgf mgln" id="mLb${i}" min="1" max="512" aria-label="${n} letzte LED" onchange="mgLedB(${i})"><input type="color" id="mLc${i}" onchange="mgCmd('ledfarbe',${i},parseInt(this.value.slice(1),16))"><button class="b" onclick="mgLedB(${i},1)">Test</button></div>`).join('');
+ N3.forEach((n,i)=>{const cc=$('#mLc'+i);if(L.von){mgSet('#mLv'+i,L.von[i]);mgSet('#mLb'+i,L.bis[i])}if(document.activeElement!==cc)cc.value='#'+(L.farbe[i]>>>0).toString(16).padStart(6,'0')});
+ $('#mLi').textContent=L.pin<0?'Aus. Erst den Datenpin wählen (Platine: GPIO 2).':`GPIO ${L.pin} · ${L.n} LEDs · `+(L.zeigt>=0?'leuchtet: '+N3[L.zeigt]+' (LED '+L.von[L.zeigt]+'–'+L.bis[L.zeigt]+')':'gerade aus')+'. Netzteil passend wählen: je LED bis 60 mA bei voller Helligkeit.'}
 // ---- Verlauf: Werte vom Gerät, in der App gesammelt (bleiben auch nach einem Neustart des Geräts)
 let mVz=30;
 function mgVz(d){mVz=d;if(M)mgHist(M)}

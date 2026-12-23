@@ -197,9 +197,9 @@ static void sendeStatus() {
   }
   snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f}",
            mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b; fl();
-  snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"panel\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
+  snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"von\":[%u,%u,%u],\"bis\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
            leds::c.pin, leds::c.n, leds::c.hell, leds::c.an ? "true" : "false", leds::zeigt,
-           leds::c.panel[0], leds::c.panel[1], leds::c.panel[2],
+           leds::c.von[0], leds::c.von[1], leds::c.von[2], leds::c.bis[0], leds::c.bis[1], leds::c.bis[2],
            (unsigned long)leds::c.farbe[0], (unsigned long)leds::c.farbe[1], (unsigned long)leds::c.farbe[2]); j += b; fl();
   {                                       // System-Infos wie beim Futterautomaten
     static const char *RR[] = {"unbekannt","Einschalten","extern","Software (Neustart)","Absturz","Watchdog","Watchdog","Watchdog","Tiefschlaf","Brownout (Spannung zu niedrig)","SDIO"};
@@ -380,15 +380,18 @@ static void befehl() {
   }
   else if (c.startsWith("led")) {
     leds::Cfg x = leds::c;
-    if (c == "ledtest") { ok = id >= 0 && id <= 2 && leds::c.pin >= 0; if (ok) leds::test(id); }
+    if (c == "ledtest") { ok = tOk && leds::c.pin >= 0; if (ok) leds::test(id); }
     else {
       if (c == "ledpin") x.pin = (int8_t)w;
-      else if (c == "ledn") x.n = (uint16_t)w;
+      else if (c == "ledn") {
+        x.n = (uint16_t)w;
+        for (int i = 0; i < TESTS; i++) { if (x.bis[i] > x.n) x.bis[i] = x.n; if (x.von[i] > x.bis[i]) x.von[i] = x.bis[i]; }
+      }
       else if (c == "ledhell") x.hell = (uint8_t)constrain((int)w, 0, 255);
       else if (c == "ledan") x.an = w == 1;
-      else if (c == "ledpanel" && tOk) x.panel[id] = (uint8_t)w;
+      else if (c == "ledbereich" && tOk) { x.von[id] = (uint16_t)w; x.bis[id] = (uint16_t)web.arg("b").toInt(); }
       else if (c == "ledfarbe" && tOk) x.farbe[id] = (uint32_t)web.arg("w").toInt() & 0xFFFFFF;
-      ok = (c != "ledpanel" && c != "ledfarbe") || tOk;
+      ok = (c != "ledbereich" && c != "ledfarbe") || tOk;
       ok = ok && leds::gueltig(x) && w >= 0 - (c == "ledpin");
       if (ok) {
         if (x.pin != leds::c.pin || x.n != leds::c.n) leds::schreibe(-1);   // alte LEDs ausschalten
