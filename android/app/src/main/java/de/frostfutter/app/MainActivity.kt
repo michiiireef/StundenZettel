@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        ui.postDelayed({ if (!isFinishing) runCatching { showLastCrash() } }, 1500)
         window.statusBarColor = Color.parseColor("#020D16")
         window.navigationBarColor = Color.parseColor("#020D16")
         prefs = Prefs(this)
@@ -1106,6 +1107,21 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ Aquarien
+    /** Letzten Absturz (oder abgefangenen Fehler) einmal anzeigen, zum Weitergeben. */
+    private fun showLastCrash() {
+        val f = App.crashFile(this); if (!f.exists()) return
+        val txt = runCatching { f.readText() }.getOrDefault(""); f.delete()
+        if (txt.isBlank()) return
+        val caught = txt.contains("(abgefangen")
+        dialog().setTitle(if (caught) "Fehler abgefangen" else "Die App ist abgestürzt")
+            .setMessage((if (caught) "Ein Fehler im Hintergrund wurde abgefangen, die App lief weiter.\n\n" else "") + txt.take(1500))
+            .setPositiveButton("Bericht teilen") { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Frostfutter-App Fehlerbericht").putExtra(Intent.EXTRA_TEXT, txt), "Fehlerbericht teilen"))
+            }
+            .setNegativeButton("Schließen", null).show()
+    }
+
     private fun dialog() = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
 
     /** Neues Aquarium anlegen; danach gleich die Geräte auswählen. */

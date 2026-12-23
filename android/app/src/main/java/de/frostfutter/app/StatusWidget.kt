@@ -19,12 +19,13 @@ import kotlin.math.roundToInt
 class StatusWidget : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        renderAll(ctx)
+        // kommt u. a. direkt nach jedem App-Update: darf nie die App mitreißen
+        safe(ctx) { renderAll(ctx) }
         refreshAsync(ctx)
     }
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: android.os.Bundle) {
-        render(ctx, mgr, id)  // Größe geändert -> Hintergrund passend neu zeichnen
+        safe(ctx) { render(ctx, mgr, id) }  // Größe geändert -> Hintergrund passend neu zeichnen
     }
 
     override fun onEnabled(ctx: Context) = AlarmJob.reschedule(ctx)
@@ -34,7 +35,7 @@ class StatusWidget : AppWidgetProvider() {
         super.onReceive(ctx, intent)
         if (intent.action == ACTION_REFRESH) {
             Prefs(ctx).widgetBusy = true
-            renderAll(ctx)
+            safe(ctx) { renderAll(ctx) }
             refreshAsync(ctx)
         }
     }
@@ -42,7 +43,7 @@ class StatusWidget : AppWidgetProvider() {
     private fun refreshAsync(ctx: Context) {
         val pending = goAsync()
         Thread {
-            try { refresh(ctx.applicationContext, null) } finally { pending.finish() }
+            try { safe(ctx) { refresh(ctx.applicationContext, null) } } finally { pending.finish() }
         }.start()
     }
 
@@ -82,8 +83,17 @@ class StatusWidget : AppWidgetProvider() {
 
         fun renderAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            for (id in mgr.getAppWidgetIds(ComponentName(ctx, StatusWidget::class.java))) render(ctx, mgr, id)
+            for (id in mgr.getAppWidgetIds(ComponentName(ctx, StatusWidget::class.java))) {
+                try { render(ctx, mgr, id) } catch (e: Throwable) {
+                    App.write(ctx, "Widget $id", e, true)
+                    // Notlösung: ohne Bilder zeichnen (z. B. wenn das Widget-Bild zu groß war)
+                    runCatching { mgr.updateAppWidget(id, RemoteViews(ctx.packageName, R.layout.widget)) }
+                }
+            }
         }
+
+        /** Fehler protokollieren statt die App abstürzen zu lassen. */
+        fun safe(ctx: Context, f: () -> Unit) { try { f() } catch (e: Throwable) { runCatching { App.write(ctx, "Widget", e, true) } } }
 
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val v = RemoteViews(ctx.packageName, R.layout.widget)

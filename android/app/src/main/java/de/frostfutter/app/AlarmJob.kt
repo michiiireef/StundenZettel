@@ -21,7 +21,7 @@ class AlarmJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            runCatching {
+            try {
                 val net = if (android.os.Build.VERSION.SDK_INT >= 28) params.network else null
                 val url = Prefs(this).url
                 val s = url?.let { Net.statusRobust(this, it, net) }
@@ -33,7 +33,7 @@ class AlarmJob : JobService() {
                 if (Prefs(this).notify) checkReef(this, url)
                 // Bei Notfall schneller erneut prüfen
                 if (s?.optJSONObject("emerg")?.optBoolean("on") == true) scheduleQuick(this)
-            }
+            } catch (e: Throwable) { runCatching { App.write(this, "Hintergrundprüfung", e, true) } }
             jobFinished(params, false)
         }.start()
         return true
