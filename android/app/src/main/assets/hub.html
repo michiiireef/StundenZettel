@@ -877,16 +877,17 @@ function aqLight(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.led&&
  return `<div class="aqled"><i style="background:${escH(g)};opacity:${on?1:.55}"></i><span>${escH(d.name)} <b>${on?(L.w!=null?escH(String(Math.round(L.w)))+' W':'an'):'aus'}</b></span></div>`}).join('')}
 // Messzeit kurz: heute nur Uhrzeit, sonst Datum
 function tsTxt(t){if(!t)return'';const d=new Date(t*1000),n=new Date(),p=x=>String(x).padStart(2,'0');return d.toDateString()==n.toDateString()?p(d.getHours())+':'+p(d.getMinutes()):p(d.getDate())+'.'+p(d.getMonth()+1)+'.'}
-function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&a.devs.includes(d.url));let h='';
+function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&a.devs.includes(d.url));const G=[];
  // eine Blasen-Gruppe je Gerät; alle ReefManager-Geräte zusammen in einer Gruppe, Messgeräte und Futterautomaten einzeln
  const row=(x,dv)=>{const m=String(x.v).match(/^(\S+)\s*(.*)$/)||[0,x.v,''],lv=reefLv(x),me=dv&&dv.kind=='messgeraet';
   return `<div class="bq${lv>=0?' lv'+lv:''}"${me?` data-u="${escH(dv.url)}" onclick="event.stopPropagation();devTap(this.dataset.u)"`:''}${x.ts?` title="${escH(tsTxt(x.ts))}"`:''}><small>${escH(x.k=='temp'?'':x.l)}</small><b>${escH(m[1])}</b><small>${escH(m[2]||'')}</small></div>`};
  const grp=(name,list)=>{const v={},src={};list.forEach(d=>(d.items||[]).forEach(x=>{if(ord.includes(x.k)&&(!v[x.k]||(typeof v[x.k].n!='number'&&typeof x.n=='number'))){v[x.k]=x;src[x.k]=d}}));
-  const rs=ord.filter(k=>v[k]).map(k=>row(v[k],src[k])).join('');if(rs)h+=`<div class="bgp"><div class="bh">${escH(name)}</div>${rs}</div>`};
+  const ks=ord.filter(k=>v[k]);if(ks.length)G.push([ks.length,`<div class="bgp"><div class="bh">${escH(name)}</div>${ks.map(k=>row(v[k],src[k])).join('')}</div>`])};
  const rm=rd.filter(d=>d.kind!='messgeraet');if(rm.length)grp(rm.length==1?rm[0].name:'ReefManager',rm);
  rd.filter(d=>d.kind=='messgeraet').forEach(d=>grp(d.name||'Reef Analyser',[d]));
- a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{h+=`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div></div>`});
- return h}
+ a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{G.push([1,`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div></div>`])});
+ // Gerät mit den meisten Werten ganz rechts
+ return G.map((g,i)=>[g[0],i,g[1]]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(g=>g[2]).join('')}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
 // ---- Verbindungsstatus: EINE Quelle für Kachel und Geräteseite.
