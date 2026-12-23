@@ -1,0 +1,12 @@
+﻿Anzahl;Bauteil;Wert;Referenzen
+8;Elko 100 µF 25 V, D6,3 RM 2,5;100µF 25V;C1 C2 C3 C4 C5 C6 C7 C8
+1;Keramikkondensator 100 nF RM 5;100nF;C9
+4;Befestigungsloch M3;M3;H1 H2 H3 H4
+8;JST-XH Buchse 4-pol. stehend (B4B-XH-A);Motor;J1 J2 J3 J4 J5 J6 J7 J8
+1;Stiftleiste 2x10 RM 2,54 (für Flachbandkabel);Bus;J9
+1;Stiftleiste 2x8 + 8 Jumper (nur erste Treiberplatine);Freigabe Bus;JP1
+1;Stiftleiste 2x3 + Jumper (MCP-Adresse);Adresse;JP2
+1;Widerstandsnetzwerk 8x 10 kΩ SIP-9;10k;RN1
+1;Widerstandsnetzwerk 3x 10 kΩ SIP-4;10k;RN2
+8;2x Buchsenleiste 1x8 RM 2,54 für DRV8825-Modul;DRV8825;U1 U2 U3 U4 U5 U6 U7 U8
+1;MCP23017-E/SP (DIP-28) + IC-Fassung 28-pol. (nur Erweiterungsplatine);MCP23017-E/SP;U9

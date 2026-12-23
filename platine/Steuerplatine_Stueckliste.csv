@@ -1,0 +1,30 @@
+﻿Anzahl;Bauteil;Wert;Referenzen
+1;Aktiver Summer 5 V, 12 mm RM 7,6;Summer 5V;BZ1
+1;Elko 220 µF 25 V, D8 RM 3,5;220µF 25V;C1
+1;Elko 100 µF 25 V, D6,3 RM 2,5;100µF 25V;C2
+1;Keramikkondensator 100 nF RM 5;100nF;C3
+1;Elko 470 µF 10 V, D8 RM 3,5 (LED-Puffer);470µF 10V;C4
+1;Schottky-Diode 1N5822 (Verpolschutz, stehend);1N5822;D1
+1;LED 3 mm grün;grün;D2
+1;Schottky-Diode 1N5819 (Freilauf, stehend);1N5819;D3
+1;PTC-Sicherung 3 A (Bourns MF-RG300 o.ä.);PTC 3A;F1
+4;Befestigungsloch M3;M3;H1 H2 H3 H4
+1;JST-XH Buchse 2-pol. stehend (B2B-XH-A);12V;J1
+1;JST-XH Buchse 2-pol. stehend (B2B-XH-A);Rührer;J2
+1;Buchsenleiste 1x10 für ADS1115-Modul;ADS1115;J3
+1;Stiftleiste 2x10 RM 2,54 (für Flachbandkabel);Bus;J4
+1;JST-XH Buchse 3-pol. stehend (B3B-XH-A);LED;J5
+1;JST-XH Buchse 3-pol. stehend (B3B-XH-A);pH;J6
+1;JST-XH Buchse 4-pol. stehend (B4B-XH-A);AS7343;J7
+1;Stiftleiste 1x3 + Jumper (pH-Platine 3,3 V / 5 V);pH-Versorgung;JP1
+1;NPN-Transistor BC337 (C-B-E);BC337;Q1
+1;MOSFET IRLZ44N (Logic Level) TO-220;IRLZ44N;Q2
+2;Widerstand 1 kΩ;1k;R1 R3
+1;Widerstand 10 kΩ (Treiber aus beim Start);10k;R2
+2;Widerstand 10 kΩ;10k;R4 R6
+1;Widerstand 100 Ω;100;R5
+2;Widerstand 4,7 kΩ;4k7;R7 R8
+1;Widerstand 330 Ω;330;R9
+1;ESP32 DevKit V1 30 Pin + 2x Buchsenleiste 1x15;ESP32 DevKit V1 (30 Pin);U1
+1;DC/DC-Wandler TRACO TSR 2-2450 (5 V, 2 A);TSR 2-2450;U2
+1;74AHCT125 (DIP-14) + IC-Fassung 14-pol.;74AHCT125;U3
