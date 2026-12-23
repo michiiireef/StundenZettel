@@ -152,8 +152,6 @@ nav#tabs button.act .ic{background:rgba(53,214,255,.14);box-shadow:0 0 16px rgba
 .ledpv{display:block;width:100%;margin:10px 0 6px;border-radius:14px;background:#02080e;border:1px solid rgba(127,211,255,.12)}
 #bgimg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}#bgimg>div{position:absolute;inset:0}#bgimg>div:first-child{background:center/cover no-repeat;transform:scale(1.08)}
 .bgprev{height:130px;border-radius:14px;border:1px dashed rgba(127,211,255,.3);background:center/cover no-repeat rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;color:var(--mut);margin:4px 0 10px;overflow:hidden;position:relative}.bgprev.has{border-style:solid}.bgprev.has span{display:none}
-.rtile{cursor:pointer;flex-direction:column;align-items:flex-start;gap:2px}.rtile .v{font-size:20px}.rtile.al{border-color:var(--warn,#ffb347)}.rtile.off{opacity:.55}
-.rtile.lv0{border-color:rgba(63,224,160,.55)}.rtile.lv0 .v{color:var(--ok)}.rtile.lv1{border-color:var(--warn)}.rtile.lv1 .v{color:var(--warn)}.rtile.lv2{border-color:var(--bad);background:rgba(255,92,108,.12)}.rtile.lv2 .v{color:var(--bad)}
 .emerg{position:sticky;top:62px;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;background:rgba(255,40,60,.92);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;box-shadow:0 0 30px rgba(255,60,80,.6);animation:empulse 1s infinite alternate}.emerg b{display:block;font-size:16px}.emerg span{font-size:14px}.emerg .b{background:#fff;color:#b0001a;flex:0 0 auto;width:auto;padding:10px 14px}
 @keyframes empulse{from{box-shadow:0 0 10px rgba(255,60,80,.4)}to{box-shadow:0 0 34px rgba(255,60,80,.9)}}
 .rbar{margin:6px 0 4px;position:relative;padding-bottom:16px}.rseg{display:flex;height:10px;border-radius:6px;overflow:hidden}.rseg i{flex:1}.rseg .r{background:var(--bad)}.rseg .o{background:var(--warn)}.rseg .g{background:var(--ok)}.rlab span{position:absolute;top:13px;transform:translateX(-50%);font-size:11px;color:var(--mut)}
@@ -239,10 +237,6 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
   </div>
  </div>
 </div>
-<div class="card" id="reefCard" style="display:none">
- <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 13c-3.5 0-5.5-2.5-5.5-6.5M12 13c3.5 0 5.5-2.5 5.5-6.5M6.5 6.5V3.5M17.5 6.5V3.5M12 9V3"/></svg>Weitere Geräte <span class="badge" id="reefB"></span></h2>
- <div class="temps" id="reefT"></div>
- <div class="mut" id="reefS" style="margin-top:8px"></div>
 </div>
 <div class="card">
  <h2><svg class="ic"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 15 3s2 5-1 8"/><path d="M13.7 13c3 2.6 4.6 5.3 2.6 7.3s-4.6-2.6-3.3-6.3"/><path d="M10.3 13C6.4 14 3.6 13 3.6 10.2s4.5-2.5 6.7.8"/></svg>Antriebe<button class="kb" onclick="kbOpen(event,'drive')" title="Einstellungen" aria-label="Einstellungen">⋮</button></h2>
@@ -965,7 +959,7 @@ function collect(root){const o={};$$('[data-k]',root).forEach(e=>{const k=e.data
  setP(o,k,v)});return o}
 async function saveCfg(o){try{const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw 0;setTimeout(loadCfg,700)}catch(e){toast('Speichern fehlgeschlagen')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const root=b.closest('.card');saveCfg(collect(root))});
-async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill();rangeBars();if(typeof reefLast!='undefined'&&reefLast)reefUpdate(reefLast)}catch(e){setTimeout(loadCfg,2000)}}
+async function loadCfg(){try{const r=await fetch('/api/config');C=await r.json();fill();rangeBars()}catch(e){setTimeout(loadCfg,2000)}}
 
 // ---------------------------------------------------------------- Aktionen
 const radio=n=>+($(`input[name=${n}]:checked`).value);
@@ -1197,22 +1191,9 @@ function bgPick(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;c
 // Erst die Seite zeigen, dann das (große) eigene Hintergrundbild laden
 bgApply(false);requestAnimationFrame(()=>setTimeout(()=>bgApply(),20));
 if(window.FrostfutterApp&&FrostfutterApp.widgetSettings)$('#appCard').style.display='';
-// ---- Weitere Geräte (ReefManager/MultiMate), Werte liefert die App
-const RA=(window.FrostfutterApp&&FrostfutterApp.reef)?FrostfutterApp:window.ffReefDemo;
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-let reefLast=null;
-function reefUpdate(j){reefLast=j;const a=((j&&j.devices)||[]).filter(d=>!CTX||!CTX.reef||CTX.reef.includes(d.url));$('#reefCard').style.display=a.length?'':'none';if(!a.length)return;let h='',w=0;
- a.forEach(d=>{const it=d.ok?(d.items&&d.items.length?d.items:[{l:'Weboberfläche',v:'öffnen'}]):[{l:'',v:'offline'}];
-  it.forEach(x=>{const lv=reefLv(x);if(x.warn||lv>0)w++;h+=`<div class="temp rtile${x.warn?' al':''}${lv>=0?' lv'+lv:''}${d.ok?'':' off'}" data-u="${escH(d.url)}" onclick="reefOpen(this.dataset.u)"><div class="mut">${escH(d.name)}${x.l?' · '+escH(x.l):''}</div><div class="v">${escH(x.v)}${x.warn?' ⚠':''}</div></div>`})});
- $('#reefT').innerHTML=h;$('#reefB').textContent=w?'prüfen':'';$('#reefB').className='badge'+(w?' warn':'');
- $('#reefS').textContent=j.time?'Stand '+new Date(j.time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' · Antippen öffnet die Weboberfläche':''}
-// Farbstufe: -1 neutral, 0 grün, 1 orange, 2 rot (Grenzen aus der Konfiguration)
-function reefLv(x){const g=typeof C!='undefined'&&C&&C.range;if(!g||typeof x.n!='number')return -1;const p=x.k=='kh'?'kh':x.k=='po4'?'po':x.k=='ph'?'ph':null;if(!p||g[p+'L']==null)return -1;
- const n=x.n;if(n<g[p+'RL']||n>g[p+'RH'])return 2;if(n<g[p+'L']||n>g[p+'H'])return 1;return 0}
 function rangeBars(){const fm=v=>String(v).replace('.',',');['kh','po','ph'].forEach(p=>{const el=$('#rbar-'+p);if(!el)return;const v=['RL','L','H','RH'].map(k=>$(`[data-k="range.${p}${k}"]`).value);
  el.innerHTML='<div class="rseg"><i class="r"></i><i class="o"></i><i class="g"></i><i class="o"></i><i class="r"></i></div><div class="rlab">'+v.map((x,i)=>`<span style="left:${(i+1)*20}%">${fm(x)}</span>`).join('')+'</div>'})}
-function reefOpen(u){if(RA&&RA.openUrl)RA.openUrl(u)}
-if(RA){try{reefUpdate(JSON.parse(RA.reef()))}catch(e){}RA.reefRefresh();setInterval(()=>{if(!document.hidden)RA.reefRefresh()},60000)}
 
 if(window.FrostfutterApp&&FrostfutterApp.fwVersion&&FrostfutterApp.fwVersion()){$('#fwApp').style.display='';$('#fwAppTxt').innerHTML=`In der App enthalten: Firmware <b>${FrostfutterApp.fwVersion()}</b>`}
 
