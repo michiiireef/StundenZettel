@@ -1,0 +1,7 @@
+{
+ "code": 3,
+ "name": "1.1.1",
+ "notes": "Absturz nach App-Updates behoben, Fehlerbericht beim nächsten Start. Updates kommen jetzt direkt in der App. Neu: Bechertemperatur in der Frosty-Blase.",
+ "apk": "Frostfutter-App.apk",
+ "size": 3895891
+}
