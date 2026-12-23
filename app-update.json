@@ -1,7 +1,7 @@
 {
- "code": 4,
- "name": "1.1.2",
- "notes": "Blasen auf der Aquarium-Karte nach Anzahl der Werte verteilt: wenigste links, meiste rechts.",
+ "code": 5,
+ "name": "1.1.3",
+ "notes": "Blasen wieder direkt nebeneinander und etwas kleiner; Reihenfolge wechselt automatisch nach Anzahl der Werte (wenigste links, meiste rechts).",
  "apk": "Frostfutter-App.apk",
- "size": 3896051
+ "size": 3896059
 }

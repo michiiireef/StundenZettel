@@ -210,11 +210,11 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .aqsp span{position:absolute;right:12px;bottom:6px;font-size:11px;color:rgba(255,255,255,.8);text-shadow:0 1px 3px #000}.aqname{z-index:1}.aqname b{text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .updc{border:1px solid rgba(60,200,255,.45)}.updh{display:flex;align-items:center;gap:12px}.updh svg{width:28px;height:28px;color:var(--acc);flex:0 0 auto}.updh div{flex:1}.updh small{display:block;font-size:12.5px}
 .updbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:10px 0 2px;overflow:hidden}.updbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-.aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:4px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;pointer-events:none}
-.aqbub:empty{display:none}.aqbub.one{justify-content:flex-end}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
-.bh{font-size:9.5px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:7px;padding:1px 6px;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.bq{display:flex;align-items:baseline;gap:3px;white-space:nowrap;background:rgba(3,14,24,.62);border:1px solid rgba(255,255,255,.13);border-radius:8px;padding:0 6px;font-size:9px;color:rgba(230,240,248,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.bq b{font-size:11px;font-weight:700;color:#fff}.bq small{font-size:8.5px;opacity:.8}.bq.lv0 b{color:var(--ok)}.bq.lv1 b{color:var(--warn)}.bq.lv2 b{color:var(--bad)}
+.aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:3px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
+.aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
+.bh{font-size:8.5px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:6px;padding:0 5px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bq{display:flex;align-items:baseline;gap:3px;white-space:nowrap;background:rgba(3,14,24,.62);border:1px solid rgba(255,255,255,.13);border-radius:7px;padding:0 5px;font-size:8px;color:rgba(230,240,248,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bq b{font-size:10px;font-weight:700;color:#fff}.bq small{font-size:7.5px;opacity:.8}.bq.lv0 b{color:var(--ok)}.bq.lv1 b{color:var(--warn)}.bq.lv2 b{color:var(--bad)}
 .aqled{display:flex;align-items:center;gap:8px;padding:8px 14px 0;font-size:11.5px;color:var(--mut)}.aqled i{flex:1;height:5px;border-radius:3px}.aqled b{color:var(--txt);font-weight:600}
 .aqvals .lv0 b{color:var(--ok)}.aqvals .lv1 b{color:var(--warn)}.aqvals .lv2 b{color:var(--bad)}
 .aqlist{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
@@ -896,8 +896,8 @@ function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.r
  // Reihenfolge nach Anzahl Werte, siehe bubSort()
  return G.map((g,i)=>[g[0],i,g[1]]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(g=>g[2]).join('')}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
-// Gruppen nach Anzahl sichtbarer Werte ordnen: wenigste ganz links, meiste ganz rechts, dazwischen verteilt
-function bubSort(){document.querySelectorAll('.aqbub').forEach(b=>{const g=[...b.children];b.classList.toggle('one',g.length<2);
+// Gruppen direkt nebeneinander (rechtsbündig), nach Anzahl sichtbarer Werte: wenigste links, meiste ganz rechts; ändert sich live mit
+function bubSort(){document.querySelectorAll('.aqbub').forEach(b=>{const g=[...b.children];
  g.forEach((x,i)=>{const n=[...x.querySelectorAll('.bq')].filter(q=>q.style.display!='none').length;x.style.order=n*100+i})})}
 function aqWarn(a){return((D.reef&&D.reef.devices)||[]).filter(d=>d.ok&&d.tested!==false&&(d.alert||d.busy)&&a.devs.includes(d.url)).map(d=>`<div class="aqwarn${d.alert?'':' run'}" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${d.alert?'⚠ ':''}<b>${escH(d.name)}:</b> ${escH(d.alert||d.busy)}</div>`).join('')}
 // ---- Verbindungsstatus: EINE Quelle für Kachel und Geräteseite.
