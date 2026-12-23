@@ -500,6 +500,24 @@ class MainActivity : Activity() {
 
             private fun jsCall(fn: String, arg: String) = ui.post { web.evaluateJavascript("window.$fn&&$fn($arg)", null) }
 
+            // ---- App-Update (GitHub-Release)
+            @Volatile private var updUrl = ""
+            @android.webkit.JavascriptInterface
+            fun appUpdCheck() { io.execute { val r = AppUpdate.check(this@MainActivity); if (r.optBoolean("neu")) updUrl = r.optString("url"); jsCall("appUpd", r.toString()) } }
+            @android.webkit.JavascriptInterface
+            fun appUpdGet() {
+                val u = updUrl; if (u.isEmpty()) return
+                ui.post {
+                    if (!AppUpdate.canInstall(this@MainActivity)) { jsCall("appUpdProg", "-2"); return@post }
+                    Thread {
+                        try {
+                            AppUpdate.download(this@MainActivity, u) { p -> jsCall("appUpdProg", p.toString()) }
+                            jsCall("appUpdProg", "100"); ui.post { AppUpdate.install(this@MainActivity) }
+                        } catch (e: Exception) { jsCall("appUpdErr", org.json.JSONObject.quote(e.message ?: "Fehler")) }
+                    }.start()
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun jebaoScan() { io.execute { jsCall("jebaoFound", Jebao.discover(this@MainActivity).toString()) } }
 

@@ -208,6 +208,8 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 #aqPkB .pkc{margin-left:auto;transition:transform .2s}#aqPkB[aria-expanded=true] .pkc{transform:rotate(90deg)}
 .aqsp{position:absolute;left:0;right:0;bottom:0;height:58%;pointer-events:none}.aqsp svg{display:block;width:100%;height:100%;overflow:visible}.aqsp text{display:none}
 .aqsp span{position:absolute;right:12px;bottom:6px;font-size:11px;color:rgba(255,255,255,.8);text-shadow:0 1px 3px #000}.aqname{z-index:1}.aqname b{text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.updc{border:1px solid rgba(60,200,255,.45)}.updh{display:flex;align-items:center;gap:12px}.updh svg{width:28px;height:28px;color:var(--acc);flex:0 0 auto}.updh div{flex:1}.updh small{display:block;font-size:12.5px}
+.updbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:10px 0 2px;overflow:hidden}.updbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:4px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
 .aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
 .bh{font-size:9.5px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:7px;padding:1px 6px;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -323,6 +325,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <button onclick="menu(0);aqNew()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Aquarium anlegen</button>
  <button onclick="aqChoose()" aria-expanded="false" id="aqPkB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Aquarium bearbeiten<span class="pkc">›</span></button>
  <div id="aqPk" class="aqpk"></div>
+ <button onclick="menu(0);appUpdMan=1;A.appUpdCheck&&A.appUpdCheck();toast('Suche nach App-Update …')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Nach App-Update suchen<small class="mut" id="appVer" style="margin-left:auto;font-size:12px"></small></button>
  <button onclick="menu(0);A.hubDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Demo ansehen (ohne Gerät)</button>
  <button onclick="menu(0);A.widgetSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>Widget anpassen</button>
  <button onclick="menu(0);lookOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.6-.4-1-.1-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg>Darstellung (Farben)</button>
@@ -330,6 +333,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="row"><label for="ntf">Benachrichtigungen<small class="mut" style="display:block">Alarm, Kühlung, wenig Futter, Messwerte</small></label><input type="checkbox" id="ntf" onchange="A.hubNotify(this.checked)"></div>
 </div>
 <main>
+<div id="appUpd" class="card updc" style="display:none"><div class="updh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><div><b id="appUpdT">Neue App-Version</b><small id="appUpdS" class="mut"></small></div><button class="kb" onclick="$('#appUpd').style.display='none';lss('ffUpdSkip',String(appUpdV.code))" aria-label="Später">✕</button></div>
+ <div class="mut" id="appUpdN" style="white-space:pre-line;font-size:13px;margin:6px 0 0"></div>
+ <div class="updbar" id="appUpdB" style="display:none"><i id="appUpdBi"></i></div>
+ <div class="btns"><button class="b p" id="appUpdGo" onclick="appUpdGo()">Herunterladen und installieren</button></div></div>
 <section id="t-hub" class="act">
 <div class="aqlist" id="aqList"></div>
 </section>
@@ -1388,6 +1395,19 @@ function sure(b,fn){if(b._t){clearTimeout(b._t);b._t=0;fn();b.textContent=b._l;r
 
 load();try{D.reef=D.reef||null}catch(e){}
 show('hub');
+// ---- App-Update: beim Start und über das Menü prüfen
+let appUpdV={},appUpdMan=0;
+window.appUpd=r=>{appUpdV=r;const v=$('#appVer');if(v)v.textContent=r.installed?'v'+r.installed:'';
+ if(!r.neu){if(appUpdMan)toast(r.ok?'Die App ist aktuell (v'+r.installed+')':'Update-Prüfung fehlgeschlagen: '+(r.err||''));appUpdMan=0;return}
+ if(!appUpdMan&&lsg('ffUpdSkip')==String(r.code))return;appUpdMan=0;
+ $('#appUpdT').textContent='Neue App-Version: '+(r.name||r.code);$('#appUpdS').textContent='Installiert: v'+r.installed+(r.size?' · '+(r.size/1048576).toFixed(1)+' MB':'');
+ $('#appUpdN').textContent=(r.notes||'').slice(0,600);$('#appUpd').style.display=''};
+function appUpdGo(){$('#appUpdGo').disabled=true;$('#appUpdGo').textContent='Wird geladen …';$('#appUpdB').style.display='';A.appUpdGet()}
+window.appUpdProg=p=>{p=+p;if(p==-2){$('#appUpdGo').disabled=false;$('#appUpdGo').textContent='Herunterladen und installieren';$('#appUpdB').style.display='none';
+  toast('Bitte „Installation aus dieser Quelle zulassen“ einschalten, dann nochmal tippen');return}
+ if(p>=0)$('#appUpdBi').style.width=p+'%';if(p>=100){$('#appUpdGo').textContent='Installation wird geöffnet …';setTimeout(()=>{$('#appUpdGo').disabled=false;$('#appUpdGo').textContent='Nochmal installieren'},4000)}};
+window.appUpdErr=e=>{$('#appUpdGo').disabled=false;$('#appUpdGo').textContent='Erneut versuchen';$('#appUpdB').style.display='none';toast('Download fehlgeschlagen: '+e)};
+if(A.appUpdCheck)setTimeout(()=>A.appUpdCheck(),2500);
 A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='ctl'||curTab=='hub')mgPrefetch();if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
