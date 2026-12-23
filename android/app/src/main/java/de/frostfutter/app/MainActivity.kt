@@ -667,6 +667,16 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Einfache Abfrage am Messgerät (z.B. /api/ph für den Live-pH), Antwort an window.meterGet */
+            @android.webkit.JavascriptInterface
+            fun meterGet(url: String, path: String) {
+                if (!url.startsWith("http") || !path.startsWith("/api/") || path.contains("..")) return
+                io.execute {
+                    val d = Net.getJson(url, path, 4000)
+                    jsCall("meterGet", org.json.JSONObject().put("url", url).put("path", path).put("ok", d != null).apply { if (d != null) put("d", d) }.toString())
+                }
+            }
+
             /** Titrationskurve eines Tests (0 = KH, 1 = Ca, 2 = Mg) */
             @android.webkit.JavascriptInterface
             fun meterCurve(url: String, id: Int) {

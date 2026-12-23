@@ -4,6 +4,7 @@
 #include "netz.h"
 #include "firmware_update.h"
 #include "leds.h"
+#include "ph.h"
 
 static WebServer web(80);
 
@@ -217,7 +218,8 @@ static void sendeStatus() {
            (int)messTest, messTest >= 0 ? (unsigned long)((millis() - messT0) / 1000) : 0UL, (unsigned)planMaske, (unsigned)planFertig,
            planMaske ? (unsigned long)((millis() - planT0) / 1000) : 0UL); j += b; fl();
   for (int i = 0; i < 3; i++) { j += i ? ",[" : "["; for (int k = 0; k < 4; k++) { if (k) j += ','; j += dauer[i][k]; } j += ']'; }
-  j += "],\"verlauf\":[";
+  j += "],\"ph\":"; ph::json(j, false); fl();
+  j += ",\"verlauf\":[";
   for (int i = histN - 1, k = 0; i >= 0 && k < HISTORIE; i--, k++) {
     auto &h = hist[i % HISTORIE];
     snprintf(b, sizeof b, "%s[%u,%.2f,%lu]", k ? "," : "", h.test, h.wert, (unsigned long)h.zeit); j += b; fl();
@@ -245,6 +247,23 @@ static void befehl() {
     liveLed = w == 1; liveBis = millis() + (id == 1 ? 4000 : 0);
     if (liveAn || beauftrage(B_LIVE)) web.send(200, "text/plain", "ok");
     else web.send(409, "text/plain", "Geraet arbeitet gerade");
+    return;
+  }
+  // pH-Sonde: geht auch während einer Messung
+  if (c == "phan" || c == "phkanal" || c == "phkal" || c == "phreset" || c == "phoff" || c == "phtage") {
+    bool k = false;
+    if (c == "phan") { k = w == 0 || w == 1; if (k) { ph::c.an = w == 1; if (ph::c.an) ph::starten(); } }
+    else if (c == "phkanal") { k = w >= 0 && w <= 3; if (k) { ph::c.kanal = (uint8_t)w; ph::starten(); } }
+    else if (c == "phkal") {             // id = Punkt 0/1, w = pH der Pufferlösung; nimmt die aktuelle Spannung
+      k = (id == 0 || id == 1) && w >= 1 && w <= 13 && ph::da && isfinite(ph::mv);
+      if (k) { ph::Cfg x = ph::c; x.u[id] = ph::mv; x.p[id] = w; k = ph::gueltig(x) || id == 0;
+        if (k) { if (id == 1) { x.off = 0; time_t n = time(nullptr); if (n > 1700000000) x.kalZeit = (uint32_t)n; } ph::c = x; } }
+    }
+    else if (c == "phoff") { k = fabsf(w) <= 5; if (k) ph::c.off = w; }
+    else if (c == "phtage") { k = w >= 0 && w <= 365; if (k) ph::c.tage = (uint16_t)w; }
+    else { uint8_t an = ph::c.an, kn = ph::c.kanal; uint16_t tg = ph::c.tage; ph::standard(); ph::c.an = an; ph::c.kanal = kn; ph::c.tage = tg; k = true; }   // Kalibrierung zurück
+    if (k) ph::speichern();
+    web.send(k ? 200 : 400, "text/plain", k ? "ok" : "Eingabe ungueltig oder Sonde nicht bereit");
     return;
   }
   if (liveAn) {                                     // alles andere hat Vorrang vor dem Live-Bild
@@ -434,6 +453,7 @@ static void webStart() {
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", SEITE); });
   web.on("/api/status", HTTP_GET, sendeStatus);
   web.on("/api/kurve", HTTP_GET, sendeKurve);
+  web.on("/api/ph", HTTP_GET, [] { String j; j.reserve(web.hasArg("h") ? 1900 : 300); ph::json(j, web.hasArg("h")); web.send(200, "application/json", j); });
   web.on("/api/befehl", HTTP_POST, befehl);
   Serial.printf("Firmware %s %s\n", FW_VERSION, KENNUNG);
   static const char *kopf[] = { "Origin" };

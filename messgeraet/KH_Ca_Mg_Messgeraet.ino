@@ -10,6 +10,7 @@
 #include "ablauf.h"
 #include "web.h"
 #include "leds.h"
+#include "ph.h"
 
 void setup() {
   bool pumpenOk = pumpen::begin();          // zuerst: Motoren sicher aus
@@ -24,6 +25,7 @@ void setup() {
   if (!pumpenOk) fehler("Timer fuer Pumpen nicht verfuegbar");
   if (sensor.begin()) status("Bereit, Sensor %s", sensor.name);
   else fehler("Kein AS7341/AS7343 gefunden (SDA %d, SCL %d)", PIN_SDA, PIN_SCL);
+  ph::laden();
   xTaskCreatePinnedToCore(arbeitsTask, "messung", 8192, nullptr, 2, nullptr, 1);
   netz::start();
   webStart();
@@ -33,6 +35,7 @@ void loop() {
   web.handleClient();
   netz::schritt();
   leds::schritt();
+  ph::schritt();
   static uint32_t t = 0;
   if (millis() - t > 10000) {               // Automatik
     t = millis();

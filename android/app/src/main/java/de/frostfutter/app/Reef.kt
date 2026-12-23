@@ -115,6 +115,14 @@ object Reef {
             t.optLong("zeit").takeIf { it > 0 }?.let { o.put("ts", it) }
             items.put(o)
         }
+        val warn0 = ArrayList<String>()
+        // Becken-pH (ADS1115), live
+        s.optJSONObject("ph")?.let { ph ->
+            val v = ph.optDouble("v", Double.NaN)
+            if (ph.optBoolean("an") && ph.optBoolean("da") && v.isFinite())
+                items.put(JSONObject().put("l", "pH").put("k", "ph").put("warn", false).put("v", fmt(v, 2)).put("n", v))
+            if (ph.optBoolean("faellig")) warn0 += "pH-Sonde kalibrieren"
+        }
         out.put("tested", items.length() > 0)
         val warn = ArrayList<String>()
         s.optString("fehler").takeIf { it.isNotBlank() }?.let { warn += it }
@@ -138,6 +146,7 @@ object Reef {
             if (ab + abT > abMax) warn += "Abfall voll"
             else if (100 - ab / abMax * 100 < wp) warn += "Abfall fast voll"
         }
+        warn += warn0
         if (warn.isNotEmpty()) out.put("alert", warn.joinToString(" · "))
         if (s.optBoolean("laeuft")) out.put("busy", s.optString("status").ifBlank { "misst" })
         return out.put("ok", true).put("items", items)
