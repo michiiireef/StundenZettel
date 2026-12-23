@@ -709,7 +709,7 @@ function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.r
   const ks=ord.filter(k=>v[k]);if(ks.length)G.push([ks.length,`<div class="bgp"><div class="bh">${escH(name)}</div>${ks.map(k=>row(v[k],src[k])).join('')}</div>`])};
  const rm=rd.filter(d=>d.kind!='messgeraet');if(rm.length)grp(rm.length==1?rm[0].name:'ReefManager',rm);
  rd.filter(d=>d.kind=='messgeraet').forEach(d=>grp(d.name||'Reef Analyser',[d]));
- a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{G.push([1,`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div></div>`])});
+ a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{G.push([2,`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div><div class="bq" id="ft-${ue(d.url)}" style="display:none"><b>–</b><small>°C Becher</small></div></div>`])});
  // Gerät mit den meisten Werten ganz rechts
  return G.map((g,i)=>[g[0],i,g[1]]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(g=>g[2]).join('')}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
@@ -1120,6 +1120,9 @@ function hubLive(){hlTick();$('#clock').textContent=new Date().toLocaleTimeStrin
  D.aqs.forEach(a=>{let al=0,lo=0,off=0;a.devs.map(dev).filter(isFF).forEach(d=>{const e=$('#ds-'+ue(d.url))||{},n2=$('#dn-'+ue(d.url))||{};
    const fv=$('#fv-'+ue(d.url));if(fv){const r=D.status[d.url]&&D.status[d.url].res,pc=r&&r.capacity>0?Math.round(Math.min(100,Math.max(0,r.remaining/r.capacity*100))):null;
     fv.className='bq '+(r?(r.low?'lv2':pc<40?'lv1':'lv0'):'');fv.querySelector('b').textContent=pc==null?(d.url in D.status&&!D.status[d.url]?'off':'–'):pc+' %';fv.querySelector('small').textContent=r?'· '+f(r.remaining,0)+' ml':'Vorrat'}
+   // Bechertemperatur: der Fühler, nach dem gekühlt wird (sonst Fühler 1)
+   const ft=$('#ft-'+ue(d.url));if(ft){const s0=D.status[d.url],nt=s0&&s0.ntc&&s0.ntc[(s0.cool&&s0.cool.sensor)||0];
+    if(nt&&nt.t!=null&&isFinite(nt.t)){ft.style.display='';ft.querySelector('b').textContent=f(nt.t);ft.className='bq'+(s0.alarm?' lv2':'')}else ft.style.display='none'}
    const hs=hlState(d.url);
    if(!(d.url in D.status)||(!D.status[d.url]&&hs!='bad')){e.innerHTML=`<i class="hd upd"></i>Wird aktualisiert …`;e.className='st warn';return}
    const s=D.status[d.url];if(!s||hs=='bad'){off=1;e.innerHTML=`<i class="hd bad"></i>`+escH(hlTxt(d.url));e.className='st bad';n2.textContent='';return}
