@@ -1,6 +1,6 @@
 {
- "code": 3,
- "name": "1.2",
- "notes": "Einstellungen springen nicht mehr. Aquarium-Geräte kommen aus der Frostfutter-App.",
- "size": 17492847
+ "code": 4,
+ "name": "1.3",
+ "notes": "Klarer Hinweis, wenn du nicht im Heim-WLAN bist. Kein schwarzer Balken mehr oben.",
+ "size": 17495228
 }
