@@ -30,6 +30,11 @@ class Prefs(ctx: Context) {
         get() = p.getString("theme", "{}") ?: "{}"
         set(v) = p.edit().putString("theme", v).apply()
 
+    /** Verbindung zu Riffdeck (JSON: url, token, name, aq) */
+    var riffdeck: String
+        get() = p.getString("riffdeck", "{}") ?: "{}"
+        set(v) = p.edit().putString("riffdeck", v).apply()
+
     var notify: Boolean
         get() = p.getBoolean("notify", false)
         set(v) = p.edit().putBoolean("notify", v).apply()

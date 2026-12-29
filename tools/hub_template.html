@@ -140,6 +140,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #mBtn{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.02)),var(--glass2);border-color:rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.3)}
 #menu{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(6,24,36,.8);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border-color:rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.3)}
 .mtask,.mtrun{box-shadow:inset 0 1px 0 rgba(255,220,150,.15)}
+.mwaq{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.mwaq:empty{display:none}.mwg{border-top:1px solid rgba(255,255,255,.12);padding:4px 0}.mwg summary{cursor:pointer;font-weight:600;padding:9px 0}
+.mwf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:2px 0 10px}.mwf label{display:block;font-size:13px;min-width:0}.mwf .e{display:flex;align-items:center;gap:6px;margin-top:4px}.mwf .e input,.mwf .e select{min-width:0}.mwf .e input{flex:1;width:60px}.mwf .e select{flex:none;width:auto;max-width:92px;padding-left:6px;padding-right:4px;font-size:13px}.mwf .e span{font-size:13px;opacity:.8;white-space:nowrap}
+.mwt label{flex:none}.mwt input{flex:1;min-width:0;width:auto}.mwl{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}.mwl:first-child{border-top:0}.mwl small{opacity:.75;display:block}.mwl b{white-space:nowrap}
+.mwi{border-top:1px solid rgba(255,255,255,.12);padding:9px 0}.mwi.q{border-left:3px solid #ffb340;padding-left:9px}.mwi.off{opacity:.4}.mwi .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}.mwi .e{display:flex;gap:6px;margin-top:5px}.mwi .e input{flex:1;min-width:0;width:60px}.mwi .e select{width:auto;flex:none}.mwi button{flex:none}
 </style></head><body>
 <div id="bgimg" style="display:none"><div></div><div></div></div>
 {{SEA}}
@@ -147,6 +151,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div id="mShade" onclick="menu(0)"></div>
 <div id="menu" role="menu">
  <button onclick="menu(0);aqNew()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Aquarium anlegen</button>
+ <button onclick="menu(0);mwOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3"/><path d="M7.500 15h9"/></svg>Messwerte und ICP</button>
  <button onclick="aqChoose()" aria-expanded="false" id="aqPkB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Aquarium bearbeiten<span class="pkc">›</span></button>
  <div id="aqPk" class="aqpk"></div>
  <button onclick="menu(0);appUpdMan=1;A.appUpdCheck&&A.appUpdCheck();toast('Suche nach App-Update …')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Nach App-Update suchen<small class="mut" id="appVer" style="margin-left:auto;font-size:12px"></small></button>
@@ -516,6 +521,22 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="btns"><button class="b p" onclick="A.hubOpen(kU)">Weboberfläche öffnen</button><button class="b" onclick="khLoad()">Aktualisieren</button></div>
 </section>
 
+<section id="t-mw">
+<div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span>Messwerte</span></div>
+<div class="mwaq" id="mwAq"></div>
+<div class="card" id="mwIcpBox" style="display:none"></div>
+<div id="mwMain">
+<div class="card"><h2>Werte eintragen</h2><div class="mut">Trag nur ein, was du gemessen hast.</div><div id="mwForm"></div>
+ <div class="row mwt"><label for="mwTs">Zeitpunkt</label><input type="datetime-local" id="mwTs"></div>
+ <div class="btns"><button class="b p" onclick="mwSave()">Speichern</button></div></div>
+<div class="card"><h2>ICP-Bericht einlesen</h2><div class="mut" id="mwIcpT"></div>
+ <div class="btns"><button class="b p" onclick="mwIcpPick('mwPdf')">PDF wählen</button><button class="b" onclick="mwIcpPick('mwImg')">Foto wählen</button></div>
+ <input type="file" id="mwPdf" accept="application/pdf" hidden onchange="mwIcpRead(this)"><input type="file" id="mwImg" accept="image/*" hidden onchange="mwIcpRead(this)"></div>
+<div class="card"><h2>Letzte Werte</h2><div id="mwLast"></div></div>
+<div class="card" id="mwRd"></div>
+</div>
+</section>
+
 <section id="t-pump">
 <div class="ptitle"><button class="hback" onclick="show('hub')" aria-label="Zurück">‹</button><span id="pTitle">Pumpe</span></div>
 <div class="grid">
@@ -673,7 +694,7 @@ bgApply(false);requestAnimationFrame(()=>setTimeout(()=>bgApply(),20));
 function lookSet(k,v){LK[k]=v;if(k=='acc'&&v=='#35d6ff'||k=='txt'&&v=='#e8f6ff'||v===false)delete LK[k];ffTheme(LK);A.themeSet(JSON.stringify(LK));lookDraw()}
 function lookReset(){LK={};ffTheme(LK);A.themeSet('{}');lookDraw();toast('Standardfarben wiederhergestellt')}
 function recOpen(){const l=D.devices.filter(isRF);$('#recList').innerHTML=l.length?l.map(d=>`<button class="au" onclick="A.recordDevice('${escH(d.url)}')"><div><b>${escH(d.name)}</b><span class="st">${escH(d.url.replace('http://',''))}</span></div>${CHEV}</button>`).join(''):'<div class="card mut">Noch keine fremden Geräte (z.B. ReefManager) hinzugefügt.</div>';show('rec')}
-function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='led'?'LED':t=='kh'||t=='mg'?'Übersicht':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
+function show(t){menu(0);curTab=t;$$('section').forEach(x=>x.classList.toggle('act',x.id=='t-'+t));$('#devName').textContent=t=='aq'?'Aquarium':t=='pump'?'Jebao-Pumpe':t=='led'?'LED':t=='kh'||t=='mg'?'Übersicht':t=='plugs'?'Steckdosen':t=='ctl'?'Steuerung':t=='mw'?'Messwerte':t=='look'?'Darstellung':t=='rec'?'Gerät untersuchen':'Meine Aquarien';if(t=='ctl')ctlDraw();if(t=='hub')hubDraw();scrollTo(0,0)}
 window.hubBack=()=>{if(curTab=='mg'&&mTab!='menu'){mgTab('menu');return 1}if($('#menu').classList.contains('open')){menu(0);return 1}if($('#mRefD').classList.contains('open')){mgRefZu();return 1}if((curTab=='pump'||curTab=='led'||curTab=='kh'||curTab=='mg')&&aqC){show('ctl');return 1}if(curTab=='plugs'){plBack();return 1}if(curTab!='hub'){show('hub');return 1}return 0};
 
 // Farbbereiche wie in der Steuerung (Grenzen aus der Konfiguration des Automaten)
@@ -717,6 +738,7 @@ function aqVals(a){const ord=['temp','kh','ca','mg','ph','po4'],rd=((D.reef&&D.r
  const rm=rd.filter(d=>d.kind!='messgeraet');if(rm.length)grp(rm.length==1?rm[0].name:'ReefManager',rm);
  rd.filter(d=>d.kind=='messgeraet').forEach(d=>grp(d.name||'Reef Analyser',[d]));
  a.devs.map(dev).filter(d=>d&&isFF(d)).forEach(d=>{G.push([2,`<div class="bgp"><div class="bh">${escH(d.name||'Automat')}</div><div class="bq" id="fv-${ue(d.url)}"><b>–</b><small>Vorrat</small></div><div class="bq" id="ft-${ue(d.url)}" style="display:none"><b>–</b><small>°C Becher</small></div></div>`])});
+ const mb=mwBub(a,new Set(rd.flatMap(d=>(d.items||[]).filter(x=>ord.includes(x.k)).map(x=>x.k))));if(mb)G.push(mb);
  // Reihenfolge nach Anzahl Werte, siehe bubSort()
  return G.map((g,i)=>[g[0],i,g[1]]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(g=>g[2]).join('')}
 const CHEV='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
@@ -760,6 +782,7 @@ function ctlDraw(){if($('#cDevs').classList.contains('sorting'))return;const a=D
  ff.forEach(d=>P(d.url,`<button class="au" data-u="${escH(d.url)}" onclick="A.hubOpen(this.dataset.u)"><img src="${ICON[typ(d)]}" alt=""><div><b>${escH(d.name)}</b><span class="st" id="ds-${ue(d.url)}"></span><span class="st" id="dn-${ue(d.url)}"></span></div>${CHEV}</button>`));
  jb.forEach(d=>P(d.url,`<button class="au jb" data-u="${escH(d.url)}" onclick="pumpOpen(this.dataset.u)"><div class="pi">${PUMPI}</div><div><b>${escH(d.name)}</b><span class="st" id="js-${ue(d.url)}">wird abgefragt …</span></div>${CHEV}</button>`));
  P('plugs',`<button class="au pl" onclick="plugsOpen()"><div class="pi">${PLUGI}</div><div><b>Steckdosen</b><span class="st" id="plSumT"></span></div>${CHEV}</button>`);
+ P('mw',`<button class="au" onclick="mwOpen(aqC)"><div class="pi" style="background:linear-gradient(160deg,#1f7a6a,#0b2f38);color:#b8ffe9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.400a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.500 15h9"/></svg></div><div><b>Messwerte und ICP</b><span class="st">Eintragen und einlesen</span></div>${CHEV}</button>`);
  rf.forEach(d=>P(d.url,`<button class="au" data-u="${escH(d.url)}" onclick="devTap(this.dataset.u)">${isMG(d)?`<div class="pi mgi">${MGI}</div>`:isRM(d)?`<img class="rm" src="${ICON_RM}" alt="">`:`<div class="pi" style="background:linear-gradient(160deg,#5a3a7a,#2a1840);color:#f0c8ff">${REEFI}</div>`}<div><b>${escH(d.name)}</b>${devSt(d)}</div>${CHEV}</button>`));
  // eigene Reihenfolge (lange drücken und ziehen), neue Geräte hinten
  const o=a.order||[],ix=k=>{const i=o.indexOf(k);return i<0?1e4:i};it.forEach((x,i)=>x.push(i));it.sort((x,y)=>ix(x[0])-ix(y[0])||x[2]-y[2]);
@@ -1219,6 +1242,72 @@ function aqPick(inp){const fl=inp.files&&inp.files[0],id=aqE;inp.value='';if(!fl
  img.onerror=()=>toast('Bild konnte nicht geladen werden');img.src=URL.createObjectURL(fl)}
 // Löschen erst beim zweiten Tippen
 function sure(b,fn){if(b._t){clearTimeout(b._t);b._t=0;fn();b.textContent=b._l;return}b._l=b.textContent;b.textContent='Wirklich?';b._t=setTimeout(()=>{b._t=0;b.textContent=b._l},3000)}
+
+// ---------------------------------------------------------------- Messwerte von Hand, ICP und Riffdeck
+let MWC={"groups":{"basis":"Grundwerte","naehr":"Nährstoffe","makro":"Mengenelemente","spur":"Spurenelemente","schad":"Schadstoffe","extra":"Weitere"},"items":[{"k":"temp","g":"basis","n":"Temperatur","s":"","u":["°C"],"d":1},{"k":"ph","g":"basis","n":"pH","s":"","u":[""],"d":2},{"k":"kh","g":"basis","n":"KH","s":"","u":["dKH","meq/l","mmol/l","mg/l CaCO₃"],"d":1},{"k":"sal","g":"basis","n":"Salinität","s":"","u":["‰","PSU","ppt"],"d":1},{"k":"dichte","g":"basis","n":"Dichte","s":"","u":["g/cm³"],"d":4},{"k":"leit","g":"basis","n":"Leitwert","s":"","u":["mS/cm","µS/cm"],"d":1},{"k":"redox","g":"basis","n":"Redox","s":"","u":["mV"],"d":0},{"k":"o2","g":"basis","n":"Sauerstoff","s":"O₂","u":["mg/l","ng/l","µg/l","g/l"],"d":1},{"k":"co2","g":"basis","n":"Kohlendioxid","s":"CO₂","u":["mg/l","ng/l","µg/l","g/l"],"d":1},{"k":"no3","g":"naehr","n":"Nitrat","s":"NO₃","u":["mg/l","ng/l","µg/l","g/l"],"d":1},{"k":"po4","g":"naehr","n":"Phosphat","s":"PO₄","u":["mg/l","ng/l","µg/l","g/l"],"d":3},{"k":"no2","g":"naehr","n":"Nitrit","s":"NO₂","u":["mg/l","ng/l","µg/l","g/l"],"d":3},{"k":"nh4","g":"naehr","n":"Ammonium","s":"NH₄","u":["mg/l","ng/l","µg/l","g/l"],"d":3},{"k":"nh3","g":"naehr","n":"Ammoniak","s":"NH₃","u":["mg/l","ng/l","µg/l","g/l"],"d":3},{"k":"p","g":"naehr","n":"Phosphor","s":"P","u":["µg/l","ng/l","mg/l","g/l"],"d":1},{"k":"si","g":"naehr","n":"Silizium","s":"Si","u":["µg/l","ng/l","mg/l","g/l"],"d":0},{"k":"sio2","g":"naehr","n":"Silikat","s":"SiO₂","u":["mg/l","ng/l","µg/l","g/l"],"d":2},{"k":"toc","g":"naehr","n":"Organischer Kohlenstoff","s":"TOC","u":["mg/l","ng/l","µg/l","g/l"],"d":2},{"k":"ca","g":"makro","n":"Calcium","s":"Ca","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"mg","g":"makro","n":"Magnesium","s":"Mg","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"k","g":"makro","n":"Kalium","s":"K","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"na","g":"makro","n":"Natrium","s":"Na","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"cl","g":"makro","n":"Chlorid","s":"Cl","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"s","g":"makro","n":"Schwefel","s":"S","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"so4","g":"makro","n":"Sulfat","s":"SO₄","u":["mg/l","ng/l","µg/l","g/l"],"d":0},{"k":"br","g":"makro","n":"Brom","s":"Br","u":["mg/l","ng/l","µg/l","g/l"],"d":1},{"k":"b","g":"makro","n":"Bor","s":"B","u":["mg/l","ng/l","µg/l","g/l"],"d":2},{"k":"sr","g":"makro","n":"Strontium","s":"Sr","u":["mg/l","ng/l","µg/l","g/l"],"d":2},{"k":"f","g":"makro","n":"Fluorid","s":"F","u":["mg/l","ng/l","µg/l","g/l"],"d":2},{"k":"i","g":"spur","n":"Jod","s":"I","u":["µg/l","ng/l","mg/l","g/l"],"d":1},{"k":"li","g":"spur","n":"Lithium","s":"Li","u":["µg/l","ng/l","mg/l","g/l"],"d":0},{"k":"ba","g":"spur","n":"Barium","s":"Ba","u":["µg/l","ng/l","mg/l","g/l"],"d":1},{"k":"mo","g":"spur","n":"Molybdän","s":"Mo","u":["µg/l","ng/l","mg/l","g/l"],"d":1},{"k":"fe","g":"spur","n":"Eisen","s":"Fe","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"mn","g":"spur","n":"Mangan","s":"Mn","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"zn","g":"spur","n":"Zink","s":"Zn","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"ni","g":"spur","n":"Nickel","s":"Ni","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"v","g":"spur","n":"Vanadium","s":"V","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"co","g":"spur","n":"Kobalt","s":"Co","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"cr","g":"spur","n":"Chrom","s":"Cr","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"cu","g":"spur","n":"Kupfer","s":"Cu","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"se","g":"spur","n":"Selen","s":"Se","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"rb","g":"spur","n":"Rubidium","s":"Rb","u":["µg/l","ng/l","mg/l","g/l"],"d":0},{"k":"al","g":"schad","n":"Aluminium","s":"Al","u":["µg/l","ng/l","mg/l","g/l"],"d":1},{"k":"as","g":"schad","n":"Arsen","s":"As","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"pb","g":"schad","n":"Blei","s":"Pb","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"cd","g":"schad","n":"Cadmium","s":"Cd","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"hg","g":"schad","n":"Quecksilber","s":"Hg","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"sn","g":"schad","n":"Zinn","s":"Sn","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"sb","g":"schad","n":"Antimon","s":"Sb","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"ag","g":"schad","n":"Silber","s":"Ag","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"ti","g":"schad","n":"Titan","s":"Ti","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"w","g":"schad","n":"Wolfram","s":"W","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"la","g":"schad","n":"Lanthan","s":"La","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"be","g":"schad","n":"Beryllium","s":"Be","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"bi","g":"schad","n":"Bismut","s":"Bi","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"tl","g":"schad","n":"Thallium","s":"Tl","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"u","g":"schad","n":"Uran","s":"U","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"sc","g":"schad","n":"Scandium","s":"Sc","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"zr","g":"schad","n":"Zirkonium","s":"Zr","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"ga","g":"schad","n":"Gallium","s":"Ga","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"y","g":"schad","n":"Yttrium","s":"Y","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"ce","g":"schad","n":"Cer","s":"Ce","u":["µg/l","ng/l","mg/l","g/l"],"d":2},{"k":"te","g":"schad","n":"Tellur","s":"Te","u":["µg/l","ng/l","mg/l","g/l"],"d":2}]};
+const MWT=['ca','mg','no3','sal','k','i','sr','po4','kh','ph'];   // diese Reihenfolge auf der Aquarium-Karte
+let mwA=null,mwI=null,rdN=0,RDV=null,rdBusy=0;const rdCb={};
+const mwJ=(k,d)=>{try{return JSON.parse(lsg(k))||d}catch(e){return d}};
+let MW=mwJ('ffMw',{}),MWQ=mwJ('ffMwQ',[]);
+const rdI=()=>{try{return JSON.parse(A.rdInfo())}catch(e){return {}}},mwC=k=>MWC.items.find(x=>x.k==k)||{k:k,n:k,s:'',u:[''],d:2};
+const mwN=v=>String(+(+v).toPrecision(6)).replace('.',','),mwP=t=>{t=String(t).trim().replace(',','.');return /^-?\d*\.?\d+$/.test(t)?+t:NaN};
+window.rdRes=(id,code,body)=>{const c=rdCb[id];delete rdCb[id];let j={};try{j=JSON.parse(body)}catch(e){}if(c)c(code,j)};
+const rdGo=(fn)=>new Promise(ok=>{const id=++rdN;rdCb[id]=(c,j)=>ok([c,j]);fn(id)});
+const rdErr=(c,j)=>c==0?'Riffdeck ist gerade nicht erreichbar':j.error||'Riffdeck meldet Fehler '+c;
+function mwOpen(aq){mwA=aq||mwA||(D.aqs[0]||{}).id||'x';mwI=null;show('mw');mwDraw();mwSync()}
+const mwE=i=>`<label>${escH(i.n)}${i.s&&i.s!=i.n?' ('+escH(i.s)+')':''}<span class="e"><input inputmode="decimal" autocomplete="off" data-mw="${i.k}">${i.u.length>1?`<select data-mu="${i.k}">${i.u.map(u=>`<option>${escH(u)}</option>`).join('')}</select>`:i.u[0]?`<span>${escH(i.u[0])}</span>`:''}</span></label>`;
+const mwNow=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+function mwDraw(){const I=rdI();
+ $('#mwAq').innerHTML=D.aqs.length>1?D.aqs.map(a=>`<button class="b${a.id==mwA?' p':''}" onclick="mwOpen('${escH(a.id)}')">${escH(a.name||'Aquarium')}</button>`).join(''):'';
+ $('#mwForm').innerHTML=Object.keys(MWC.groups).map(g=>{const l=MWC.items.filter(i=>i.g==g);return l.length?`<details class="mwg"${g=='basis'||g=='naehr'||g=='makro'?' open':''}><summary>${escH(MWC.groups[g])}</summary><div class="mwf">${l.map(mwE).join('')}</div></details>`:''}).join('');
+ $('#mwTs').value=mwNow();mwInfo()}
+function mwInfo(){const I=rdI(),q=MWQ.length;
+ $('#mwIcpT').textContent=I.url?(I.aq==mwA?'Riffdeck liest den Laborbericht mit den Einheiten, die dort stehen. Du prüfst die Werte, bevor sie gespeichert werden.':'Riffdeck ist mit einem anderen Aquarium verbunden. Der Bericht wird nur in der App gespeichert.'):'Zum Einlesen braucht die App deinen Riffdeck-Server. Verbinde ihn weiter unten.';
+ const r=$('#mwRd');if(!r.contains(document.activeElement))r.innerHTML=I.url?`<h2>Riffdeck</h2><div class="mut">Verbunden mit ${escH(I.name||'Riffdeck')} (${escH(I.url)})${q?`<br>${q} ${q==1?'Eintrag wartet':'Einträge warten'} noch auf die Übertragung.`:'<br>Alle Werte sind übertragen.'}</div><div class="btns"><button class="b" onclick="mwSync(1)">Jetzt übertragen</button><button class="b r" onclick="sure(this,()=>{A.rdUnlink();RDV=null;mwInfo()})">Trennen</button></div>`
+  :`<h2>Mit Riffdeck verbinden</h2><div class="mut">Dann stehen neue Werte sofort auf der Übersicht deines Homeservers.</div><div class="row"><input id="rdU" placeholder="Adresse, z. B. 192.168.178.50" autocapitalize="off" autocorrect="off"></div><div class="row"><input id="rdP" type="password" placeholder="Riffdeck-Passwort"></div><div class="btns"><button class="b p" id="rdB" onclick="rdLink()">Verbinden</button></div>`;
+ const v=mwLatest(mwA);$('#mwLast').innerHTML=Object.keys(v).length?MWC.items.filter(i=>v[i.k]).map(i=>{const x=v[i.k];return `<div class="mwl"><div>${escH(i.n)}<small>${hhmm(x.ts*1000)}${x.src?' · '+escH(x.src):''}</small></div><b>${mwN(x.v)} ${escH(x.u)}</b></div>`}).join(''):'<div class="mut">Noch nichts eingetragen.</div>'}
+// Neueste Werte: aus der App und, wenn verbunden, was in Riffdeck von Hand oder per ICP dazukam
+function mwLatest(aq){const o={};(MW[aq]||[]).forEach(e=>{for(const k in e.v)if(!o[k]||e.ts>=o[k].ts)o[k]={v:e.v[k].v,u:e.v[k].u,ts:e.ts,src:e.src||''}});
+ if(RDV&&rdI().aq==aq)for(const k in RDV){const x=RDV[k];if((x.src=='App'||x.src=='ICP'||x.src=='Manuell')&&(!o[k]||x.ts>o[k].ts))o[k]={v:x.v,u:mwC(k).u[0],ts:x.ts,src:x.src=='App'?'':x.src=='Manuell'?'Riffdeck':'ICP',st:x.state};else if(o[k]&&x.ts==o[k].ts)o[k].st=x.state}return o}
+function mwKeep(ts,v,src){const l=MW[mwA]||(MW[mwA]=[]);l.push({ts:ts,v:v,src:src});l.sort((a,b)=>a.ts-b.ts);if(l.length>300)l.splice(0,l.length-300);return lss('ffMw',JSON.stringify(MW))}
+function mwSave(){const v={};let bad=null;$$('#mwForm [data-mw]').forEach(i=>{if(!i.value.trim())return;const k=i.dataset.mw,n=mwP(i.value);if(isNaN(n)){bad=bad||i;return}const s=$(`#mwForm [data-mu="${k}"]`);v[k]={v:n,u:s?s.value:mwC(k).u[0]}});
+ if(bad){toast('Bitte eine Zahl eintragen: '+mwC(bad.dataset.mw).n);bad.focus();return}if(!Object.keys(v).length){toast('Noch kein Wert eingetragen');return}
+ const ts=Math.floor(new Date($('#mwTs').value).getTime()/1000);if(!ts||ts>Date.now()/1000+300){toast('Der Zeitpunkt stimmt nicht');return}
+ if(!mwKeep(ts,v,'')){toast('Kein Speicherplatz mehr in der App');return}const I=rdI(),zu=I.url&&I.aq==mwA;if(zu){MWQ.push({ts:ts,values:v});lss('ffMwQ',JSON.stringify(MWQ))}
+ mwDraw();hubDraw();if(zu)mwSync(2);else toast('Gespeichert')}
+// Warteschlange übertragen (gleicher Zeitpunkt + Wert überschreibt sich in Riffdeck selbst, doppelt senden schadet also nicht)
+async function mwSync(say){if(!A.rdInfo||!rdI().url||rdBusy)return;rdBusy=1;let err='';
+ try{while(MWQ.length){const [c,j]=await rdGo(id=>A.rdCall(id,'/api/app/tests',JSON.stringify(MWQ[0]),false));if(c==200||c==400){if(c==400)toast('Riffdeck hat einen Eintrag abgelehnt: '+(j.error||''));MWQ.shift();lss('ffMwQ',JSON.stringify(MWQ))}else{err=rdErr(c,j);break}}
+  if(!err){const [c,j]=await rdGo(id=>A.rdCall(id,'/api/app/state','',false));if(c==200&&j.values){RDV=j.values;if(j.cat&&j.cat.items&&JSON.stringify(j.cat)!=JSON.stringify(MWC)&&!(curTab=='mw'&&$$('#mwForm [data-mw]').some(i=>i.value))){MWC=j.cat;if(curTab=='mw')mwDraw()}}else err=rdErr(c,j)}
+ }finally{rdBusy=0}
+ if(say)toast(err?(say==2?'In der App gespeichert. '+err+', wird automatisch nachgeholt.':err):say==2?'Gespeichert, steht jetzt in Riffdeck':'Alles übertragen');
+ if(curTab=='mw'&&!mwI)mwInfo();if(curTab=='hub')hubDraw()}
+async function rdLink(){const u=$('#rdU').value.trim(),p=$('#rdP').value;if(!u||!p){toast('Bitte Adresse und Passwort eintragen');return}$('#rdB').disabled=true;$('#rdB').textContent='Verbinde …';
+ const [c,j]=await rdGo(id=>A.rdPair(id,u,p,mwA));if(c!=200){$('#rdB').disabled=false;$('#rdB').textContent='Verbinden';toast(rdErr(c,j));return}
+ // Alles, was schon in der App steht, einmal hinüberschicken
+ MWQ=(MW[mwA]||[]).map(e=>({ts:e.ts,values:e.v}));lss('ffMwQ',JSON.stringify(MWQ));document.activeElement&&document.activeElement.blur();toast('Verbunden');mwInfo();mwSync()}
+function mwIcpPick(i){if(!rdI().url){toast('Verbinde zuerst Riffdeck');$('#mwRd').scrollIntoView();return}$('#'+i).click()}
+async function mwIcpRead(inp){let fl=inp.files[0];inp.value='';if(!fl)return;
+ if(fl.type.startsWith('image/')&&fl.type!='image/png')try{const b=await createImageBitmap(fl),s=Math.min(1,3600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);fl=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9))}catch(e){}
+ if(fl.size>2e7){toast('Die Datei ist zu groß (höchstens 20 MB)');return}
+ const box=$('#mwIcpBox');box.style.display='';box.innerHTML='<h2>ICP-Bericht</h2><div class="mut">Wird gelesen … Bei Fotos dauert das bis zu ein paar Minuten.</div>';$('#mwMain').style.display='none';scrollTo(0,0);
+ const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>ok('');r.readAsDataURL(fl)});
+ const [c,j]=await rdGo(id=>A.rdCall(id,'/api/app/icp/read',b64,true));if(c!=200){mwIcpEnd();toast(rdErr(c,j));return}mwI=j;mwIcpDraw()}
+function mwIcpEnd(){mwI=null;$('#mwIcpBox').style.display='none';$('#mwMain').style.display='';mwInfo()}
+function mwIcpDraw(){const d=mwI,p=x=>String(x).padStart(2,'0'),t=new Date((d.ts||Date.now()/1000)*1000),q=d.rows.filter(r=>r.check).length;
+ $('#mwIcpBox').innerHTML=`<h2>${d.rows.length} Werte erkannt</h2><div class="mut">Vergleich sie kurz mit deinem Bericht.${q?` Bei ${q==1?'einem Wert':q+' Werten'} mit gelbem Strich war ich nicht sicher.`:''}${d.scanned?' Der Bericht war ein Bild, da liest die Texterkennung auch mal daneben.':''}</div>
+ <div class="row"><label for="icD">Datum der Probe${d.ts?'':' (bitte eintragen)'}</label><input type="date" id="icD" value="${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}"></div><div class="row"><label for="icL">Labor</label><input id="icL" value="${escH(d.lab||'')}"></div>
+ ${d.rows.map((r,i)=>`<div class="mwi${r.check?' q':''}" data-ic="${i}"><div class="t"><span>${escH(r.name)}</span>${r.ref?`<small class="mut">Soll ${mwN(r.ref[0])} – ${mwN(r.ref[1])}</small>`:''}</div><div class="e"><input inputmode="decimal" value="${r.nd?'':mwN(r.value)}" placeholder="${r.nd?'nicht nachweisbar':''}"><select${mwC(r.key).u[0]?'':' style="display:none"'}>${mwC(r.key).u.map(u=>`<option${u==r.unit?' selected':''}>${escH(u)}</option>`).join('')}</select><button class="b" onclick="this.closest('.mwi').classList.toggle('off')" aria-label="Weglassen">✕</button></div></div>`).join('')}
+ <div class="btns"><button class="b p" onclick="mwIcpSave()">Werte übernehmen</button><button class="b" onclick="mwIcpEnd()">Verwerfen</button></div>`}
+async function mwIcpSave(){const rows=[],v={},own=rdI().aq==mwA;let bad=0;$$('#mwIcpBox [data-ic]').forEach(e=>{if(e.classList.contains('off'))return;const r=mwI.rows[e.dataset.ic],t=e.querySelector('input').value.trim(),u=e.querySelector('select').value,n=t?mwP(t):null;if(t?isNaN(n):!r.nd){bad=1;e.classList.add('q');return}
+  rows.push({key:r.key,value:n,nd:n==null,unit:u,ref:u==r.unit?r.ref:null});v[r.key]={v:n==null?0:n,u:u}});if(bad){toast('Bitte überall eine Zahl eintragen oder den Wert weglassen');return}if(!rows.length){toast('Keine Werte ausgewählt');return}
+ const ts=Math.floor(new Date($('#icD').value+'T12:00').getTime()/1000);if(!ts){toast('Bitte das Datum der Probe eintragen');return}
+ if(own){const [c,j]=await rdGo(id=>A.rdCall(id,'/api/app/icp',JSON.stringify({ts:ts,lab:$('#icL').value,rows:rows}),false));if(c!=200){toast(rdErr(c,j));return}}
+ mwKeep(ts,v,'ICP');mwIcpEnd();hubDraw();toast(own?'Werte übernommen, stehen jetzt in Riffdeck':'Werte in der App gespeichert');mwSync()}
+// Blasen auf der Aquarium-Karte: nur Werte, die kein Gerät selbst misst, höchstens vier
+function mwBub(a,have){const v=mwLatest(a.id),k=MWT.filter(x=>v[x]&&!have.has(x)).slice(0,4);
+ return k.length?[k.length,`<div class="bgp" onclick="event.stopPropagation();mwOpen('${escH(a.id)}')"><div class="bh">Eigene Werte</div>${k.map(x=>`<div class="bq${v[x].st?v[x].st=='ok'?' lv0':' lv1':''}"><small>${escH(mwC(x).s||mwC(x).n)}</small><b>${mwN(+(+v[x].v).toFixed(mwC(x).u[0]==v[x].u?mwC(x).d:3))}</b><small>${escH(v[x].u)}</small></div>`).join('')}</div>`]:null}
+if(A.rdInfo){setTimeout(()=>mwSync(),1500);setInterval(()=>{if(!document.hidden&&(MWQ.length||curTab=='mw'||curTab=='hub'))mwSync()},30000)}
 
 load();try{D.reef=D.reef||null}catch(e){}
 show('hub');

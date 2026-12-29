@@ -501,6 +501,50 @@ class MainActivity : Activity() {
 
             private fun jsCall(fn: String, arg: String) = ui.post { web.evaluateJavascript("window.$fn&&$fn($arg)", null) }
 
+            // ---- Riffdeck (Homeserver): Messwerte und ICP-Berichte
+            private val rdIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+            private fun rd() = runCatching { org.json.JSONObject(prefs.riffdeck) }.getOrDefault(org.json.JSONObject())
+            private fun rdDone(id: Int, r: Riffdeck.Resp) =
+                jsCall("rdRes", "$id,${r.code},${org.json.JSONObject.quote(r.body)}")
+
+            /** {url,name,aq} ohne den Schlüssel */
+            @android.webkit.JavascriptInterface
+            fun rdInfo(): String = rd().apply { remove("token") }.toString()
+
+            @android.webkit.JavascriptInterface
+            fun rdUnlink() { prefs.riffdeck = "{}" }
+
+            @android.webkit.JavascriptInterface
+            fun rdPair(id: Int, address: String, password: String, aq: String) {
+                val base = Riffdeck.base(address) ?: return rdDone(id, Riffdeck.Resp(400, "{\"error\":\"Die Adresse stimmt nicht\"}")).let { }
+                rdIo.execute {
+                    val a = prefs.aquariums
+                    val devs = (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == aq }?.optJSONArray("devs")
+                        ?.let { l -> (0 until l.length()).map { l.optString(it) }.toSet() }
+                    val known = runCatching { org.json.JSONObject(prefs.reefJson ?: "{}").optJSONArray("devices") }.getOrNull()
+                    val body = Riffdeck.devices(prefs.savedDevices, devs, known).put("password", password)
+                    val r = Riffdeck.call(base, "/api/app/pair", null, body.toString().toByteArray())
+                    val j = runCatching { org.json.JSONObject(r.body) }.getOrNull()
+                    val token = j?.optString("token").orEmpty()
+                    if (r.code == 200 && token.isNotEmpty()) {
+                        prefs.riffdeck = org.json.JSONObject().put("url", base).put("token", token).put("name", j!!.optString("name")).put("aq", aq).toString()
+                        rdDone(id, Riffdeck.Resp(200, "{\"ok\":true}"))
+                    } else rdDone(id, if (r.code == 200) Riffdeck.Resp(502, "{\"error\":\"Unter dieser Adresse läuft kein Riffdeck\"}") else r)
+                }
+            }
+
+            /** Aufruf mit Schlüssel. body leer = GET. b64 = Datei (ICP-Bericht); die Texterkennung auf dem Pi darf dauern. */
+            @android.webkit.JavascriptInterface
+            fun rdCall(id: Int, path: String, body: String, b64: Boolean) {
+                val c = rd(); val url = c.optString("url"); val token = c.optString("token")
+                if (url.isEmpty() || !path.startsWith("/api/app/")) return
+                rdIo.execute {
+                    val data = if (b64) runCatching { android.util.Base64.decode(body, android.util.Base64.DEFAULT) }.getOrNull()
+                        else body.takeIf { it.isNotEmpty() }?.toByteArray()
+                    rdDone(id, Riffdeck.call(url, path, token, data, if (b64) 600_000 else 8000))
+                }
+            }
+
             // ---- App-Update (GitHub-Release)
             @Volatile private var updUrl = ""
             @android.webkit.JavascriptInterface
