@@ -1,6 +1,6 @@
 {
- "code": 7,
- "name": "1.6",
- "notes": "Füllt den ganzen Bildschirm, hochkant und quer. Keine leeren Lücken mehr auf der Übersicht.",
- "size": 17512168
+ "code": 8,
+ "name": "1.7",
+ "notes": "ICP-Berichte werden richtig gelesen (Phosphat, Sulfat, Silikat). Einheiten wie im Laborbericht.",
+ "size": 17515965
 }
