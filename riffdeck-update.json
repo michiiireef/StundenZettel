@@ -1,6 +1,6 @@
 {
- "code": 6,
- "name": "1.5",
- "notes": "Neues Aussehen: Nachtblau, Karten mit Verlauf, Mond, Verlaufsfenster beim Antippen.",
- "size": 17509740
+ "code": 7,
+ "name": "1.6",
+ "notes": "Füllt den ganzen Bildschirm, hochkant und quer. Keine leeren Lücken mehr auf der Übersicht.",
+ "size": 17512168
 }
