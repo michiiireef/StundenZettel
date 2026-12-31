@@ -1,6 +1,6 @@
 {
- "code": 8,
- "name": "1.7",
- "notes": "ICP-Berichte werden richtig gelesen (Phosphat, Sulfat, Silikat). Einheiten wie im Laborbericht.",
- "size": 17515965
+  "code": 9,
+  "name": "1.8",
+  "notes": "Neu: Bambu-Drucker mit Livebild (Livebild bei A1 und P1). Neue Geräte brauchen nach dem Passwort deine Freigabe, und du bekommst eine Mitteilung, wenn jemand rein will. Die Mitteilung vom Server-Handy zeigt jetzt KH, pH, PO4 und Temperatur.",
+  "size": 17567129
 }
