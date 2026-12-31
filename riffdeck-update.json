@@ -1,6 +1,6 @@
 {
-  "code": 11,
-  "name": "2.0",
-  "notes": "Neu: Schriftart, Schriftgröße und Schriftfarbe einstellbar. Auf eigenen Hintergrundbildern hat die Schrift jetzt einen Schatten und bleibt besser lesbar. Alles unter Einstellungen, Aussehen.",
-  "size": 17966676
+  "code": 12,
+  "name": "2.1",
+  "notes": "Behoben: Wenn du im Diagramm auf einen Punkt tippst, stehen Messwert und Uhrzeit jetzt gut lesbar davor und bleiben stehen.",
+  "size": 17967364
 }
