@@ -545,6 +545,12 @@ class MainActivity : Activity() {
                 }
             }
 
+            // ---- Firmware online suchen (firmware.json im Repository), Ergebnis an window.fwOnline
+            @android.webkit.JavascriptInterface
+            fun fwCheckOnline() { io.execute { jsCall("fwOnline", runCatching { Firmware.checkOnline(this@MainActivity) }.getOrElse { org.json.JSONObject().put("ok", false).put("err", it.message ?: "Fehler") }.toString()) } }
+            @android.webkit.JavascriptInterface
+            fun fwSource(type: String): String = Firmware.source(this@MainActivity, type)
+
             // ---- App-Update (GitHub-Release)
             @Volatile private var updUrl = ""
             @android.webkit.JavascriptInterface
@@ -718,7 +724,8 @@ class MainActivity : Activity() {
                 val ok = setOf("alle", "test", "stopp", "weiter", "leeren", "abfallleer", "beckennull", "wechsel", "einmessen", "schlauch",
                     "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
                     "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml", "manuell", "mess", "messreset", "plan",
-                    "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest")
+                    "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest", "ledbereich",
+                    "ruehrer", "rtempo", "rpin", "mansek", "porttest")
                 if (!url.startsWith("http") || cmd !in ok) return
                 meterIo.execute {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)

@@ -21,8 +21,29 @@ import java.net.URL
  * Gesucht wird zuerst im Entwicklungszweig, dann in main.
  */
 object AppUpdate {
-    private const val RAW = "https://raw.githubusercontent.com/michiiireef/Multi-Display-mate/"
+    // Repository heißt jetzt StundenZettel; der alte Name bleibt als Ersatz (GitHub leitet um)
+    private val REPOS = listOf("https://raw.githubusercontent.com/michiiireef/StundenZettel/", "https://raw.githubusercontent.com/michiiireef/Multi-Display-mate/")
     private val BRANCHES = listOf("claude/tender-ride-jpdy5d", "main")
+    private fun bases() = REPOS.flatMap { r -> BRANCHES.map { r + it + "/" } }
+    fun trusted(url: String) = REPOS.any { url.startsWith(it) }
+
+    /** JSON-Datei aus dem Repository: (Inhalt, Basisadresse des Fundorts) */
+    fun fetchJson(name: String): Pair<JSONObject, String>? {
+        for (b in bases()) try {
+            val c = open(b + name + "?t=" + System.currentTimeMillis() / 60000, 8000)
+            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() }); c.disconnect()
+            return j to b
+        } catch (_: Exception) {}
+        return null
+    }
+
+    fun fetchBytes(url: String, expect: Int): ByteArray {
+        require(trusted(url)) { "Unerwartete Adresse" }
+        val c = open(url, 20000)
+        val bytes = c.inputStream.use { it.readBytes() }; c.disconnect()
+        if (expect > 0 && bytes.size != expect) throw java.io.IOException("unvollständig")
+        return bytes
+    }
 
     fun installedCode(ctx: Context): Long {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -48,25 +69,18 @@ object AppUpdate {
     /** Neueste Version prüfen. Ergebnis für die Oberfläche: {ok, neu, code, name, notes, url, size, installed} */
     fun check(ctx: Context): JSONObject {
         val r = JSONObject().put("installed", installedName(ctx)).put("installedCode", installedCode(ctx))
-        var err = ""
-        for (br in BRANCHES) {
-            try {
-                val c = open(RAW + br + "/app-update.json?t=" + System.currentTimeMillis() / 60000, 8000)
-                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() }); c.disconnect()
-                val code = j.optLong("code"); val apk = j.optString("apk")
-                if (code <= 0 || !Regex("^[A-Za-z0-9_.-]+\\.apk$").matches(apk)) { err = "app-update.json unvollständig"; continue }
-                return r.put("ok", true).put("code", code).put("name", j.optString("name")).put("notes", j.optString("notes"))
-                    .put("url", RAW + br + "/" + apk).put("size", j.optLong("size")).put("neu", code > installedCode(ctx))
-            } catch (e: Exception) { err = e.message ?: "Fehler" }
-        }
-        return r.put("ok", false).put("neu", false).put("err", err)
+        val (j, base) = fetchJson("app-update.json") ?: return r.put("ok", false).put("neu", false).put("err", "app-update.json nicht erreichbar")
+        val code = j.optLong("code"); val apk = j.optString("apk")
+        if (code <= 0 || !Regex("^[A-Za-z0-9_.-]+\\.apk$").matches(apk)) return r.put("ok", false).put("neu", false).put("err", "app-update.json unvollständig")
+        return r.put("ok", true).put("code", code).put("name", j.optString("name")).put("notes", j.optString("notes"))
+            .put("url", base + apk).put("size", j.optLong("size")).put("neu", code > installedCode(ctx))
     }
 
     fun file(ctx: Context) = File(File(ctx.cacheDir, "update").apply { mkdirs() }, "app.apk")
 
     /** APK laden; progress(0..100). Wirft bei Fehlern. */
     fun download(ctx: Context, url: String, progress: (Int) -> Unit): File {
-        require(url.startsWith(RAW)) { "Unerwartete Adresse" }
+        require(trusted(url)) { "Unerwartete Adresse" }
         val c = open(url, 20000)
         val len = c.contentLengthLong
         val tmp = File(file(ctx).path + ".part")

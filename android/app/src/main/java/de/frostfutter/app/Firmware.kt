@@ -2,6 +2,8 @@ package de.frostfutter.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
+import java.io.File
 import android.os.Handler
 import android.os.Looper
 import android.widget.LinearLayout
@@ -12,12 +14,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * In der App enthaltene Firmware kabellos auf den Automaten spielen.
+ * Firmware kabellos auf den Automaten spielen: die in der App enthaltene oder eine neuere, online gefundene
+ * (firmware.json im Repository, geprüft auf Größe, SHA-256 und Gerätekennung, gespeichert in filesDir/fw).
  * Je Gerätetyp eine eigene Datei: assets/firmware.bin (Frostfutter), assets/firmware-plankton.bin (Plankton).
  * Es wird immer nur die Firmware angeboten, die zum Typ passt, den das Gerät selbst meldet (status.type).
  */
 object Firmware {
-    private val ui = Handler(Looper.getMainLooper())
+    private val ui by lazy { Handler(Looper.getMainLooper()) }
 
     private fun asset(type: String) = when (type) {
         "plankton" -> "firmware-plankton"
@@ -31,10 +34,62 @@ object Firmware {
         else -> "Frostfutter-Automat"
     }
 
-    /** Version der mitgelieferten Firmware für diesen Gerätetyp, "" wenn keine enthalten ist. */
-    fun bundledVersion(act: Activity, type: String = "frostfutter"): String = runCatching {
-        JSONObject(act.assets.open(asset(type) + ".json").bufferedReader().use { it.readText() }).optString("version")
+    private fun assetVersion(ctx: Context, type: String): String = runCatching {
+        JSONObject(ctx.assets.open(asset(type) + ".json").bufferedReader().use { it.readText() }).optString("version")
     }.getOrDefault("")
+
+    private fun dlDir(ctx: Context) = File(ctx.filesDir, "fw").apply { mkdirs() }
+    private fun dlBin(ctx: Context, type: String) = File(dlDir(ctx), asset(type) + ".bin")
+    private fun dlVersion(ctx: Context, type: String): String = runCatching {
+        if (!dlBin(ctx, type).exists()) "" else JSONObject(File(dlDir(ctx), asset(type) + ".json").readText()).optString("version")
+    }.getOrDefault("")
+    /** true: die online geladene Datei ist neuer als die in der App */
+    private fun useDl(ctx: Context, type: String): Boolean { val d = dlVersion(ctx, type); return d.isNotEmpty() && newer(d, assetVersion(ctx, type)) }
+
+    /** Neueste verfügbare Firmware für diesen Gerätetyp (App oder online geladen), "" wenn keine. */
+    fun bundledVersion(ctx: Context, type: String = "frostfutter"): String = if (useDl(ctx, type)) dlVersion(ctx, type) else assetVersion(ctx, type)
+    fun source(ctx: Context, type: String) = if (useDl(ctx, type)) "online geladen" else "in der App enthalten"
+
+    private val TYPES = listOf("frostfutter", "plankton", "messgeraet")
+
+    /**
+     * Online nach neuerer Firmware suchen und sie geprüft speichern.
+     * Ergebnis: {ok, err?, list:[{type,label,version,neu,err?}]} (neu = neuer als bisher verfügbar und geladen)
+     */
+    fun checkOnline(ctx: Context): JSONObject {
+        val out = JSONObject(); val list = org.json.JSONArray(); out.put("list", list)
+        val (idx, base) = AppUpdate.fetchJson("firmware.json") ?: return out.put("ok", false).put("err", "firmware.json nicht erreichbar")
+        out.put("ok", true)
+        for (t in TYPES) {
+            val o = idx.optJSONObject(t) ?: continue
+            val ver = o.optString("version"); val file = o.optString("file")
+            val e = JSONObject().put("type", t).put("label", label(t)).put("version", ver).put("neu", false)
+            list.put(e)
+            if (ver.isEmpty() || !Regex("^[A-Za-z0-9_.-]+\\.bin$").matches(file)) { e.put("err", "Eintrag unvollständig"); continue }
+            if (!newer(ver, bundledVersion(ctx, t))) continue
+            try {
+                val data = AppUpdate.fetchBytes(base + file, o.optLong("size").toInt().coerceAtLeast(0))
+                val err = verify(data, t, o.optLong("size"), o.optString("sha256"))
+                if (err != null) { e.put("err", err); continue }
+                val tmp = File(dlDir(ctx), asset(t) + ".part"); tmp.writeBytes(data)
+                if (!tmp.renameTo(dlBin(ctx, t))) { e.put("err", "Speichern fehlgeschlagen"); continue }
+                File(dlDir(ctx), asset(t) + ".json").writeText(JSONObject().put("version", ver).put("size", data.size).put("type", t).toString())
+                e.put("neu", true)
+            } catch (x: Exception) { e.put("err", "Download fehlgeschlagen (${x.message ?: x.javaClass.simpleName})") }
+        }
+        return out
+    }
+
+    /** null = in Ordnung, sonst Grund */
+    internal fun verify(d: ByteArray, type: String, size: Long, sha: String): String? {
+        if (size <= 0 || d.size.toLong() != size) return "Größe passt nicht (${d.size} statt $size Bytes)"
+        if (d.isEmpty() || d[0] != 0xE9.toByte()) return "Keine ESP32-Firmware"
+        val h = java.security.MessageDigest.getInstance("SHA-256").digest(d).joinToString("") { "%02x".format(it) }
+        if (sha.length != 64 || !h.equals(sha, true)) return "Prüfsumme (SHA-256) passt nicht"
+        val m = Regex("@@DEVTYPE=([a-z]{2,16})@@").find(String(d, Charsets.ISO_8859_1))?.groupValues?.get(1)
+        if (m != type) return "Firmware ist für ein anderes Gerät (${m ?: "ohne Kennung"})"
+        return null
+    }
 
     /** a > b ? (Versionsnummern wie 1.10.2) */
     fun newer(a: String, b: String): Boolean {
@@ -107,7 +162,7 @@ object Firmware {
 
     /** Multipart-Upload an /update wie das Formular der Weboberfläche. */
     private fun send(act: Activity, base: String, type: String, progress: (Int) -> Unit): Pair<Boolean, String> = try {
-        val data = act.assets.open(asset(type) + ".bin").use { it.readBytes() }
+        val data = if (useDl(act, type)) dlBin(act, type).readBytes() else act.assets.open(asset(type) + ".bin").use { it.readBytes() }
         val b = "----frostfutter" + System.currentTimeMillis()
         val head = "--$b\r\nContent-Disposition: form-data; name=\"firmware\"; filename=\"firmware.bin\"\r\n" +
             "Content-Type: application/octet-stream\r\n\r\n"

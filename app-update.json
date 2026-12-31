@@ -1,7 +1,7 @@
 {
- "code": 6,
- "name": "1.2.0",
- "notes": "Neu: Messwerte und ICP. Alle Meerwasserwerte eintragen, ICP-Bericht als PDF oder Foto einlesen und mit dem Homeserver Riffdeck verbinden.",
+ "code": 7,
+ "name": "1.3.0",
+ "notes": "Neu: Rührer ein/aus, Drehzahl und GPIO beim Reef Analyser; alle Pumpen ohne Kalibrierung vor/zurück testen; Ausgänge testen. Firmware 1.14.0 fürs Messgerät, dazu „Nach neuer Firmware suchen“ im Menü.",
  "apk": "Frostfutter-App.apk",
- "size": 3905039
+ "size": 3913655
 }

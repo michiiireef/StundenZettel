@@ -1,0 +1,20 @@
+{
+ "messgeraet": {
+  "version": "1.14.0",
+  "file": "Messgeraet-Firmware-1.14.0.bin",
+  "size": 1442848,
+  "sha256": "d6d9751f2596aa35322a687d07a03f6611221777c045a9dba649d00443c045c3"
+ },
+ "frostfutter": {
+  "version": "1.11.7",
+  "file": "Frostfutter-Firmware-1.11.7.bin",
+  "size": 1525584,
+  "sha256": "a35fd7c63ffd883d92b6a015eb7420c01e035bb1d2499a1b2e33b0db70b87de7"
+ },
+ "plankton": {
+  "version": "1.11.7",
+  "file": "Plankton-Firmware-1.11.7.bin",
+  "size": 1521408,
+  "sha256": "506764ba3c9175d9d28a632fefd5a728ea7951ab8bd21b85b9df6c72bc188240"
+ }
+}

@@ -210,6 +210,7 @@ nav#tabs{border-top:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgb
 .aqsp span{position:absolute;right:12px;bottom:6px;font-size:11px;color:rgba(255,255,255,.8);text-shadow:0 1px 3px #000}.aqname{z-index:1}.aqname b{text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .updc{border:1px solid rgba(60,200,255,.45)}.updh{display:flex;align-items:center;gap:12px}.updh svg{width:28px;height:28px;color:var(--acc);flex:0 0 auto}.updh div{flex:1}.updh small{display:block;font-size:12.5px}
 .updbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:10px 0 2px;overflow:hidden}.updbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.mgout{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}.mgout div{flex:1;display:flex;flex-direction:column}.mgout small{font-size:12px}.mgout .b{padding:8px 10px;font-size:13px}
 .aqbub{position:absolute;top:10px;right:8px;left:8px;bottom:58px;overflow:hidden;display:flex;gap:3px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
 .aqbub:empty{display:none}.bgp{display:flex;flex-direction:column;gap:2px;align-items:stretch;pointer-events:auto}
 .bh{font-size:8.5px;font-weight:700;letter-spacing:.2px;text-align:center;color:#fff;background:rgba(3,14,24,.78);border-radius:6px;padding:0 5px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -331,6 +332,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <button onclick="aqChoose()" aria-expanded="false" id="aqPkB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Aquarium bearbeiten<span class="pkc">›</span></button>
  <div id="aqPk" class="aqpk"></div>
  <button onclick="menu(0);appUpdMan=1;A.appUpdCheck&&A.appUpdCheck();toast('Suche nach App-Update …')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Nach App-Update suchen<small class="mut" id="appVer" style="margin-left:auto;font-size:12px"></small></button>
+ <button onclick="menu(0);fwSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Nach neuer Firmware suchen</button>
  <button onclick="menu(0);A.hubDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Demo ansehen (ohne Gerät)</button>
  <button onclick="menu(0);A.widgetSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg>Widget anpassen</button>
  <button onclick="menu(0);lookOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.6-.4-1-.1-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg>Darstellung (Farben)</button>
@@ -568,6 +570,24 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button><button class="b" onclick="mgCmd('leeren')">Röhrchen leeren</button></div>
   <div class="mut" id="mHi" style="margin-top:8px">Nur kalibrierte Pumpen. Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.</div>
  </div>
+<div id="mNeu14" class="card mut" style="display:none">Rührer, Pumpen ohne Kalibrierung und Ausgänge testen gibt es ab Firmware 1.14.0. Unter „System“ die neue Firmware installieren.</div>
+<div class="card" id="mRuC" style="display:none"><h2>Rührer <small class="mut" id="mRuS"></small></h2>
+  <div class="btns"><button class="b p" onclick="mgCmd('ruehrer',0,1)">Einschalten</button><button class="b" onclick="mgCmd('ruehrer',0,0)">Ausschalten</button></div>
+  <div class="row"><label for="mRuT">Drehzahl <b id="mRuV"></b></label><input id="mRuT" type="range" min="5" max="100" step="5" style="flex:1" oninput="$('#mRuV').textContent=this.value+' %'" onchange="mgCmd('rtempo',0,this.value)"></div>
+  <div class="row"><label for="mRuP">GPIO</label><select id="mRuP" style="flex:0 1 210px" onchange="mgCmd('rpin',0,this.value)"></select></div>
+  <div class="mut">Läuft, bis du ihn ausschaltest, STOPP drückst oder eine Messung startet. Drehzahl und GPIO werden gespeichert und gelten auch beim Messen.<br>GPIO suchen: einschalten, dann einen GPIO nach dem anderen wählen, bis er dreht. 13 ist der Summer.</div>
+</div>
+<div class="card" id="mSkC" style="display:none"><h2>Pumpen testen (ohne Kalibrierung)</h2>
+  <div class="row"><label for="mSkP">Pumpe</label><select id="mSkP" style="flex:0 1 210px"></select></div>
+  <div class="row"><label for="mSkZ">Laufzeit</label><select id="mSkZ" style="flex:0 1 210px"><option value="2">2 Sekunden</option><option value="5" selected>5 Sekunden</option><option value="10">10 Sekunden</option><option value="30">30 Sekunden</option><option value="60">60 Sekunden</option><option value="120">2 Minuten</option></select></div>
+  <div class="btns"><button class="b p" onclick="mgSek(1)">Vorwärts ▶</button><button class="b" onclick="mgSek(-1)">◀ Rückwärts</button></div>
+  <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button></div>
+  <div class="mut" style="margin-top:8px;color:var(--warn)">⚠ Kein Überlaufschutz: Die Menge wird hier nicht begrenzt. Schläuche in ein großes Gefäß hängen, nicht ins Messröhrchen.</div>
+</div>
+<div class="card" id="mPtC" style="display:none"><h2>Ausgänge testen</h2>
+  <div class="mut" style="margin-bottom:8px">Dreht den Motor am gewählten Ausgang 10 Sekunden langsam, egal welche Pumpe zugeordnet ist, und prüft dabei die Pins des ESP32. Das Ergebnis steht danach oben unter „Messung“ im Status.</div>
+  <div id="mPtL"></div>
+</div>
 </div>
 <div class="mgp" data-p="kurve">
  <div class="card"><h2>Titrationskurve</h2>
@@ -667,7 +687,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  </div>
  <div class="card"><h2>Firmware-Update</h2>
   <div class="mut" id="mFwT"></div>
-  <div class="btns"><button class="b p" onclick="A.meterFirmware(mU)" id="mFwS">Firmware aus der App installieren</button></div>
+  <div class="btns"><button class="b p" onclick="A.meterFirmware(mU)" id="mFwS">Firmware aus der App installieren</button><button class="b" onclick="fwSearch()">Nach neuer Firmware suchen</button></div><div class="mut" id="mFwI" style="margin-top:6px"></div>
  </div>
  <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
   <div class="row"><input id="mWs" placeholder="WLAN-Name" autocapitalize="off"></div>
@@ -742,7 +762,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const f=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d).replace('.',',');
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)}
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),ms||3500)}
+// Texte des Messgeräts kommen ohne Umlaute
+const UML={waehlen:'wählen',Ruehrer:'Rührer',Geraet:'Gerät',ungueltig:'ungültig',zugeordnet:'zugeordnet',Rueckwaerts:'Rückwärts',fuer:'für',Ausgaenge:'Ausgänge'};
+const umlT=t=>String(t).replace(/[A-Za-z]+/g,w=>UML[w]||w);
 window.hubToast=toast;
 // ---------------------------------------------------------------- WLAN-Steckdosen (eigene Geräte)
 const PLUGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 9v2M14 9v2M9 14.5h6"/></svg>';
@@ -1072,7 +1095,7 @@ const mgNum=q=>String($(q).value).replace(',','.');
 function mgDot(){if(!mU)return;const st=hlState(mU);$('#mDot').className='dot'+(st=='ok'?' on':st=='upd'?' upd':'')}
 window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS()}if(curTab=='ctl')ctlDraw();if(o.url!=mU)return;if(o.ok)M=o.s;mgDot();
  if(curTab=='mg'){mgDraw();mgStrip();if(M&&M.ph&&mTab!='ph')mgPhShow(M.ph);const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
-window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&o.msg!='OK'?o.msg:'Gesendet'):(o.msg||'Nicht angenommen'))};
+window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&!/^ok$/i.test(o.msg)?o.msg:'Gesendet'):(o.msg?umlT(o.msg):'Nicht angenommen'),o.ok?0:6000)};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
 // DC-Pumpe: Laufzeit in Sekunden eingeben, das Gerät rechnet in Millisekunden ("Schritte")
 let mPdcV=null;
@@ -1083,7 +1106,7 @@ function mgSysCmd(c){if(M&&M.laeuft)return toast('Gerät misst gerade – bitte 
  mgCmd(c);toast(c=='werk'?'Werkseinstellungen, Neustart …':'Neustart …')}
 function mgCmd(c,id,w,x){
  // Pumpenläufe vorher prüfen: das Gerät nimmt sie sonst an ("ok") und bricht dann still ab
- if(['kallauf','testml','manuell','entlueften'].includes(c)&&M&&M.pumpen){const p=M.pumpen[+id||0];
+ if(['kallauf','testml','manuell','entlueften','mansek'].includes(c)&&M&&M.pumpen){const p=M.pumpen[+id||0];
   if(p&&!p.da){toast('„'+p.name+'“: erst „Pumpe angeschlossen“ einschalten (Portverwaltung)');return}
   if(p&&p.port<0){toast('„'+p.name+'“ hat keinen Port – in der Portverwaltung einen wählen');return}
   if(p&&!p.kal&&(c=='testml'||c=='manuell')){toast('„'+p.name+'“ erst kalibrieren');return}
@@ -1109,7 +1132,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
   mgSet('#mWq',s.warn);mgSet('#mAx',s.abfallMax)}
  (s.tests||[]).forEach((t,i)=>{const e=$('#mTf'+i);if(e)e.textContent='· Faktor '+fmtN(t.faktor||1,3)});
  // Messung, Messablauf, Handbetrieb
- mgAbl(s);mgProg(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
+ mgAbl(s);mgProg(s);mgRuDraw(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
   const rm=+s.roehrchenMax||14,rv=s.roehrchen;$('#mHrT').textContent=rv!=null?fmtN(rv,1)+' von '+fmtN(rm,0)+' ml':'braucht Firmware 1.9.0';$('#mHrB').style.width=rv!=null?Math.min(100,rv/rm*100)+'%':'0';$('#mHrB').className=rv>rm*.8?'w':''}
  $('#mSt').textContent=s.status||'';$('#mErr').textContent=s.fehler||'';
  const wb=$('#mWeiter');wb.style.display=s.warten?'':'none';wb.textContent=s.warten||'';
@@ -1136,7 +1159,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mWz').textContent={connecting:'Verbinde …',ok:'Verbunden und gespeichert',fail:'Verbindung fehlgeschlagen, altes WLAN bleibt'}[s.wlan]||'';
  const b=A.meterFwBundled?A.meterFwBundled():'',nw=b&&fwNewer(b,s.fw);$('#mFwB').style.display=nw?'':'none';if(nw)$('#mFw').textContent=`Firmware ${b} installieren (installiert ${s.fw})`;
  $('#mFwT').innerHTML=`Installiert: <b>${escH(s.fw)}</b>`+(b?` · in der App: <b>${escH(b)}</b>`+(nw?' (neuer)':' (aktuell)'):'')+'<br>Einstellungen und Kalibrierungen bleiben erhalten. Nicht während einer Messung.';
- $('#mFwS').textContent=nw?`Firmware ${b} installieren`:'Firmware erneut installieren';$('#mFwS').disabled=!b;
+ $('#mFwS').textContent=nw?`Firmware ${b} installieren`:'Firmware erneut installieren';$('#mFwS').disabled=!b;{const fi=$('#mFwI');if(fi)fi.textContent=b?'Verfügbar: Firmware '+b+(A.fwSource?' ('+A.fwSource('messgeraet')+')':''):''}
  const y=s.sys,p2=x=>String(x).padStart(2,'0');
  $('#mSys').innerHTML=`<span>Firmware</span><b>${escH(s.fw)}</b>`+(y?`<span>WLAN</span><b>${y.sta?escH(y.ssid)+' ('+y.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${y.sta?escH(y.ip):'–'}</b><span>Uhrzeit</span><b>${y.zeit?escH(y.zeit):'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(y.up/86400)?Math.floor(y.up/86400)+' d ':''}${Math.floor(y.up/3600)%24} h ${p2(Math.floor(y.up/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(y.heap/1024)} kB (Block ${Math.round(y.block/1024)} kB, min. ${Math.round(y.min/1024)} kB)</b><span>Letzter Neustart</span><b style="${/Brownout|Absturz|Watchdog/.test(y.reset)?'color:var(--bad)':''}">${escH(y.reset)}</b><span>MAC</span><b>${escH(y.mac)}</b>`:`<span></span><b class="mut" style="font-weight:400">Mehr Infos ab Firmware 1.12.8</b>`)+`<span>Sensor</span><b>${escH(s.sensor||'–')}</b>`}
 const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Zweimal mit Beckenwasser spülen',''],['Probe einfüllen','5 ml Beckenwasser'],['Puffer zugeben und rühren','nur Ca und Mg'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','bei KH steckt er in der HCl'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs'],['Feinschritte bis zum Farbumschlag','jeder Schritt ein Kurvenpunkt'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
@@ -1212,6 +1235,19 @@ function mgRefZu(){$('#mRefD').classList.remove('open');mRefI=-1}
 function mgRefOk(){const v=parseFloat(String($('#mRefI').value).replace(',','.'));if(!(v>0)){toast('Bitte einen Wert eintragen');return}
  const t=M.tests[mRefI],f=v/t.wert;if(f<.5||f>2){toast('Weicht zu stark ab (Faktor '+fmtN(f*(t.faktor||1),2)+'). Erst Pumpen und Reagenz prüfen.');return}
  mgCmd('ref',mRefI,v);mgRefZu()}
+const RUPN={27:' (Standard)',13:' (Summer)'};
+function mgSek(dir){mgCmd('mansek',$('#mSkP').value,dir*(+$('#mSkZ').value||5))}
+function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[],PP=(s&&s.portPin)||[];
+ $('#mNeu14').style.display=s&&!R?'':'none';['#mRuC','#mSkC','#mPtC'].forEach(q=>$(q).style.display=R?'':'none');if(!R)return;
+ $('#mRuS').textContent=R.an?'· läuft an GPIO '+R.pin:'· aus';
+ const o=(R.pins||[]).map(q=>`<option value="${q[0]}">GPIO ${q[0]}${RUPN[q[0]]||(q[1]?' ('+escH(q[1])+')':'')}</option>`).join('');
+ const sp=$('#mRuP');if(sp.dataset.o!=o){sp.dataset.o=o;sp.innerHTML=o}if(document.activeElement!==sp)sp.value=R.pin;
+ const st=$('#mRuT');if(document.activeElement!==st){st.value=R.tempo;$('#mRuV').textContent=R.tempo+' %'}
+ const pk=P.map((p,i)=>`<option value="${i}">${escH(p.name)} · ${escH(p.port>=0&&PO[p.port]?PO[p.port]:'kein Port')}${p.da?'':' · aus'}</option>`).join(''),ps=$('#mSkP');
+ if(ps.dataset.o!=pk){const v=ps.value;ps.dataset.o=pk;ps.innerHTML=pk;if(v!=='')ps.value=v}
+ const pl=PO.map((q,k)=>{const p=P.find(p=>p.port==k);return `<div class="mgout"><div><b>${escH(q)}</b><small class="mut">GPIO ${PP[k]??'?'} · ${p&&p.da?escH(p.name):PP[k]==R.pin?'Rührer':p?escH(p.name)+' (aus)':'frei'}</small></div><button class="b" onclick="mgPt(${k},0)">Richtung A</button><button class="b" onclick="mgPt(${k},1)">Richtung B</button></div>`}).join('');
+ const pt=$('#mPtL');if(pt.dataset.o!=pl){pt.dataset.o=pl;pt.innerHTML=pl}}
+function mgPt(k,w){if(M&&M.laeuft){toast('Gerät ist gerade beschäftigt');return}mgCmd('porttest',k,w);toast('Ausgang dreht 10 s langsam …')}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 // ---- Titrationskurve
@@ -1500,6 +1536,16 @@ window.appUpdProg=p=>{p=+p;if(p==-2){$('#appUpdGo').disabled=false;$('#appUpdGo'
  if(p>=0)$('#appUpdBi').style.width=p+'%';if(p>=100){$('#appUpdGo').textContent='Installation wird geöffnet …';setTimeout(()=>{$('#appUpdGo').disabled=false;$('#appUpdGo').textContent='Nochmal installieren'},4000)}};
 window.appUpdErr=e=>{$('#appUpdGo').disabled=false;$('#appUpdGo').textContent='Erneut versuchen';$('#appUpdB').style.display='none';toast('Download fehlgeschlagen: '+e)};
 if(A.appUpdCheck)setTimeout(()=>A.appUpdCheck(),2500);
+// ---- Firmware online suchen: neuere Versionen werden geprüft gespeichert und dann beim Gerät angeboten
+let fwMan=0;
+function fwSearch(){if(!A.fwCheckOnline){toast('Braucht die neue App');return}fwMan=1;toast('Suche nach neuer Firmware …');A.fwCheckOnline()}
+window.fwOnline=r=>{const man=fwMan;fwMan=0;if(!r||!r.ok){if(man)toast('Firmware-Suche fehlgeschlagen: '+((r&&r.err)||''),6000);return}
+ const neu=(r.list||[]).filter(x=>x.neu),err=(r.list||[]).filter(x=>x.err);
+ if(neu.length)toast('Neue Firmware geladen: '+neu.map(x=>x.label+' '+x.version).join(', ')+'. Beim Gerät unter „System“ installieren.',7000);
+ else if(err.length&&man)toast(err.map(x=>x.label+': '+x.err).join(' · '),7000);
+ else if(man)toast('Keine neuere Firmware: '+(r.list||[]).map(x=>x.label.replace(/-.*$/,'')+' '+x.version).join(', '),6000);
+ if(typeof mgDraw=='function'&&mU)mgDraw()};
+if(A.fwCheckOnline)setTimeout(()=>A.fwCheckOnline(),6000);
 A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='ctl'||curTab=='hub')mgPrefetch();if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);

@@ -21,5 +21,6 @@ base = 'firmware' if typ == 'frostfutter' else f'firmware-{typ}'
 shutil.copyfile(src, assets / f'{base}.bin')
 (assets / f'{base}.json').write_text(json.dumps({"version": ver, "size": len(data), "type": typ}), encoding='utf-8')
 name = {'frostfutter': 'Frostfutter', 'messgeraet': 'Messgeraet'}.get(typ, typ.capitalize())
-shutil.copyfile(src, root / f'{name}-Firmware-{ver}.bin')
+dst = root / f'{name}-Firmware-{ver}.bin'
+if src.resolve() != dst.resolve(): shutil.copyfile(src, dst)
 print(f"{name}-Firmware {ver} ({len(data)} Bytes) in die App gelegt")
