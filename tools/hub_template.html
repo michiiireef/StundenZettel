@@ -513,7 +513,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  </div>
  <div class="card"><h2>Firmware-Update</h2>
   <div class="mut" id="mFwT"></div>
-  <div class="btns"><button class="b p" onclick="A.meterFirmware(mU)" id="mFwS">Firmware aus der App installieren</button><button class="b" onclick="fwSearch()">Nach neuer Firmware suchen</button></div><div class="mut" id="mFwI" style="margin-top:6px"></div>
+  <div class="btns"><button class="b p" onclick="M&&A.meterFirmwareNow?A.meterFirmwareNow(mU,M.fw||'',!!M.laeuft):A.meterFirmware(mU)" id="mFwS">Firmware aus der App installieren</button><button class="b" onclick="fwSearch()">Nach neuer Firmware suchen</button></div><div class="mut" id="mFwI" style="margin-top:6px"></div>
  </div>
  <div class="card"><h2>WLAN wechseln</h2><div class="mut">Wird erst getestet und nur gespeichert, wenn es klappt.</div>
   <div class="row"><input id="mWs" placeholder="WLAN-Name" autocapitalize="off"></div>

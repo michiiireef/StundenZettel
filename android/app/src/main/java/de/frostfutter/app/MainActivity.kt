@@ -788,6 +788,13 @@ class MainActivity : Activity() {
 
             /** Mitgelieferte Firmware auf das Messgerät spielen (fragt vorher nach) */
             @android.webkit.JavascriptInterface
+            fun meterFirmwareNow(url: String, fw: String, busy: Boolean) {
+                // Stand kommt von der App-Seite, das Fenster geht sofort auf; ein laufendes Gerät lehnt das Update selbst ab
+                if (!url.startsWith("http")) return
+                ui.post { Firmware.install(this@MainActivity, url, fw, busy, "messgeraet") { io.execute { Thread.sleep(10_000); meterStatus(url) } } }
+            }
+
+            @android.webkit.JavascriptInterface
             fun meterFirmware(url: String) {
                 if (!url.startsWith("http")) return
                 io.execute {
@@ -891,14 +898,21 @@ class MainActivity : Activity() {
             return
         }
         val nb = netBase ?: base
+        // frischen Status aus dem Zwischenspeicher nehmen, dann geht das Fenster sofort auf
+        val cached = synchronized(devStatus) {
+            val now = System.currentTimeMillis()
+            listOf(base, nb).firstNotNullOfOrNull { u -> devStatus[u]?.takeIf { now - (devStatusAt[u] ?: 0L) < 30_000 } }
+        }
+        if (cached == null && force) android.widget.Toast.makeText(this, "Gerät wird abgefragt …", android.widget.Toast.LENGTH_SHORT).show()
         io.execute {
-            val s = Net.getJson(nb, "/api/status", 4000)?.takeIf { it.has("phase") || it.optString("type") == "messgeraet" }
+            val s = cached ?: (Net.getJson(nb, "/api/status", 3000) ?: Net.getJson(nb, "/api/status", 3000))?.takeIf { it.has("phase") || it.optString("type") == "messgeraet" }
             val fw = s?.optString("fw") ?: ""
             val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
             val busy = s != null && if (type == "messgeraet") s.optBoolean("laeuft") else s.optString("phase", "idle") != "idle"
             val bundled = Firmware.bundledVersion(this, type)
             ui.post {
-                if (s == null || currentBase != base) return@post
+                if (currentBase != base) return@post
+                if (s == null) { if (force) android.widget.Toast.makeText(this, "Gerät antwortet nicht", android.widget.Toast.LENGTH_SHORT).show(); return@post }
                 currentType = type
                 if (bundled.isEmpty()) {
                     if (force) android.widget.Toast.makeText(this, "Für dieses Gerät ist keine Firmware in der App enthalten", android.widget.Toast.LENGTH_LONG).show()
