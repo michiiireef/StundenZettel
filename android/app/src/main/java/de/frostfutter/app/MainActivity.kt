@@ -479,6 +479,26 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Gerät endgültig aus der App löschen (fragt vorher nach). Am Gerät selbst ändert sich nichts. */
+            @android.webkit.JavascriptInterface
+            fun hubForget(url: String) {
+                ui.post {
+                    val all = prefs.savedDevices
+                    val d = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.optString("url") == url } ?: return@post
+                    val aqs = prefs.aquariums
+                    val inAq = (0 until aqs.length()).map { aqs.getJSONObject(it) }.filter { Aquariums.urls(it).contains(url) }.map { it.optString("name") }
+                    val msg = buildString {
+                        append("„${d.optString("name").ifEmpty { url }}“ (${url.removePrefix("http://")}) endgültig aus der App löschen?")
+                        if (inAq.isNotEmpty()) append("\n\nEs wird auch aus ${inAq.joinToString(", ")} entfernt.")
+                        append("\n\nAm Gerät selbst ändert sich nichts. Du kannst es jederzeit wieder hinzufügen.")
+                    }
+                    android.app.AlertDialog.Builder(this@MainActivity, android.R.style.Theme_Material_Dialog_Alert)
+                        .setTitle("Gerät löschen").setMessage(msg)
+                        .setPositiveButton("Löschen") { _, _ -> forgetDevice(url); web.evaluateJavascript("window.hubForgot&&hubForgot(${org.json.JSONObject.quote(url)})", null) }
+                        .setNegativeButton("Abbrechen", null).show()
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun hubDemo() { ui.post { openDemo() } }
 
@@ -1355,6 +1375,27 @@ class MainActivity : Activity() {
 
     /** Kurzstatus der eigenen Automaten im aktuellen Aquarium holen (Vorrat, Phase, Firmware). */
     private var statusLoading = false
+    /** Eintrag per Adresse überall entfernen: gespeicherte Geräte, alle Aquarien, Zwischenspeicher, Widget */
+    private fun forgetDevice(url: String) {
+        val a = prefs.savedDevices
+        for (i in a.length() - 1 downTo 0) if (a.getJSONObject(i).optString("url") == url) a.remove(i)
+        prefs.savedDevices = a
+        val aqs = prefs.aquariums
+        for (i in 0 until aqs.length()) aqs.getJSONObject(i).optJSONArray("devs")?.let { d -> for (k in d.length() - 1 downTo 0) if (d.optString(k) == url) d.remove(k) }
+        prefs.aquariums = aqs
+        synchronized(devStatus) { devStatus.remove(url); devStatusAt.remove(url) }
+        runCatching { prefs.statusCache?.let { org.json.JSONObject(it) }?.let { it.remove(url); prefs.statusCache = it.toString() } }
+        runCatching { prefs.reefJson?.let { org.json.JSONObject(it) }?.let { j ->
+            j.optJSONArray("devices")?.let { ds -> for (i in ds.length() - 1 downTo 0) if (ds.optJSONObject(i)?.optString("url") == url) ds.remove(i) }
+            prefs.reefJson = j.toString()
+        } }
+        if (prefs.widgetUrl == url) prefs.widgetUrl = null
+        if (prefs.widget2Url == url) prefs.widget2Url = null
+        if (prefs.url == url) prefs.url = null
+        renderSaved()
+        io.execute { runCatching { StatusWidget.refresh(this, null) } }
+    }
+
     private fun refreshDeviceStatus() {
         if (statusLoading) return
         val all = prefs.savedDevices
