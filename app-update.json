@@ -1,7 +1,7 @@
 {
- "code": 10,
- "name": "1.3.3",
- "notes": "Firmware-Fenster geht sofort auf, ohne erst auf das Gerät zu warten; Meldung, wenn ein Gerät nicht antwortet.",
+ "code": 11,
+ "name": "1.3.4",
+ "notes": "Gespeicherte Geräte lassen sich löschen (Papierkorb unter „Aquarium bearbeiten“), mit Adresse zur Unterscheidung.",
  "apk": "Frostfutter-App.apk",
- "size": 3916911
+ "size": 3919151
 }
