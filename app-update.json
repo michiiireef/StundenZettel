@@ -1,7 +1,7 @@
 {
- "code": 11,
- "name": "1.3.4",
- "notes": "Gespeicherte Geräte lassen sich löschen (Papierkorb unter „Aquarium bearbeiten“), mit Adresse zur Unterscheidung.",
+ "code": 12,
+ "name": "1.3.5",
+ "notes": "Eigene Kategorie „Messgeräte“ für den Reef Analyser und künftige Messgeräte unter „Aquarium bearbeiten“.",
  "apk": "Frostfutter-App.apk",
- "size": 3919151
+ "size": 3919263
 }
