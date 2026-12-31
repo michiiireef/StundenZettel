@@ -1,6 +1,6 @@
 {
-  "code": 12,
-  "name": "2.1",
-  "notes": "Behoben: Wenn du im Diagramm auf einen Punkt tippst, stehen Messwert und Uhrzeit jetzt gut lesbar davor und bleiben stehen.",
-  "size": 17967364
+  "code": 13,
+  "name": "2.2",
+  "notes": "Neu: Standort deines Tesla auf einer Karte, mit Adresse, Akku und Reichweite. Einrichten unter Einstellungen, Tesla.",
+  "size": 17982182
 }
