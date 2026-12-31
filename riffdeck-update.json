@@ -1,6 +1,6 @@
 {
-  "code": 13,
-  "name": "2.2",
-  "notes": "Neu: Standort deines Tesla auf einer Karte, mit Adresse, Akku und Reichweite. Einrichten unter Einstellungen, Tesla.",
-  "size": 17982182
+  "code": 14,
+  "name": "2.3",
+  "notes": "Neu: Tesla-Standort kostenlos und ohne Konto. Dein Handy merkt sich über Bluetooth, wo du aussteigst. Einrichten unter Einstellungen, Tesla.",
+  "size": 17988102
 }
