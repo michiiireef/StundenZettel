@@ -28,11 +28,13 @@ static bool enHigh = false;                // false: EN LOW = Treiber an (A4988,
 static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
 
 // Ports der KHfix4U: welche Pumpe an welchem Anschluss haengt, ist in der App waehlbar (NVS "port1").
-// EN_EXT2 (GPIO 12, Startproblem) und EN_EXT7 (GPIO 13, Summer) fehlen absichtlich.
+// Reihenfolge nicht aendern, der Index ist gespeichert. EN_EXT7 (GPIO 13, Summer) fehlt absichtlich.
 struct Port { const char *name; int8_t pin; };
 static const Port PORT[] = { {"TANK", 32}, {"WASTE", 4}, {"TITRATION", 25}, {"EN_EXT1", 15},
-                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14} };
+                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14},
+                             {"EN_EXT2", 12} };
 static const int8_t PORTS = sizeof PORT / sizeof PORT[0];
+static int8_t ruehrPin = -1;               // haengt der Ruehrer an einem EXT-Ausgang, bleibt der hier unberuehrt
 static int8_t port[PUMPEN];                // Index in PORT, -1 = keiner
 inline int8_t portVon(int8_t pin) { for (int8_t k = 0; k < PORTS; k++) if (PORT[k].pin == pin) return k; return -1; }
 inline void portsStandard() { for (int i = 0; i < PUMPEN; i++) port[i] = portVon(PUMPE[i].en); }
@@ -72,7 +74,7 @@ static void IRAM_ATTR isr() {
 }
 
 inline void motorenAus() {
-  for (auto &p : PORT) digitalWrite(p.pin, enHigh ? LOW : HIGH);   // alle Ports, auch unbelegte
+  for (auto &p : PORT) if (p.pin != ruehrPin) digitalWrite(p.pin, enHigh ? LOW : HIGH);   // alle Ports, auch unbelegte
 }
 
 inline bool begin() {
@@ -89,6 +91,18 @@ inline bool begin() {
   return true;
 }
 
+inline void starteSchritte(int8_t en, uint32_t schritte, bool dirHigh, uint32_t hz, bool sanft) {
+  digitalWrite(PIN_DIR, dirHigh ? HIGH : LOW);
+  digitalWrite(en, enHigh ? HIGH : LOW);
+  delay(3);
+  uint32_t hzMin = min<uint32_t>(HZ_MIN, hz);
+  pin = (gpio_num_t)PIN_STEP;
+  incZiel  = (uint32_t)(((uint64_t)hz << 32) / TAKT);
+  incMin   = (uint32_t)(((uint64_t)hzMin << 32) / TAKT);
+  incRampe = sanft ? incZiel / (TAKT / 4) + 1 : 0;   // 0,25 s bis volle Geschwindigkeit
+  inc = sanft ? incMin : incZiel; phase = 0; rampe = 0; rest = schritte; high = false;
+  laeuft = true;
+}
 inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
   const PumpeCfg &p = PUMPE[id];
   if (!schritte || !dran[id] || enPin(id) < 0) return;
@@ -108,17 +122,7 @@ inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
     laeuft = true;
     return;
   }
-  if (p.dir >= 0) digitalWrite(p.dir, (rueckwaerts != motor.umkehr[id]) ? HIGH : LOW);
-  digitalWrite(enPin(id), enHigh ? HIGH : LOW);
-  delay(3);
-  uint32_t hz = hzVon(id);
-  uint32_t hzMin = min<uint32_t>(HZ_MIN, hz);
-  pin = (gpio_num_t)p.step;
-  incZiel  = (uint32_t)(((uint64_t)hz << 32) / TAKT);
-  incMin   = (uint32_t)(((uint64_t)hzMin << 32) / TAKT);
-  incRampe = motor.sanft[id] ? incZiel / (TAKT / 4) + 1 : 0;   // 0,25 s bis volle Geschwindigkeit
-  inc = motor.sanft[id] ? incMin : incZiel; phase = 0; rampe = 0; rest = schritte; high = false;
-  laeuft = true;
+  starteSchritte(enPin(id), schritte, rueckwaerts != motor.umkehr[id], hzVon(id), motor.sanft[id]);
 }
 
 inline void stopp() {

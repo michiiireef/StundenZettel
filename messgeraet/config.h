@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.13.0"
+#define FW_VERSION      "1.14.0"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -18,7 +18,7 @@
 //     Alle Treiber teilen sich STEP, DIR und RST. Welche Pumpe laeuft, bestimmt nur ihr EN-Pin.
 #define PIN_SDA     21
 #define PIN_SCL     22
-#define PIN_RUEHRER 27    // PWM
+#define PIN_RUEHRER 27    // PWM, Startwert; umstellen geht auf der Weboberflaeche
 #define PIN_STEP    18    // gemeinsam
 #define PIN_DIR     19    // gemeinsam
 #define PIN_RST      5    // gemeinsam, HIGH = Treiber aktiv
@@ -34,8 +34,12 @@
 #define EN_CAIND    23    // EN_EXT5
 #define EN_PUFFER10 14    // EN_EXT6
 #define EN_MGIND    15    // EN_EXT1
-// Frei: EN_EXT2 = GPIO 12 (nicht nutzen: liegt er beim Einschalten auf HIGH, startet der ESP32 nicht)
+// EN_EXT2 = GPIO 12: waehlbar, aber liegt er beim Einschalten auf HIGH, startet der ESP32 nicht
 //       EN_EXT7_BUZZ = GPIO 13 (haengt am Summer)
+
+// Fuer den Ruehrer waehlbar, dazu jeder Pumpen-Ausgang ohne angeschlossene Pumpe.
+// Nicht dabei: 34 bis 39 (nur Eingang), 1 und 3 (USB), 6 bis 11 (Flash).
+static const uint8_t RUEHR_PINS[] = { 27, 13, 16, 17, 2, 0 };
 
 struct PumpeCfg {
   const char *name;
@@ -81,7 +85,7 @@ static const PumpeCfg PUMPE[PUMPEN] = {         // Mikroschritte der Treiber: 1/
 #define VORFUELL_EXTRA_ML 0.3f   // vor dem Test zusaetzlich, drueckt Luft heraus
 
 // --- Ruehrer -----------------------------------------------------------------
-#define RUEHR_PWM       140      // 0..255
+#define RUEHR_PROZENT   55       // Startwert, auf der Weboberflaeche einstellbar
 #define RUEHR_ANLAUF_MS 150      // kurz Vollgas zum Anlaufen
 #define MISCH_MS       2500      // nach jeder Dosis
 #define BERUHIG_MS      900      // Ruehrer aus, Wirbel/Blaeschen weg, dann messen

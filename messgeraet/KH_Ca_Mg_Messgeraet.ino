@@ -15,8 +15,6 @@
 void setup() {
   bool pumpenOk = pumpen::begin();          // zuerst: Motoren sicher aus
   Serial.begin(115200);
-  ledcAttach(PIN_RUEHRER, 20000, 8);
-  ledcWrite(PIN_RUEHRER, 0);
   mtx = xSemaphoreCreateMutex();
   auftraege = xQueueCreate(1, sizeof(Auftrag));
   laden();

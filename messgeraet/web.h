@@ -30,7 +30,7 @@ input,select{background:rgba(3,20,31,.65);color:var(--txt);border:1px solid rgba
 .bar{height:10px;border-radius:6px;background:rgba(3,20,31,.65);overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:6px;background:var(--acc)}#aw{background:#ffc65c}
 .ti{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin-top:10px}.ti>div{border:1px solid var(--line);border-radius:12px;padding:8px}.ti small{font-size:11px;white-space:nowrap}.ti b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.ti .bar{height:4px;margin-top:4px}
 #wa{color:#ffc65c;margin-top:6px}#wa:empty{display:none}#wt{width:100%;margin-top:12px}
-.sw{display:flex;align-items:center;justify-content:space-between;padding:8px 0}.sw input{appearance:none;flex:none;width:46px;height:26px;padding:0;border-radius:13px;position:relative}.sw input:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--mut)}.sw input:checked{background:var(--acc)}.sw input:checked:before{left:23px;background:#02202e}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:8px 0}.sw input[type=checkbox]{appearance:none;flex:none;width:46px;height:26px;padding:0;border-radius:13px;position:relative}.sw input[type=checkbox]:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--mut)}.sw input[type=checkbox]:checked{background:var(--acc)}.sw input[type=checkbox]:checked:before{left:23px;background:#02202e}
 #f{color:var(--bad);font-weight:600}#f:empty{display:none}summary{font-weight:600;color:#cdefff}td{padding:4px 8px 4px 0}
 #ch{position:relative;touch-action:pan-y;margin-top:10px}svg{display:block;width:100%}svg text{fill:var(--mut);font-size:11px}
 #tip{position:absolute;top:6px;pointer-events:none;background:#04202f;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
@@ -44,6 +44,12 @@ input,select{background:rgba(3,20,31,.65);color:var(--txt);border:1px solid rgba
 <select id=an aria-label=Anzeige onchange=mal()></select><div class=btns style="margin-top:8px"><button onclick=kop() id=ko>Kopieren</button><button onclick=ku()>Aktualisieren</button></div>
 <div id=ch><svg id=sv></svg><div id=tip></div></div><div class=lg id=lg></div><p class=mut id=kt style="margin:8px 0 0"></p></div>
 <details class=card><summary>Verlauf</summary><table id=h></table></details>
+<details class=card id=mk><summary>Manuelle Steuerung</summary><p class=mut>L&auml;uft auch ohne Kalibrierung. Das Volumen wird dabei nicht begrenzt: Schl&auml;uche in ein gro&szlig;es Gef&auml;&szlig; h&auml;ngen, nicht ins R&ouml;hrchen.</p>
+<div class=it><b>R&uuml;hrer</b> <small id=rus></small><label class=sw>GPIO<select id=rup style="width:auto" onchange="c('rpin',0,this.value)"></select></label>
+<label class=sw>Drehzahl <span id=ruv></span><input id=rut type=range min=5 max=100 step=5 style="width:55%;padding:0;accent-color:#36d1ff" oninput="ruv.textContent=this.value+' %'" onchange="c('rtempo',0,this.value)"></label>
+<div class=btns><button onclick="c('ruehrer',0,1)">Einschalten</button><button onclick="c('ruehrer',0,0)">Ausschalten</button></div>
+<p class=mut>Eingeschaltet l&auml;uft er bis &bdquo;Ausschalten&ldquo;, STOPP oder zur n&auml;chsten Messung. GPIO suchen: einschalten, dann oben einen GPIO nach dem anderen w&auml;hlen, bis er dreht. 13 ist der Summer. Fehlt ein GPIO, ist er schon belegt (z. B. vom LED-Streifen). EXT-Ausg&auml;nge nur w&auml;hlen, wenn dort kein Pumpenkabel steckt.</p></div>
+<div class=row><select id=mz aria-label=Laufzeit><option value=2>2 Sekunden<option value=5 selected>5 Sekunden<option value=10>10 Sekunden<option value=30>30 Sekunden<option value=60>60 Sekunden<option value=120>2 Minuten</select><button class=r onclick="c('stopp')">STOPP</button></div><div id=ml></div></details>
 <details class=card id=bk><summary>Beh&auml;lter und Reagenzwechsel</summary><div id=bh></div>
 <div class=it><div class=hd><span>Abfallbeh&auml;lter</span><i id=ab></i></div><div class=big><b id=am></b> ml<span id=ap></span></div><div class=bar><i id=aw></i></div>
 <div class=btns><button class=r onclick="confirm('Ist der Abfallbeh&auml;lter wirklich leer?')&&c('abfallleer')">Abfall geleert</button></div><div class=row><input id=ax inputmode=decimal aria-label="Gr&ouml;&szlig;e in ml"><button onclick="c('abfallmax',0,num('ax'))">Gr&ouml;&szlig;e speichern</button></div></div>
@@ -57,6 +63,7 @@ input,select{background:rgba(3,20,31,.65);color:var(--txt);border:1px solid rgba
 <details class=card id=sk ontoggle="if(!this.open)lv(0)"><summary>Spektrum live</summary><div class=btns><button id=sl onclick="LE=!LE;sp(1)">LED</button><button id=si onclick="lv(!LV)">Live</button><button onclick="sp(0)">Aktualisieren</button></div>
 <p class=mut id=st style="margin:10px 0"></p><svg id=sx></svg><div class=ti id=ti></div><p class=mut>Helligkeit als Sensorwert, auf Verst&auml;rkung 1x umgerechnet. F&uuml;r &micro;mol/m&sup2;/s m&uuml;sste der Sensor gegen ein Referenzger&auml;t kalibriert werden.</p></details>
 <details class=card><summary>Pumpen kalibrieren</summary><p class=mut>Kalibrieren: Schlauchauslass in ein Gef&auml;&szlig; auf der Waage halten, Lauf starten, gef&ouml;rderte ml (= g) eintragen.</p><div id=pu></div></details>
+<details class=card id=pk><summary>Ausg&auml;nge testen</summary><p class=mut>Dreht den Motor am gew&auml;hlten Ausgang 10 Sekunden langsam, egal welche Pumpe zugeordnet ist, und pr&uuml;ft dabei die Pins des ESP32. Ergebnis steht oben. Die Pumpe f&ouml;rdert dabei: Schlauch in ein leeres Gef&auml;&szlig; h&auml;ngen.</p><div id=pt></div></details>
 <details class=card><summary>Tests kalibrieren</summary><p class=mut>Direkt nach der Messung den Referenzwert eintragen (erst Ca, dann Mg).</p><div id=te></div></details>
 <details class=card><summary>Automatik, Sensor, WLAN</summary><p class=mut>Messen alle x Stunden (0 = aus)</p><div class=row><input id=iv type=number min=0 max=168><button onclick="c('intervall',0,iv.value)">Speichern</button></div>
 <div class=row><button onclick="c('sensor')">Sensor pr&uuml;fen</button><small id=se></small></div>
@@ -78,9 +85,13 @@ $('h').innerHTML=d.verlauf.map(e=>`<tr><td>${z(e[2])}<td>${d.tests[e[0]].name}<t
 $('se').textContent=d.sensor+' '+d.roh.join(' ');
 const da=d.pumpen.map(p=>+p.da).join('');if(da!=dA){fuell(d,1);dA=da}else fuell(d);if(!init){init=1;$('iv').value=d.intervall;
 $('pu').innerHTML=d.pumpen.map((p,i)=>`<div class=it>${esc(p.name)}<br><small id=pr${i}></small><div class=row><input id=n${i} type=number value=20000 aria-label=Schritte><button onclick="c('kallauf',${i},$('n${i}').value)">Lauf (Schritte)</button></div><div class=row><input id=m${i} inputmode=decimal placeholder=ml><button onclick="c('kalwert',${i},num('m${i}'),{n:$('n${i}').value})">ml speichern</button></div><label class=sw>Pumpe angeschlossen<input type=checkbox id=an${i} onchange="c('dran',${i},+this.checked)"></label><label class=sw>Richtung invertieren<input type=checkbox id=iv${i} onchange="c('umkehr',${i},+this.checked)"></label><label class=sw>Anlauf-Rampe (Soft-Start)<input type=checkbox id=sa${i} onchange="c('sanft',${i},+this.checked)"></label><div class=btns>${i==1?'':`<button onclick="c('entlueften',${i})">Entl&uuml;ften</button>`}</div></div>`).join('');
+$('ml').innerHTML=d.pumpen.map((p,i)=>`<div class=it>${esc(p.name)} <small id=mp${i}></small><div class=btns><button onclick="c('mansek',${i},-mz.value)">&#9664; R&uuml;ckw&auml;rts</button><button onclick="c('mansek',${i},mz.value)">Vorw&auml;rts &#9654;</button></div></div>`).join('');
+$('pt').innerHTML=d.ports.map((q,k)=>`<div class=it><b>${q}</b> <small id=pz${k}></small><div class=btns><button onclick="c('porttest',${k},0)">Test Richtung A</button><button onclick="c('porttest',${k},1)">Test Richtung B</button></div></div>`).join('');
 $('te').innerHTML=d.tests.map((t,i)=>`<div class=it>${t.name} <small id=tf${i}></small><div class=row><input id=r${i} inputmode=decimal placeholder="Referenz ${t.einheit}"><button onclick="c('ref',${i},num('r${i}'))">Kalibrieren</button></div><div class=row><input id=x${i} inputmode=decimal value=${t.max}><button onclick="c('max',${i},num('x${i}'))">max. ml speichern</button></div></div>`).join('')}
-d.pumpen.forEach((p,i)=>{$('an'+i).checked=p.da;$('iv'+i).checked=p.inv;$('sa'+i).checked=p.sanft;$('pr'+i).textContent=(!p.da?'NOCH NICHT ANGESCHLOSSEN':p.kal?p.spm.toFixed(0)+' Schritte/ml':'NICHT KALIBRIERT')+(p.reagenz?', Rest '+p.rest.toFixed(0)+' ml':'')});
-d.tests.forEach((t,i)=>$('tf'+i).textContent='Faktor '+n(t.faktor,3));
+d.pumpen.forEach((p,i)=>{$('an'+i).checked=p.da;$('mp'+i).textContent=(d.ports[p.port]||'kein Port')+(p.da?'':' · ausgeschaltet');$('iv'+i).checked=p.inv;$('sa'+i).checked=p.sanft;$('pr'+i).textContent=(!p.da?'NOCH NICHT ANGESCHLOSSEN':p.kal?p.spm.toFixed(0)+' Schritte/ml':'NICHT KALIBRIERT')+(p.reagenz?', Rest '+p.rest.toFixed(0)+' ml':'')});
+{const R=d.ruehrer,o=R.pins.map(q=>`<option value=${q[0]}>GPIO ${q[0]}${{27:' (Standard)',13:' (Summer)'}[q[0]]||(q[1]?' ('+q[1]+')':'')}`).join('');if(window.RO!=o){RO=o;$('rup').innerHTML=o}
+if(document.activeElement!=$('rup'))$('rup').value=R.pin;if(document.activeElement!=$('rut')){$('rut').value=R.tempo;$('ruv').textContent=R.tempo+' %'}$('rus').textContent=R.an?'läuft an GPIO '+R.pin:'aus'}
+d.ports.forEach((q,k)=>{const p=d.pumpen.find(p=>p.port==k);$('pz'+k).textContent='GPIO '+d.portPin[k]+' · '+(p&&p.da?p.name:d.portPin[k]==d.ruehrer.pin?'Rührer':p?p.name+' (ausgeschaltet)':'frei')});d.tests.forEach((t,i)=>$('tf'+i).textContent='Faktor '+n(t.faktor,3));
 const m=JSON.stringify(d.kurven);if(m!=alt&&!(K&&K.zustand==1&&d.kurven[e0][1]==1)){alt=m;if(d.laufTest>=0&&d.kurven[d.laufTest][1]==1)e0=d.laufTest;ku()}}
 async function fwu(){if(LV){lv(0);await fetch('/api/befehl',{method:'POST',body:new URLSearchParams({cmd:'stopp'})})}const f=$('fd').files[0],m=t=>$('fm').textContent=t;if(!f)return m('Bitte zuerst eine Datei auswählen.');
 if(/merged|bootloader|partitions/i.test(f.name))return m('Falsche Datei. Richtig ist KH_Ca_Mg_Messgeraet.ino.bin.');
@@ -212,6 +223,13 @@ static void sendeStatus() {
              (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
              zt, RR[rr], WiFi.macAddress().c_str()); j += b; fl();
   }
+  snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent); j += b;
+  { const char *k = "";
+    for (uint8_t p : RUEHR_PINS) if (p != leds::c.pin) { snprintf(b, sizeof b, "%s[%u,\"\"]", k, p); j += b; k = ","; }
+    for (auto &p : pumpen::PORT) if (ruehrPinFrei(p.pin)) { snprintf(b, sizeof b, ",[%d,\"%s\"]", p.pin, p.name); j += b; } }
+  j += "]},\"portPin\":[";
+  for (int k = 0; k < pumpen::PORTS; k++) { snprintf(b, sizeof b, "%s%d", k ? "," : "", pumpen::PORT[k].pin); j += b; }
+  j += "]"; fl();
   j += ",\"ports\":[";
   for (int k = 0; k < pumpen::PORTS; k++) { if (k) j += ','; j += '"'; j += pumpen::PORT[k].name; j += '"'; }
   snprintf(b, sizeof b, "],\"messTest\":%d,\"messSeit\":%lu,\"plan\":%u,\"planFertig\":%u,\"planSeit\":%lu,\"dauer\":[",
@@ -241,7 +259,7 @@ static void befehl() {
     if (c == "werk") { Sperre s; nvs.clear(); }   // Messwerte, Kalibrierung, Einstellungen; WLAN und Cloud bleiben
     web.send(200, "text/plain", "ok"); delay(400); ESP.restart(); return;
   }
-  if (c == "stopp") { abbruch = true; web.send(200, "text/plain", "ok"); return; }
+  if (c == "stopp") { abbruch = true; ruehrHand = false; if (!beschaeftigt || ruehrenErlaubt(aktuell)) ruehrer(false); web.send(200, "text/plain", "ok"); return; }
   if (c == "weiter") { if (warteText[0] && id == warteNr) weiter = true; web.send(200, "text/plain", "ok"); return; }
   if (c == "live" && (liveAn || !beschaeftigt)) {   // id 1 = laufend, 0 = ein Bild; w = LED
     liveLed = w == 1; liveBis = millis() + (id == 1 ? 4000 : 0);
@@ -266,11 +284,33 @@ static void befehl() {
     web.send(k ? 200 : 400, "text/plain", k ? "ok" : "Eingabe ungueltig oder Sonde nicht bereit");
     return;
   }
+  if (c == "ruehrer" || c == "rtempo") {            // geht auch, waehrend eine Pumpe von Hand laeuft
+    if (beschaeftigt && !ruehrenErlaubt(aktuell)) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
+    if (c == "ruehrer" && (w == 0 || w == 1)) { ruehrHand = w == 1; ruehrer(ruehrHand); web.send(200, "text/plain", "ok"); return; }
+    if (c == "rtempo" && w >= 5 && w <= 100) {
+      ruehr.prozent = (uint8_t)w; nvs.putBytes("ruehr1", &ruehr, sizeof ruehr);
+      if (ruehrHand) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
+      web.send(200, "text/plain", "ok"); return;
+    }
+    web.send(400, "text/plain", "Eingabe ungueltig oder unplausibel"); return;
+  }
   if (liveAn) {                                     // alles andere hat Vorrang vor dem Live-Bild
     abbruch = true;
     for (int i = 0; i < 200 && beschaeftigt; i++) delay(10);
   }
   if (beschaeftigt) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
+
+  if (pOk && (c == "kallauf" || c == "mansek" || c == "manuell" || c == "testml" || c == "entlueften" || c == "wechsel" || c == "schlauch" || c == "einmessen")) {
+    bool ohneKal = c == "kallauf" || c == "mansek";  // gleich sagen, was fehlt, statt "ok"
+    const char *t = !pumpen::dran[id] ? "Diese Pumpe ist ausgeschaltet. Erst bei ihr \"Pumpe angeschlossen\" einschalten."
+      : pumpen::enPin(id) < 0 ? "Diese Pumpe hat keinen Port. Erst einen waehlen."
+      : !ohneKal && !cfg.pumpeKal[id] ? "Diese Pumpe ist noch nicht kalibriert. Zum Testen geht die manuelle Steuerung nach Sekunden." : nullptr;
+    if (t) { web.send(409, "text/plain", t); return; }
+  }
+  if (pOk && ((c == "port" && w >= 0 && w < (float)pumpen::PORTS && pumpen::PORT[(int)w].pin == ruehr.pin)
+           || (c == "dran" && w == 1 && pumpen::enPin(id) == ruehr.pin))) {
+    web.send(409, "text/plain", "Dieser Ausgang ist dem Ruehrer zugeordnet. Erst beim Ruehrer einen anderen GPIO waehlen."); return;
+  }
 
   if      (c == "alle")       ok = beauftrage(B_ALLE);
   else if (c == "test")       ok = tOk && beauftrage(B_TEST, id);
@@ -316,6 +356,15 @@ static void befehl() {
     }
   }
   else if (c == "manuell")   ok = pOk && fabsf(w) >= 0.01f && fabsf(w) <= 50 && beauftrage(B_MANUELL, id, (uint32_t)(int32_t)lroundf(w * 1000));
+  else if (c == "mansek") {                        // w = Sekunden, negativ = rueckwaerts; auch unkalibriert
+    int sek = abs((int)w);
+    ok = pOk && sek >= 1 && sek <= 120 && beauftrage(B_HANDSEK, id, (uint32_t)sek << 1 | (w < 0));
+  }
+  else if (c == "porttest") ok = id >= 0 && id < pumpen::PORTS && (w == 0 || w == 1) && beauftrage(B_PORT, id, (uint32_t)w);
+  else if (c == "rpin") {
+    ok = ruehrPinFrei((int)w) && (int)w != leds::c.pin;
+    if (ok) { if (ruehr.pin != (int)w) ruehrUmstecken((uint8_t)w); nvs.putBytes("ruehr1", &ruehr, sizeof ruehr); }
+  }
   else if (c == "testml")    ok = pOk && w >= 0.01f && w <= 20 && beauftrage(B_TESTML, id, (uint32_t)lroundf(w * 1000));
   else if (c == "enpol") {
     ok = w == 0 || w == 1;
@@ -392,7 +441,7 @@ static void befehl() {
       else if (c == "ledbereich" && tOk) { x.von[id] = (uint16_t)w; x.bis[id] = (uint16_t)web.arg("b").toInt(); }
       else if (c == "ledfarbe" && tOk) x.farbe[id] = (uint32_t)web.arg("w").toInt() & 0xFFFFFF;
       ok = (c != "ledbereich" && c != "ledfarbe") || tOk;
-      ok = ok && leds::gueltig(x) && w >= 0 - (c == "ledpin");
+      ok = ok && leds::gueltig(x) && !(c == "ledpin" && x.pin == ruehr.pin) && w >= 0 - (c == "ledpin");
       if (ok) {
         if (x.pin != leds::c.pin || x.n != leds::c.n) leds::schreibe(-1);   // alte LEDs ausschalten
         leds::c = x; leds::speichern();

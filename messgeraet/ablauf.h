@@ -31,7 +31,7 @@ struct Behaelter {
 struct Ergebnis { float wert, ml, mmolRoh; uint32_t zeit; bool ok; };
 
 enum Befehl : uint8_t { B_TEST, B_ALLE, B_PUMPE_KAL, B_ENTLUEFTEN, B_LEEREN, B_SENSOR,
-                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE, B_TESTML, B_MANUELL, B_PLAN };
+                       B_WECHSEL, B_SCHLAUCH, B_EINMESSEN, B_LIVE, B_TESTML, B_MANUELL, B_PLAN, B_HANDSEK, B_PORT };
 struct Auftrag { Befehl b; uint8_t id; uint32_t wert; };
 
 static Einstellungen cfg;
@@ -48,8 +48,11 @@ static struct { uint8_t test; float wert; uint32_t zeit; } hist[HISTORIE];
 static int histN = 0;                       // Gesamtzahl, Ringpuffer
 static Endpunkt kurve;                      // Auswertung des laufenden Tests
 static Kurve kurven[TESTS];                 // Anzeige: eine Kurve je Element
-static char status_[96] = "Bereit", fehler_[128] = "";
+static char status_[128] = "Bereit", fehler_[128] = "";
 static volatile bool beschaeftigt = false, abbruch = false;
+static volatile Befehl aktuell = B_TEST;     // laufender Auftrag, gilt nur wenn beschaeftigt
+static volatile bool ruehrHand = false;     // von Hand eingeschaltet, laeuft bis zum Ausschalten
+static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
 static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: unbekannt = voll
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
 // 6 Indikator, 7 Vorlauf, 8 Feinschritte, 9 Leeren/Zurueckziehen/Spuelen
@@ -124,6 +127,36 @@ static void speichern() {
   nvs.putBytes("cfg1", &k, sizeof k);
   nvs.putBytes("beh1", &b, sizeof b);
 }
+// ------------------------------------------------------------------- Ruehrer --
+static bool ruehrPinFrei(int pin) {
+  for (uint8_t p : RUEHR_PINS) if (p == pin) return true;
+  int8_t k = pumpen::portVon(pin);
+  if (k >= 0) {
+    for (int i = 0; i < PUMPEN; i++) if (pumpen::dran[i] && pumpen::port[i] == k) return false;
+    return true;
+  }
+  return false;
+}
+static void ruehrer(bool an) {
+  if (an) { ledcWrite(ruehr.pin, 255); delay(RUEHR_ANLAUF_MS); ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100); }
+  else ledcWrite(ruehr.pin, 0);
+}
+static void ruehrAnschliessen() {
+  pumpen::ruehrPin = ruehr.pin;
+  if (!ledcAttach(ruehr.pin, 20000, 8)) fehler("Ruehrer: GPIO %d laesst sich nicht nutzen", ruehr.pin);
+  ledcWrite(ruehr.pin, 0);
+}
+static void ruehrUmstecken(uint8_t neu) {             // alten Pin wieder in den Ruhezustand
+  ledcWrite(ruehr.pin, 0); ledcDetach(ruehr.pin);
+  pinMode(ruehr.pin, INPUT);
+  if (pumpen::portVon(ruehr.pin) >= 0) { pinMode(ruehr.pin, OUTPUT); digitalWrite(ruehr.pin, pumpen::enHigh ? LOW : HIGH); }
+  ruehr.pin = neu;
+  ruehrAnschliessen();
+  if (ruehrHand) ruehrer(true);
+}
+// Bei diesen Auftraegen darf ein von Hand eingeschalteter Ruehrer weiterlaufen
+static bool ruehrenErlaubt(Befehl b) { return b == B_MANUELL || b == B_HANDSEK || b == B_TESTML || b == B_PORT || b == B_LIVE || b == B_PUMPE_KAL; }
+
 static void laden() {
   nvs.begin("messgeraet", false);
   if (nvs.getBytesLength("cfg1") == sizeof cfg) nvs.getBytes("cfg1", &cfg, sizeof cfg);
@@ -153,6 +186,10 @@ static void laden() {
   if (nvs.getBytesLength("dau1") == sizeof dauer) nvs.getBytes("dau1", dauer, sizeof dauer);
   if (nvs.getBytesLength("port1") == sizeof pumpen::port) nvs.getBytes("port1", pumpen::port, sizeof pumpen::port);
   if (!pumpen::portsGueltig()) pumpen::portsStandard();
+  if (nvs.getBytesLength("ruehr1") == sizeof ruehr) nvs.getBytes("ruehr1", &ruehr, sizeof ruehr);
+  if (!ruehrPinFrei(ruehr.pin)) ruehr.pin = PIN_RUEHRER;
+  if (ruehr.prozent < 5 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
+  ruehrAnschliessen();
   pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt
   if (nvs.getBytesLength("erg1") == sizeof letzte) nvs.getBytes("erg1", letzte, sizeof letzte);
   if (LittleFS.begin(true)) for (int i = 0; i < TESTS; i++) kurven[i].laden(i);
@@ -165,10 +202,6 @@ static bool warte(uint32_t ms) {
   while (millis() - t0 < ms) { if (abbruch) return fehler("Abgebrochen"); delay(10); }
   return !abbruch || fehler("Abgebrochen");
 }
-static void ruehrer(bool an) {
-  if (an) { ledcWrite(PIN_RUEHRER, 255); delay(RUEHR_ANLAUF_MS); ledcWrite(PIN_RUEHRER, RUEHR_PWM); }
-  else ledcWrite(PIN_RUEHRER, 0);
-}
 static bool ruehren(uint32_t ms) { ruehrer(true); bool ok = warte(ms); ruehrer(false); return ok; }
 
 // gefahren != nullptr: der Knopf "Weiter" beendet den Lauf vorzeitig
@@ -178,7 +211,7 @@ static bool fahreSchritte(uint8_t p, uint32_t schritte, bool rueck, uint32_t *ge
   uint32_t limit = 5000 + (uint64_t)schritte * 2000 / pumpen::hzVon(p), t0 = millis();
   pumpen::starte(p, schritte, rueck);
   while (pumpen::laeuft) {
-    if (abbruch) { pumpen::stopp(); return fehler("Abgebrochen"); }
+    if (abbruch) { pumpen::stopp(); if (gefahren) *gefahren = schritte - pumpen::rest; return fehler("Abgebrochen"); }
     if (millis() - t0 > limit) { pumpen::stopp(); return fehler("Pumpe %s: Zeitlimit", PUMPE[p].name); }
     if (gefahren && weiter) pumpen::stopp();
     delay(2);
@@ -485,6 +518,51 @@ static bool einmessen(uint8_t p) {
   return true;
 }
 
+// Pumpe von Hand laufen lassen, auch unkalibriert
+static void handSekunden(uint8_t id, uint32_t sek, bool rueck) {
+  status("Hand: %s %s, %lu s", PUMPE[id].name, rueck ? "zurueck" : "vor", (unsigned long)sek);
+  uint32_t n = sek * pumpen::hzVon(id), gefahren = 0;     // DC-Pumpe: 1 Schritt = 1 ms
+  weiter = false;
+  // Danach ist unbekannt, wie voll das Roehrchen ist und wo die Fluessigkeit im Schlauch steht
+  if (id != P_ABWASSER || rueck) roehrchenMl = ROEHRCHEN_MAX_ML;
+  if (PUMPE[id].reagenz && rueck) merkeLeer(id, true);
+  bool ok = fahreSchritte(id, n, rueck, &gefahren);
+  if (PUMPE[id].reagenz && cfg.pumpeKal[id] && !rueck) {
+    Sperre s; cfg.rest[id] = max(0.0f, cfg.rest[id] - gefahren / cfg.schritteProMl[id]);
+  }
+  if (ok) status("Hand: %s fertig", PUMPE[id].name);
+}
+
+// Ausgang ohne Pumpenzuordnung pruefen: Schrittmotor 10 s langsam drehen und die Pins zuruecklesen
+static void portTest(uint8_t k, bool dirHigh) {
+  const pumpen::Port &c = pumpen::PORT[k];
+  if (c.pin == ruehr.pin) { fehler("%s ist dem Ruehrer zugeordnet", c.name); return; }
+  for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k && pumpen::dc[i]) { fehler("%s: dort ist eine DC-Pumpe eingestellt", c.name); return; }
+  status("Test %s: GPIO %d, dreht 10 s", c.name, c.pin);
+  pumpen::motorenAus();
+  pumpen::dcModus = false;
+  pumpen::starteSchritte(c.pin, 4000, dirHigh, 400, false);
+  int an = pumpen::enHigh ? HIGH : LOW;
+  bool en = true, rst = true, andere = true, dir = true;
+  uint32_t t0 = millis();
+  while (pumpen::laeuft && !abbruch && millis() - t0 < 15000) {
+    en = en && digitalRead(c.pin) == an;
+    rst = rst && digitalRead(PIN_RST) == HIGH;
+    dir = dir && digitalRead(PIN_DIR) == (dirHigh ? HIGH : LOW);
+    for (auto &q : pumpen::PORT) if (q.pin != c.pin && q.pin != ruehr.pin && digitalRead(q.pin) == an) andere = false;
+    delay(20);
+  }
+  bool ganz = !pumpen::laeuft;
+  pumpen::stopp();
+  if (abbruch) fehler("Abgebrochen");
+  else if (!en)     fehler("%s: GPIO %d schaltet nicht (Kurzschluss?)", c.name, c.pin);
+  else if (!rst)    fehler("RST (GPIO %d) geht nicht auf HIGH (Kurzschluss?)", PIN_RST);
+  else if (!dir)    fehler("DIR (GPIO %d) folgt nicht (Kurzschluss?)", PIN_DIR);
+  else if (!andere) fehler("Ein anderer EN-Pin schaltet mit (Kabel vertauscht oder gebrueckt?)");
+  else if (!ganz)   fehler("Test %s: Zeitlimit", c.name);
+  else status("%s: ESP32 in Ordnung (GPIO %d). Dreht der Motor nicht: Kabel, Platine oder Treiber", c.name, c.pin);
+}
+
 // ------------------------------------------------------------- Arbeits-Task ----
 static void ausfuehren(const Auftrag &a) {
   switch (a.b) {
@@ -532,6 +610,8 @@ static void ausfuehren(const Auftrag &a) {
         status("%s: Verstaerkungsstufe %d, Licht %s, LED %s", sensor.name, sensor.gain, hell ? "ok" : "ZU SCHWACH/ZU HELL", wirkt ? "ok" : "OHNE WIRKUNG");
         sensor.led(true); warte(3000); sensor.led(false); }   // zum Hinschauen
       break;
+    case B_HANDSEK:   handSekunden(a.id, a.wert >> 1, a.wert & 1); break;
+    case B_PORT:      portTest(a.id, a.wert); break;
     case B_WECHSEL:   if (pumpeKlar(a.id)) wechsel(a.id, a.wert); break;
     case B_EINMESSEN: if (pumpeKlar(a.id)) einmessen(a.id); break;
     case B_MANUELL: {                                 // Handbetrieb, wert = Mikroliter (negativ = rueckwaerts)
@@ -570,22 +650,27 @@ static void ausfuehren(const Auftrag &a) {
       break;
   }
 }
+static void bearbeiten(const Auftrag &a) {
+  abbruch = false; { Sperre s; fehler_[0] = 0; }
+  if (!ruehrenErlaubt(a.b)) { ruehrHand = false; ruehrer(false); }
+  ausfuehren(a);
+  if (a.b != B_LIVE && a.b != B_SENSOR && a.b != B_PORT) speichern();      // Fuellstaende
+  if (!ruehrHand) ruehrer(false);
+  sensor.led(false); pumpen::stopp();
+  if (fehler_[0]) status("Gestoppt");
+}
 static void arbeitsTask(void *) {
   Auftrag a;
   for (;;) {
     if (xQueueReceive(auftraege, &a, portMAX_DELAY) != pdTRUE) continue;
-    abbruch = false; { Sperre s; fehler_[0] = 0; }
-    ausfuehren(a);
-    if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
-    ruehrer(false); sensor.led(false); pumpen::stopp();
-    if (fehler_[0]) status("Gestoppt");
+    bearbeiten(a);
     beschaeftigt = false; ablaufSchritt = 0; planMaske = 0; planFertig = 0;
   }
 }
 // Nur aus loop()/Webserver aufrufen
 static bool beauftrage(Befehl b, uint8_t id = 0, uint32_t wert = 0) {
   if (beschaeftigt) return false;
-  beschaeftigt = true;
+  aktuell = b; beschaeftigt = true;
   Auftrag a{ b, id, wert };
   if (xQueueSend(auftraege, &a, 0) == pdTRUE) return true;
   beschaeftigt = false; return false;
