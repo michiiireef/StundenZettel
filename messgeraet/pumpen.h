@@ -29,10 +29,11 @@ static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
 
 // Ports der KHfix4U: welche Pumpe an welchem Anschluss haengt, ist in der App waehlbar (NVS "port1").
 // Reihenfolge nicht aendern, der Index ist gespeichert. EN_EXT7 (GPIO 13, Summer) fehlt absichtlich.
+// EN_EXT2 (GPIO 12) fehlt ebenfalls absichtlich: In 1.14.0/1.14.1 trieb die Firmware GPIO 12 dauerhaft auf HIGH,
+// danach liefen die Ausgaenge der Zusatzplatinen nicht mehr (DIR folgte nicht). 1.13 hat GPIO 12 nie angefasst.
 struct Port { const char *name; int8_t pin; };
 static const Port PORT[] = { {"TANK", 32}, {"WASTE", 4}, {"TITRATION", 25}, {"EN_EXT1", 15},
-                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14},
-                             {"EN_EXT2", 12} };
+                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14} };
 static const int8_t PORTS = sizeof PORT / sizeof PORT[0];
 static int8_t ruehrPin = -1;               // haengt der Ruehrer an einem EXT-Ausgang, bleibt der hier unberuehrt
 static int8_t port[PUMPEN];                // Index in PORT, -1 = keiner
