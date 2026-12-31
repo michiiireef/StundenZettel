@@ -1,6 +1,6 @@
 {
-  "code": 9,
-  "name": "1.8",
-  "notes": "Neu: Bambu-Drucker mit Livebild (Livebild bei A1 und P1). Neue Geräte brauchen nach dem Passwort deine Freigabe, und du bekommst eine Mitteilung, wenn jemand rein will. Die Mitteilung vom Server-Handy zeigt jetzt KH, pH, PO4 und Temperatur.",
-  "size": 17567129
+  "code": 10,
+  "name": "1.9",
+  "notes": "Neu: Das Aquarium kann einen eigenen Hintergrund haben. Einstellen unter Einstellungen, Aussehen, Hintergrund beim Aquarium.",
+  "size": 17568433
 }
