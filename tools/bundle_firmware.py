@@ -24,3 +24,9 @@ name = {'frostfutter': 'Frostfutter', 'messgeraet': 'Messgeraet'}.get(typ, typ.c
 dst = root / f'{name}-Firmware-{ver}.bin'
 if src.resolve() != dst.resolve(): shutil.copyfile(src, dst)
 print(f"{name}-Firmware {ver} ({len(data)} Bytes) in die App gelegt")
+if typ in ('frostfutter', 'plankton'):
+    # Seite für den Schnellstart in der App; passt sie noch nicht zu beiden Firmwares, alte nicht weiterverwenden
+    import subprocess
+    if subprocess.run([sys.executable, str(root / 'tools/make_feeder.py')]).returncode:
+        for f in ('feeder.html', 'feeder.json'): (assets / f).unlink(missing_ok=True)
+        print('Hinweis: erst beide Firmwares einlegen, dann entsteht feeder.html')

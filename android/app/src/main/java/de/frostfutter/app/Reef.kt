@@ -305,10 +305,13 @@ object Reef {
         val devs = p.savedDevices
         val res = JSONArray()
         var changed = false
-        for (i in 0 until devs.length()) {
-            val d = devs.getJSONObject(i)
-            if (d.optString("kind") in setOf("ff", "jebao", Plug.KIND)) continue
-            val r = read(d.optString("name"), d.optString("url"), d.optString("rk"))
+        val list = (0 until devs.length()).map { devs.getJSONObject(it) }.filter { it.optString("kind") !in setOf("ff", "jebao", Plug.KIND) }
+        // alle Geräte gleichzeitig abfragen: ein ausgeschaltetes hält die anderen nicht auf
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(list.size.coerceIn(1, 6))
+        val jobs = list.map { d -> pool.submit<JSONObject> { read(d.optString("name"), d.optString("url"), d.optString("rk")) } }
+        pool.shutdown()
+        for ((i, d) in list.withIndex()) {
+            val r = jobs[i].get()
             res.put(r)
             // erkannte Geräteart merken (Logo in der App auch, wenn das Gerät offline ist)
             var k = r.optString("kind")
@@ -322,7 +325,13 @@ object Reef {
             val its = r.optJSONArray("items")
             if (k != "messgeraet" && !d.optBoolean("rd") && its != null && (0 until its.length()).any { its.optJSONObject(it)?.optString("k") in setOf("temp", "kh", "ph", "po4") }) { d.put("rd", true); changed = true }
         }
-        if (changed) p.savedDevices = devs
+        // nur die erkannten Merkmale übernehmen: inzwischen umbenannte oder gelöschte Geräte nicht zurückholen
+        val now = p.savedDevices
+        if (changed) {
+            for (i in 0 until now.length()) { val n = now.getJSONObject(i)
+                list.firstOrNull { it.optString("url") == n.optString("url") }?.let { d -> for (k in listOf("rk", "rl", "rd")) if (d.has(k)) n.put(k, d.get(k)) } }
+            p.savedDevices = now
+        }
         val s = JSONObject().put("time", System.currentTimeMillis()).put("devices", res).toString()
         p.reefJson = s
         return s

@@ -1,7 +1,7 @@
 {
- "code": 12,
- "name": "1.3.5",
- "notes": "Eigene Kategorie „Messgeräte“ für den Reef Analyser und künftige Messgeräte unter „Aquarium bearbeiten“.",
+ "code": 13,
+ "name": "1.3.6",
+ "notes": "Viel schneller: Frosty und Plankton öffnen sofort aus der App mit dem letzten Stand, langsame oder ausgeschaltete Geräte bremsen die anderen nicht mehr.",
  "apk": "Frostfutter-App.apk",
- "size": 3919263
+ "size": 3968509
 }

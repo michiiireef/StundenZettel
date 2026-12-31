@@ -602,12 +602,16 @@ window.hubToast=toast;
 // ---------------------------------------------------------------- WLAN-Steckdosen (eigene Geräte)
 const PLUGI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 9v2M14 9v2M9 14.5h6"/></svg>';
 let PS={},plE=null,plBusy=0;
+// Zuletzt gelesene Werte merken: Seiten zeigen sofort den letzten Stand (Verbindungspunkt bleibt gelb, bis das Gerät antwortet)
+const ldS=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}},svT={},svS=(k,o)=>{clearTimeout(svT[k]);svT[k]=setTimeout(()=>{const r={};for(const u in o)if(o[u]&&o[u].ok&&dev(u))r[u]=o[u];try{localStorage.setItem(k,JSON.stringify(r))}catch(e){}},300)};
+PS=ldS('ffPS');
 const plAq=()=>D.aqs.find(x=>x.id==aqC),plList=()=>{const a=plAq();return a?a.devs.map(dev).filter(isPL):[]};
 // Pausen-Info aus dem Status des zuständigen Automaten
 function plFF(d){const st=d.feed&&D.status[d.feed];if(!st||!st.plugs)return null;return st.plugs.find(x=>x.enabled&&x.host==d.ip&&(+x.ch||0)==(+d.ch||0))||null}
 function plLine(d){const s=PS[d.url],q=plFF(d);if(!s)return['Wird aktualisiert …','warn'];if(!s.ok)return hlState(d.url)=='bad'?[(s.err?s.err+' · ':'')+hlTxt(d.url),'bad']:['Wird aktualisiert …','warn'];
  let t=s.on==1?'An':s.on==0?'Aus':'?';if(s.w!=null&&s.on==1)t+=' · '+f(s.w,1).replace(/,0$/,'')+' W';
  if(q&&q.maint)t+=' · Wartung';else if(q&&q.paused)t+=q.left<0?' · Futterpause':` · Futterpause, an in ${Math.ceil(q.left/60)} min`;
+ if(hlState(d.url)!='ok')return[t+(hlState(d.url)=='bad'?' · '+hlTxt(d.url):' · wird aktualisiert …'),hlCls(d.url)];
  return[t,q&&(q.paused||q.maint)?'warn':s.on==1?'ok':'']}
 function plSum(){const l=plList();if(!l.length)return['Keine – tippen zum Hinzufügen',''];const on=l.filter(d=>PS[d.url]&&PS[d.url].on==1).length,off=l.filter(d=>hlState(d.url)=='bad').length,pz=l.filter(d=>{const x=plFF(d);return x&&(x.paused||x.maint)}).length;
  return[`${on} von ${l.length} an`+(pz?` · ${pz} pausiert`:'')+(off?` · ${off} nicht erreichbar`:''),off?'bad':pz?'warn':'']}
@@ -620,7 +624,7 @@ function plInfo(d){const ff=d.feed&&dev(d.feed),p=[];p.push(['Tasmota','Shelly',
  if(ff){if(d.feedOn)p.push(`Futterpause ${d.pauseMin} min (${ff.name})`);}if(d.maint)p.push('bei Wartung aus');return p.join(' · ')}
 function plugsOpen(){plE=null;$('#plEd').style.display='none';$('#plMain').style.display='';$('#plAdd').style.display='none';show('plugs');plDraw();A.plugInit()}
 function plBack(){if($('#plEd').style.display!='none'){plEdClose();return}show('ctl')}
-window.plugUpdate=m=>{Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&PS[u]&&PS[u].ok)delete m[u]});Object.assign(PS,m||{});if(curTab=='plugs'&&$('#plEd').style.display=='none')plDraw();if(curTab=='ctl')plTile()};
+window.plugUpdate=m=>{Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&PS[u]&&PS[u].ok)delete m[u]});Object.assign(PS,m||{});svS('ffPS',PS);if(curTab=='plugs'&&$('#plEd').style.display=='none')plDraw();if(curTab=='ctl')plTile()};
 function plTile(){const e=$('#plSumT');if(!e)return;const[t,c]=plSum();e.textContent=t;e.className='st '+c}
 function plToggle(u){const s=PS[u];const on=!(s&&s.on==1);if(s)s.on=on?1:0;plDraw();A.plugSet(u,on)}
 function plAddOpen(){const e=$('#plAdd');e.style.display=e.style.display=='none'?'':'none';if(e.style.display=='')e.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -1139,7 +1143,7 @@ $('#mCh').onpointermove=$('#mCh').onpointerdown=v=>{if(!MG)return;const r=$('#mC
 $('#mCh').onpointerleave=()=>{$('#mTip').style.display='none';if(MG&&$('#mCu'))$('#mCu').setAttribute('visibility','hidden')};
 addEventListener('resize',()=>{if(curTab=='mg'&&mTab=='kurve'){mgMal();mgSpMal()}});
 // KH-/PO4-Messgerät: Werte, Verlauf der letzten 7 Tage, Behälter
-let kU=null,KD={};
+let kU=null,KD=ldS('ffKD');
 function khOpen(u){kU=u;kRK='';show('kh');khDraw();khLoad()}
 // Grenzwerte (Farbbereiche) für KH / PO4 / pH – werden in der App gespeichert
 const RDEF={khRL:6.3,khL:7.3,khH:7.6,khRH:8.6,poRL:.01,poL:.03,poH:.08,poRH:.15,phRL:7.8,phL:8,phH:8.3,phRH:8.5},RST={kh:.1,po:.005,ph:.05},RLB=[['RL','Rot unter'],['L','Grün von'],['H','Grün bis'],['RH','Rot über']];
@@ -1158,7 +1162,7 @@ function rangeSave(){const o={};let bad='';document.querySelectorAll('#kRange .r
  D.range=Object.assign({},RDEF,D.range||{},o);A.rangeSet&&A.rangeSet(JSON.stringify(o));khDraw();toast('Grenzwerte gespeichert')}
 function rangeReset(){const ks=kRK.split(',').filter(Boolean);ks.forEach(k=>{const p=KHM[k].r;RLB.forEach(([s2])=>{$('#rg-'+p+s2).value=RDEF[p+s2]});rangeBar(p)})}
 function khLoad(){if(kU)A.reefDetail(kU)}
-window.reefDetail=o=>{if(o&&o.url){KD[o.url]=o;if(curTab=='kh'&&o.url==kU)khDraw()}};
+window.reefDetail=o=>{if(o&&o.url){hlMark(o.url,!!o.ok);if(!o.ok&&KD[o.url]&&KD[o.url].ok)KD[o.url].off=1;else{KD[o.url]=o;svS('ffKD',KD)}if(curTab=='kh'&&o.url==kU)khDraw()}};
 const KHM={kh:{l:'KH',u:'dKH',d:2,r:'kh'},ph:{l:'pH',u:'',d:2,r:'ph'},po4:{l:'PO₄',u:'mg/l',d:3,r:'po'},temp:{l:'Temperatur',u:'°C',d:1,r:null}};
 const fmtN=(v,d)=>(+v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 function agoTxt(t){const m=Math.round((Date.now()/1000-t)/60);return m<2?'gerade eben':m<60?'vor '+m+' min':m<48*60?'vor '+Math.round(m/60)+' h':'vor '+Math.round(m/1440)+' Tagen'}
@@ -1180,7 +1184,7 @@ function khDraw(){const d=dev(kU),o=KD[kU],r=reefDev(kU);$('#kTitle').textConten
  $('#kBig').innerHTML=ms.map(x=>{const lv=reefLv({k:x.k,n:x.v});return `<div class="${lv>=0?'lv'+lv:''}"><small>${escH(x.l)}</small><b>${fmtN(x.v,x.d)}</b><small>${escH(x.u)||'&nbsp;'}${x.set!=null?' · Soll '+fmtN(x.set,1):''}</small></div>`}).join('')||'<div class="mut">wird abgefragt …</div>';
  rangeDraw([...new Set(ms.map(x=>x.k).filter(k=>KHM[k]&&KHM[k].r))]);
  const hs=ms.filter(x=>x.h&&x.h.length),lt=Math.max(0,...hs.map(x=>x.h[x.h.length-1][0]));
- $('#kLast').textContent=lt?'Letzter Messwert '+agoTxt(lt):(o&&!o.ok?'Gerät antwortet nicht':'');
+ $('#kLast').textContent=lt?(o&&o.off?'Gerät antwortet nicht · ':'')+'Letzter Messwert '+agoTxt(lt):(o&&!o.ok?'Gerät antwortet nicht':'');
  $('#kWarn').textContent=lt&&Date.now()/1000-lt>86400?'Achtung: seit über 24 Stunden kein neuer Messwert.':'';
  $('#kCharts').innerHTML=!o?'<div class="card"><div class="mut">Verlauf wird geladen …</div></div>':hs.map(x=>{const p=x.h,a1=khAvg(p,86400),a7=khAvg(p,7*86400),vs=p.map(y=>y[1]);
   return `<div class="card kch"><h2>${escH(x.l)} – letzte 7 Tage</h2>${khChart(p,x.k,x.d,x.set)}<div class="kst"><span>Ø 24 h <b>${a1!=null?fmtN(a1,x.d):'–'}</b></span><span>Ø 7 Tage <b>${a7!=null?fmtN(a7,x.d):'–'}</b></span><span>min <b>${fmtN(Math.min(...vs),x.d)}</b></span><span>max <b>${fmtN(Math.max(...vs),x.d)}</b></span></div></div>`}).join('');
@@ -1240,7 +1244,7 @@ const JBL={SwitchON:'Pumpe läuft',PulseTide:'Wellenart',FeedSwitch:'Futterpause
  Fault_Overcurrent:'Überstrom / Kurzschluss',Fault_Overvoltage:'Überspannung',Fault_OverTemp:'Motor zu heiß',Fault_Undervoltage:'Unterspannung',Fault_Lockedrotor:'Motor blockiert',Fault_no_liveload:'Läuft ohne Last (trocken?)',Fault_UART:'Modul-Verbindungsfehler'};
 const JBE={Mode:['Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung'],Linkage:['Einzeln','Master','Slave','Slave (abwechselnd)'],AutoMode:['Stopp','Klassische Welle','Sinus-Welle','Zufalls-Welle','Konstante Strömung','Futterpause'],PulseTide:['Puls','Gezeiten'],AutoPulseTide:['Puls','Gezeiten']};
 const JBU={Flow:'%',Frequency:'%',FeedTime:'min',AutoFlow:'%',AutoFreq:'%',AutoFeedTime:'min'};
-let JB={},JD={},pU=null,jbBusy=0;
+let JB=ldS('ffJB'),JD=ldS('ffJD'),pU=null,jbBusy=0;
 // Modelle mit eigener Liste (z.B. Wavemaker Pro) haben Vorrang vor den Standard-Namen
 const jbName=(n,i,u)=>{const a=JD[u||pU]&&JD[u||pU].attrs&&JD[u||pU].attrs.find(x=>x.n==n&&x.de);return(a&&a.en[i])||(JBE[n]&&JBE[n][i])||i};
 const jbFaults=v=>Object.keys(v||{}).filter(k=>k.startsWith('Fault_')&&v[k]);
@@ -1251,8 +1255,8 @@ const hlDotC=c=>`<i class="hd ${c=='bad'?'bad':c=='warn'?'upd':'ok'}"></i>`;
 function jbLive(){D.devices.filter(isJB).forEach(d=>{const e=$('#js-'+ue(d.url));if(!e)return;const[t,c]=jbLine(JB[d.url]||(HL[d.url]?{u:d.url,ok:false}:null));e.innerHTML=hlDotC(c)+escH(t);e.className='st '+c})}
 let JW={};window.jebaoUpdate=m=>{Object.keys(m||{}).forEach(u=>{if(m[u]&&m[u].sent)JW[u]=m[u]});
  // Lesefehler: bis zum 3. Fehlversuch den letzten guten Stand behalten (dann gelb), danach rot
- Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;x.u=u;if(x.sent)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&JB[u]&&JB[u].ok)delete m[u]});Object.assign(JB,m||{});jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
-window.jebaoDesc=(u,o)=>{JD[u]=o;if(curTab=='pump'&&u==pU)pumpDraw()};
+ Object.keys(m||{}).forEach(u=>{const x=m[u];if(!x)return;x.u=u;if(x.sent)return;hlMark(u,!!x.ok);if(!x.ok&&hlState(u)!='bad'&&JB[u]&&JB[u].ok)delete m[u]});Object.assign(JB,m||{});svS('ffJB',JB);jbLive();if(curTab=='pump'&&pU&&m&&m[pU])pumpDraw()};
+window.jebaoDesc=(u,o)=>{if(JD[u]&&JD[u].ok&&!(o&&o.ok))return;JD[u]=o;svS('ffJD',JD);if(curTab=='pump'&&u==pU)pumpDraw()};
 window.jebaoFound=list=>{jbBusy=0;const b=$('#jbScanB');b.disabled=false;b.textContent='Pumpen im WLAN suchen';const a=aqNow();
  const known=new Set(D.devices.filter(isJB).map(d=>d.url));list=(list||[]).filter(x=>!known.has('jebao://'+x.ip));
  $('#jbFound').innerHTML=list.length?list.map(x=>`<div class="jbf"><div class="pi" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#0a3b52;color:#8fe8ff">${PUMPI}</div><div><b>Jebao-Pumpe</b><small>${escH(x.ip)}${x.mac?' · '+escH(x.mac):''}</small></div><button class="b p" data-j='${escH(JSON.stringify(x))}' onclick="jbAdd(JSON.parse(this.dataset.j))">+ Hinzufügen</button></div>`).join('')

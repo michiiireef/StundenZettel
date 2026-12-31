@@ -39,7 +39,22 @@ class MainActivity : Activity() {
     private lateinit var address: EditText
 
     private val ui = Handler(Looper.getMainLooper())
+    // io: Schalt- und Schreibbefehle, streng der Reihe nach
     private val io = Executors.newSingleThreadExecutor()
+    // bg: alles, was nur liest. Ein langsames oder ausgeschaltetes Gerät hält so die anderen nicht mehr auf.
+    private val bg = Executors.newFixedThreadPool(8)
+    private val running = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Lese-Aufgabe starten; läuft dieselbe schon, wird sie nicht noch einmal eingereiht */
+    private fun once(key: String, f: () -> Unit) {
+        if (!running.add(key)) return
+        bg.execute { try { f() } finally { running.remove(key) } }
+    }
+    /** Typ und Firmware eines Futterautomaten laut letztem bekannten Status */
+    private fun feederPage(url: String): Pair<String, String>? {
+        val st = synchronized(devStatus) { devStatus[url] } ?: runCatching { prefs.statusCache?.let { org.json.JSONObject(it) }?.optJSONObject(url) }.getOrNull() ?: return null
+        val t = st.optString("type").ifEmpty { "frostfutter" }
+        return (t to st.optString("fw")).takeIf { FeederPage.has(this, t, it.second) }
+    }
     /** Eigene Threads fürs Messgerät: nicht hinter Bluetooth-Suche oder anderen Geräten warten */
     private val meterIo = Executors.newFixedThreadPool(3)
     private val meterBusy = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -68,7 +83,7 @@ class MainActivity : Activity() {
         val u = web.url ?: return
         if (!u.startsWith("http") && !u.startsWith("file")) return
         pendingGoto = null
-        web.evaluateJavascript("setTimeout(function(){window.goTo&&goTo('$g')},700)", null)
+        web.evaluateJavascript("setTimeout(function(){window.goTo&&goTo('$g')},150)", null)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -88,7 +103,7 @@ class MainActivity : Activity() {
     /** Aus dem Widget: Futterautomat (mit Sprung zur Einstellung) bzw. ReefManager-Gerät öffnen. */
     private fun openFromWidget(dev: String) {
         Net.bindToWifi(this, false)
-        if (savedKind(dev) == "ff") { prefs.url = dev; tryConnect(dev, remember = true, ap = false) }
+        if (savedKind(dev) == "ff") { prefs.url = dev; if (feederPage(dev) != null) openDevice(dev) else tryConnect(dev, remember = true, ap = false) }
         else openWeb(dev)
     }
 
@@ -158,6 +173,7 @@ class MainActivity : Activity() {
         val saved = prefs.url
         if (saved != null && pendingGoto != null) {
             address.setText(saved.removePrefix("http://"))
+            if (savedKind(saved) == "ff" && feederPage(saved) != null) { openDevice(saved); return }
             loading.visibility = View.VISIBLE
             setup.visibility = View.GONE
             io.execute {
@@ -220,7 +236,18 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): android.webkit.WebResourceResponse? {
                 Recorder.note(req.method ?: "GET", req.url.toString())
-                return null
+                if (req.method != "GET") return null
+                val base = currentBase?.takeIf { it.startsWith("http") } ?: return null
+                val u = req.url
+                val path = u.path ?: ""
+                if ((path != "/" && path != "/icon.svg" && path != "") || !u.query.isNullOrEmpty() ||
+                    "${u.scheme}://${u.encodedAuthority}" != base.trimEnd('/') || savedKind(base) != "ff") return null
+                return runCatching {
+                    val (type, fw) = feederPage(base) ?: return null
+                    if (path == "/icon.svg") FeederPage.response(assets.open(if (type == "plankton") "icon-plankton.svg" else "icon-frostfutter.svg").use { it.readBytes() }, "image/svg+xml")
+                    else if (req.isForMainFrame) FeederPage.html(this@MainActivity, type, fw)?.let { FeederPage.response(it.toByteArray(), "text/html") }
+                    else null
+                }.getOrNull()
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
@@ -326,7 +353,7 @@ class MainActivity : Activity() {
             /** Steckdosen-Seite geöffnet: alte Einträge aus den Automaten übernehmen (einmal), dann Zustand lesen. */
             @android.webkit.JavascriptInterface
             fun plugInit() {
-                io.execute {
+                once("plugInit") {
                     if (!plugImported) {
                         val n = runCatching { Plug.importFromFeeders(this@MainActivity) }.getOrDefault(0)
                         plugImported = true
@@ -346,15 +373,15 @@ class MainActivity : Activity() {
             }
 
             @android.webkit.JavascriptInterface
-            fun plugReadAll() { io.execute { plugReadAllNow() } }
+            fun plugReadAll() { once("plugs") { plugReadAllNow() } }
 
             @android.webkit.JavascriptInterface
-            fun plugScan() { io.execute { jsCall("plugFound", Plug.scan(this@MainActivity).toString()) } }
+            fun plugScan() { bg.execute { jsCall("plugFound", Plug.scan(this@MainActivity).toString()) } }
 
             @android.webkit.JavascriptInterface
             fun plugProbe(ip: String) {
                 if (!ip.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?"))) return
-                io.execute { jsCall("plugFound", org.json.JSONArray().apply { Plug.identify(ip, 3000)?.let { put(it) } }.put(org.json.JSONObject().put("probe", ip)).toString()) }
+                bg.execute { jsCall("plugFound", org.json.JSONArray().apply { Plug.identify(ip, 3000)?.let { put(it) } }.put(org.json.JSONObject().put("probe", ip)).toString()) }
             }
 
             /** Steckdose anlegen oder ändern (json: name, type, ip, ch, pass, feed, feedOn, pauseMin, maint). */
@@ -450,7 +477,7 @@ class MainActivity : Activity() {
                         prefs.url = url
                         // Gerade erst erreichbar gewesen (Status der Aquarien-Seite < 30 s alt)? Dann ohne erneute Prüfung sofort öffnen.
                         val fresh = synchronized(devStatus) { devStatus[url] != null && System.currentTimeMillis() - (devStatusAt[url] ?: 0) < 60_000 }
-                        if (fresh) openDevice(url) else tryConnect(url, remember = true, ap = false)
+                        if (fresh || feederPage(url) != null) openDevice(url) else tryConnect(url, remember = true, ap = false)
                     } else openWeb(url)
                 }
             }
@@ -569,14 +596,14 @@ class MainActivity : Activity() {
 
             // ---- Firmware online suchen (firmware.json im Repository), Ergebnis an window.fwOnline
             @android.webkit.JavascriptInterface
-            fun fwCheckOnline() { io.execute { jsCall("fwOnline", runCatching { Firmware.checkOnline(this@MainActivity) }.getOrElse { org.json.JSONObject().put("ok", false).put("err", it.message ?: "Fehler") }.toString()) } }
+            fun fwCheckOnline() { bg.execute { jsCall("fwOnline", runCatching { Firmware.checkOnline(this@MainActivity) }.getOrElse { org.json.JSONObject().put("ok", false).put("err", it.message ?: "Fehler") }.toString()) } }
             @android.webkit.JavascriptInterface
             fun fwSource(type: String): String = Firmware.source(this@MainActivity, type)
 
             // ---- App-Update (GitHub-Release)
             @Volatile private var updUrl = ""
             @android.webkit.JavascriptInterface
-            fun appUpdCheck() { io.execute { val r = AppUpdate.check(this@MainActivity); if (r.optBoolean("neu")) updUrl = r.optString("url"); jsCall("appUpd", r.toString()) } }
+            fun appUpdCheck() { bg.execute { val r = AppUpdate.check(this@MainActivity); if (r.optBoolean("neu")) updUrl = r.optString("url"); jsCall("appUpd", r.toString()) } }
             @android.webkit.JavascriptInterface
             fun appUpdGet() {
                 val u = updUrl; if (u.isEmpty()) return
@@ -592,7 +619,7 @@ class MainActivity : Activity() {
             }
 
             @android.webkit.JavascriptInterface
-            fun jebaoScan() { io.execute { jsCall("jebaoFound", Jebao.discover(this@MainActivity).toString()) } }
+            fun jebaoScan() { bg.execute { jsCall("jebaoFound", Jebao.discover(this@MainActivity).toString()) } }
 
             @android.webkit.JavascriptInterface
             fun jebaoAdd(aq: String?, ip: String, pk: String, mac: String, name: String) {
@@ -618,13 +645,13 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun jebaoDescribe(url: String) {
                 val d = jbDev(url) ?: return
-                io.execute { jsCall("jebaoDesc", org.json.JSONObject.quote(url) + "," + Jebao.describe(this@MainActivity, jbPk(d)).put("pk", d.optString("pk")).toString()) }
+                bg.execute { jsCall("jebaoDesc", org.json.JSONObject.quote(url) + "," + Jebao.describe(this@MainActivity, jbPk(d)).put("pk", d.optString("pk")).toString()) }
             }
 
             @android.webkit.JavascriptInterface
             fun jebaoRead(url: String) {
                 val d = jbDev(url) ?: return
-                io.execute {
+                once("jb $url") {
                     val r = Jebao.read(this@MainActivity, Jebao.ipOf(url), jbPk(d))
                     jsCall("jebaoUpdate", org.json.JSONObject().put(url, r).toString())
                 }
@@ -635,7 +662,7 @@ class MainActivity : Activity() {
                 val a = prefs.savedDevices
                 val l = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("kind") == "jebao" }
                 if (l.isEmpty()) return
-                io.execute {
+                once("jebao") {
                     val pool = Executors.newFixedThreadPool(minOf(4, l.size))
                     val f = l.map { d -> d.optString("url") to pool.submit<org.json.JSONObject> { Jebao.read(this@MainActivity, Jebao.ipOf(d.optString("url")), jbPk(d)) } }
                     val o = org.json.JSONObject()
@@ -676,6 +703,23 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun home() { ui.post { showHub(null) } }
 
+            /** Der Automat hat eine andere Firmware als die gezeigte Seite: passende Seite holen und neu laden */
+            @android.webkit.JavascriptInterface
+            fun pageFw(fw: String) {
+                val url = currentBase ?: return
+                if (savedKind(url) != "ff" || !fw.matches(Regex("[0-9][0-9A-Za-z.\\-]{0,15}"))) return
+                val old = synchronized(devStatus) { devStatus[url] }
+                if (old?.optString("fw") == fw && feederPage(url) == null) return
+                once("page $url") {
+                    val st = Net.status(fastUrl(url), 4000) ?: return@once
+                    FeederPage.fetch(this@MainActivity, fastUrl(url), st.optString("type").ifEmpty { "frostfutter" }, st.optString("fw"))
+                    ui.post {
+                        synchronized(devStatus) { devStatus[url] = st; devStatusAt[url] = System.currentTimeMillis() }
+                        if (currentBase == url) web.reload()
+                    }
+                }
+            }
+
             /** Name des geöffneten Automaten, sein Aquarium und die Geräte dieses Aquariums (für die Weboberfläche) */
             @android.webkit.JavascriptInterface
             fun devCtx(): String {
@@ -703,8 +747,8 @@ class MainActivity : Activity() {
 
             @android.webkit.JavascriptInterface
             fun reefRefresh() {
-                io.execute {
-                    val j = runCatching { Reef.readAll(this@MainActivity) }.getOrNull() ?: return@execute
+                once("reef") {
+                    val j = runCatching { Reef.readAll(this@MainActivity) }.getOrNull() ?: return@once
                     ui.post { web.evaluateJavascript("window.reefUpdate&&reefUpdate($j)", null) }
                 }
             }
@@ -763,7 +807,7 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun meterGet(url: String, path: String) {
                 if (!url.startsWith("http") || !path.startsWith("/api/") || path.contains("..")) return
-                io.execute {
+                once("get $url") {
                     val d = Net.getJson(url, path, 4000)
                     jsCall("meterGet", org.json.JSONObject().put("url", url).put("path", path).put("ok", d != null).apply { if (d != null) put("d", d) }.toString())
                 }
@@ -773,7 +817,7 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun meterCurve(url: String, id: Int) {
                 if (!url.startsWith("http")) return
-                io.execute {
+                once("kurve $url $id") {
                     val k = Net.getJson(url, "/api/kurve?id=$id", 8000)
                     jsCall("meterCurve", org.json.JSONObject().put("url", url).put("id", id).put("ok", k != null).apply { if (k != null) put("k", k) }.toString())
                 }
@@ -811,18 +855,18 @@ class MainActivity : Activity() {
             fun meterFirmwareNow(url: String, fw: String, busy: Boolean) {
                 // Stand kommt von der App-Seite, das Fenster geht sofort auf; ein laufendes Gerät lehnt das Update selbst ab
                 if (!url.startsWith("http")) return
-                ui.post { Firmware.install(this@MainActivity, url, fw, busy, "messgeraet") { io.execute { Thread.sleep(10_000); meterStatus(url) } } }
+                ui.post { Firmware.install(this@MainActivity, url, fw, busy, "messgeraet") { bg.execute { Thread.sleep(10_000); meterStatus(url) } } }
             }
 
             @android.webkit.JavascriptInterface
             fun meterFirmware(url: String) {
                 if (!url.startsWith("http")) return
-                io.execute {
+                bg.execute {
                     val s = Net.meter(url, 5000)
                     ui.post {
                         if (s == null) android.widget.Toast.makeText(this@MainActivity, "Messgerät antwortet nicht", android.widget.Toast.LENGTH_SHORT).show()
                         else Firmware.install(this@MainActivity, url, s.optString("fw"), s.optBoolean("laeuft"), "messgeraet") {
-                            io.execute { Thread.sleep(10_000); meterStatus(url) }
+                            bg.execute { Thread.sleep(10_000); meterStatus(url) }
                         }
                     }
                 }
@@ -832,7 +876,7 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun reefDetail(url: String) {
                 if (!url.startsWith("http")) return
-                io.execute {
+                once("detail $url") {
                     val j = runCatching { Reef.detail(url) }.getOrElse { org.json.JSONObject().put("url", url).put("ok", false) }
                     jsCall("reefDetail", j.toString())
                 }
@@ -924,7 +968,7 @@ class MainActivity : Activity() {
             listOf(base, nb).firstNotNullOfOrNull { u -> devStatus[u]?.takeIf { now - (devStatusAt[u] ?: 0L) < 30_000 } }
         }
         if (cached == null && force) android.widget.Toast.makeText(this, "Gerät wird abgefragt …", android.widget.Toast.LENGTH_SHORT).show()
-        io.execute {
+        bg.execute {
             val s = cached ?: (Net.getJson(nb, "/api/status", 3000) ?: Net.getJson(nb, "/api/status", 3000))?.takeIf { it.has("phase") || it.optString("type") == "messgeraet" }
             val fw = s?.optString("fw") ?: ""
             val type = s?.optString("type")?.ifEmpty { null } ?: "frostfutter"
@@ -942,7 +986,7 @@ class MainActivity : Activity() {
                     Firmware.install(this, nb, fw, busy, type) {
                         // Neustart abwarten: erst neu laden, wenn der Automat wieder antwortet
                         otaUntil = android.os.SystemClock.elapsedRealtime() + 120_000
-                        io.execute {
+                        bg.execute {
                             Thread.sleep(6000)
                             while (android.os.SystemClock.elapsedRealtime() < otaUntil && Net.status(nb, 3000) == null && Net.meter(nb, 3000) == null) Thread.sleep(2000)
                             ui.post { otaUntil = 0; if (currentBase == base) web.reload() }
@@ -971,7 +1015,7 @@ class MainActivity : Activity() {
     private fun tryConnect(url: String, remember: Boolean, ap: Boolean) {
         loading.visibility = View.VISIBLE
         message.visibility = View.GONE
-        io.execute {
+        bg.execute {
             val net = if (ap) Net.wifiNetwork(this) else null
             val f = if (ap) url else fastUrl(url)
             val st = Net.status(f, 4000, net) ?: if (f != url) Net.status(url, 4000, net) else null
@@ -1393,8 +1437,10 @@ class MainActivity : Activity() {
         if (prefs.widget2Url == url) prefs.widget2Url = null
         if (prefs.url == url) prefs.url = null
         renderSaved()
-        io.execute { runCatching { StatusWidget.refresh(this, null) } }
+        bg.execute { runCatching { StatusWidget.refresh(this, null) } }
     }
+
+    private val pageTried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private fun refreshDeviceStatus() {
         if (statusLoading) return
@@ -1405,11 +1451,16 @@ class MainActivity : Activity() {
         }
         if (urls.isEmpty()) return
         statusLoading = true
-        io.execute {
+        bg.execute {
             val pool = Executors.newFixedThreadPool(minOf(4, urls.size))
             val futures = urls.associateWith { u -> pool.submit<org.json.JSONObject?> { val f = fastUrl(u); Net.status(f, 2500) ?: if (f != u) Net.status(u, 2500) else null } }
             val res = futures.mapValues { runCatching { it.value.get() }.getOrNull() }
             pool.shutdown()
+            // Seite zu einer anderen Firmware-Version einmal im Hintergrund merken, damit sie beim nächsten Öffnen sofort da ist
+            for ((u, v) in res) v?.optString("fw")?.takeIf { it.isNotEmpty() }?.let { fw ->
+                val t = v.optString("type").ifEmpty { "frostfutter" }
+                if (!FeederPage.has(this, t, fw) && pageTried.add("$u $fw")) once("page $u") { FeederPage.fetch(this, fastUrl(u), t, fw) }
+            }
             ui.post {
                 statusLoading = false
                 synchronized(devStatus) {
@@ -1469,7 +1520,7 @@ class MainActivity : Activity() {
     private fun refreshReefList() {
         if (reefLoading || (0 until prefs.savedDevices.length()).none { prefs.savedDevices.getJSONObject(it).optString("kind") != "ff" }) return
         reefLoading = true
-        io.execute {
+        bg.execute {
             val j = runCatching { Reef.readAll(this) }.getOrNull()
             ui.post {
                 reefLoading = false
@@ -1629,13 +1680,14 @@ class MainActivity : Activity() {
     }.getOrDefault(false)
 
     private fun openWeb(url: String) {
-        if (reefFresh(url)) { openDevice(url); return }
-        loading.visibility = View.VISIBLE
-        io.execute {
+        openDevice(url)
+        if (reefFresh(url)) return
+        // Seite lädt schon; nur wenn das Gerät gar nicht antwortet, zurück zur Startseite
+        val t = openT0
+        bg.execute {
             val ok = Net.probe(url, 4000)
             ui.post {
-                loading.visibility = View.GONE
-                if (ok) openDevice(url) else showHub("${url.removePrefix("http://")} ist gerade nicht erreichbar.")
+                if (!ok && currentBase == url && openT0 == t && t > 0) showHub("${url.removePrefix("http://")} ist gerade nicht erreichbar.")
             }
         }
     }
