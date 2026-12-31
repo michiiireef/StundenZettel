@@ -398,6 +398,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="card" id="mRuC" style="display:none"><h2>Rührer <small class="mut" id="mRuS"></small></h2>
   <div class="btns"><button class="b p" id="mRuB" onclick="mgRu()">Einschalten</button></div>
   <div class="row"><label for="mRuT">Drehzahl <b id="mRuV"></b></label><input id="mRuT" type="range" min="5" max="100" step="5" style="flex:1" oninput="$('#mRuV').textContent=this.value+' %'" onchange="mgCmd('rtempo',0,this.value)"></div>
+  <div class="row" id="mRuHzR"><label for="mRuHz">PWM-Frequenz<small class="mut" style="display:block">Ist der Motor laut, eine andere probieren</small></label><select id="mRuHz" style="flex:0 1 210px" onchange="mgCmd('rfreq',0,this.value)"><option value="100">100 Hz</option><option value="250">250 Hz</option><option value="500">500 Hz</option><option value="1000">1.000 Hz</option><option value="2000">2.000 Hz</option><option value="5000">5.000 Hz</option><option value="10000">10.000 Hz</option><option value="16000">16.000 Hz</option><option value="20000">20.000 Hz (Standard)</option><option value="25000">25.000 Hz</option><option value="32000">32.000 Hz</option><option value="40000">40.000 Hz</option></select></div>
   <div class="row"><label for="mRuP">GPIO</label><select id="mRuP" style="flex:0 1 210px" onchange="mgCmd('rpin',0,this.value)"></select></div>
   <div class="mut">Läuft, bis du ihn ausschaltest, STOPP drückst oder eine Messung startet. Beim Start dreht er kurz mit voller Kraft an und geht dann auf die eingestellte Drehzahl. Drehzahl und GPIO werden gespeichert und gelten auch beim Messen.<br>GPIO suchen: einschalten, dann einen GPIO nach dem anderen wählen, bis er dreht. 13 ist der Summer.</div>
 </div>
@@ -409,7 +410,8 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut" style="margin-top:8px;color:var(--warn)">⚠ Kein Überlaufschutz: Die Menge wird hier nicht begrenzt. Schläuche in ein großes Gefäß hängen, nicht ins Messröhrchen.</div>
 </div>
 <div class="card" id="mPtC" style="display:none"><h2>Ausgänge testen</h2>
-  <div class="mut" style="margin-bottom:8px">Dreht den Motor am gewählten Ausgang 10 Sekunden langsam, egal welche Pumpe zugeordnet ist, und prüft dabei die Pins des ESP32. Das Ergebnis steht danach oben unter „Messung“ im Status.</div>
+  <div class="mut" style="margin-bottom:8px">Dreht den Motor am gewählten Ausgang 10 Sekunden langsam, egal welche Pumpe zugeordnet ist, und prüft dabei die Pins des ESP32. Das Ergebnis erscheint hier.</div>
+  <div class="mgst" id="mPtS"></div><div class="mgerr" id="mPtE"></div>
   <div id="mPtL"></div>
 </div>
 </div>
@@ -1070,10 +1072,12 @@ function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[
  {const bt=$('#mRuB');if(!bt.dataset.w){bt.textContent=R.an?'Ausschalten':'Einschalten';bt.className='b'+(R.an?' mgstop':' p')}}
  const o=(R.pins||[]).map(q=>`<option value="${q[0]}">GPIO ${q[0]}${RUPN[q[0]]||(q[1]?' ('+escH(q[1])+')':'')}</option>`).join('');
  const sp=$('#mRuP');if(sp.dataset.o!=o){sp.dataset.o=o;sp.innerHTML=o}if(document.activeElement!==sp)sp.value=R.pin;
+ {const hz=$('#mRuHz');$('#mRuHzR').style.display=R.hz?'':'none';if(R.hz&&document.activeElement!==hz){if(![...hz.options].some(o=>+o.value==R.hz))hz.insertAdjacentHTML('beforeend',`<option value="${R.hz}">${R.hz} Hz</option>`);hz.value=R.hz}}
  const st=$('#mRuT');if(document.activeElement!==st){st.value=R.tempo;$('#mRuV').textContent=R.tempo+' %'}
  const pk=P.map((p,i)=>`<option value="${i}">${escH(p.name)} · ${escH(p.port>=0&&PO[p.port]?PO[p.port]:'kein Port')}${p.da?'':' · aus'}</option>`).join(''),ps=$('#mSkP');
  if(ps.dataset.o!=pk){const v=ps.value;ps.dataset.o=pk;ps.innerHTML=pk;if(v!=='')ps.value=v}
  const pl=PO.map((q,k)=>{const p=P.find(p=>p.port==k);return `<div class="mgout"><div><b>${escH(q)}</b><small class="mut">GPIO ${PP[k]??'?'} · ${p&&p.da?escH(p.name):PP[k]==R.pin?'Rührer':p?escH(p.name)+' (aus)':'frei'}</small></div><button class="b" onclick="mgPt(${k},0)">Richtung A</button><button class="b" onclick="mgPt(${k},1)">Richtung B</button></div>`}).join('');
+ {const t=s.status||'',e=s.fehler||'';$('#mPtS').textContent=/^Test |EN_|TANK|WASTE|TITRATION|ESP32/.test(t)?t:'';$('#mPtE').textContent=e}
  const pt=$('#mPtL');if(pt.dataset.o!=pl){pt.dataset.o=pl;pt.innerHTML=pl}}
 function mgPt(k,w){if(M&&M.laeuft){toast('Gerät ist gerade beschäftigt');return}mgCmd('porttest',k,w);toast('Ausgang dreht 10 s langsam …')}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}

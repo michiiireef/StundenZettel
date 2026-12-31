@@ -8,7 +8,7 @@ import java.io.File
 import java.security.MessageDigest
 
 class FirmwareVerifyTest {
-    private val bin = File("../../Messgeraet-Firmware-1.14.0.bin").readBytes()
+    private val bin = File("../../Messgeraet-Firmware-1.14.1.bin").readBytes()
     private val sha = MessageDigest.getInstance("SHA-256").digest(bin).joinToString("") { "%02x".format(it) }
 
     @Test fun passt() = assertNull(Firmware.verify(bin, "messgeraet", bin.size.toLong(), sha))

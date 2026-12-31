@@ -1,7 +1,7 @@
 {
- "code": 7,
- "name": "1.3.0",
- "notes": "Neu: Rührer ein/aus, Drehzahl und GPIO beim Reef Analyser; alle Pumpen ohne Kalibrierung vor/zurück testen; Ausgänge testen. Firmware 1.14.0 fürs Messgerät, dazu „Nach neuer Firmware suchen“ im Menü.",
+ "code": 8,
+ "name": "1.3.1",
+ "notes": "Ergebnis von „Ausgänge testen“ direkt in der Karte; Rührer: ein Knopf Ein/Aus (kein zweiter 100-%-Stoß), PWM-Frequenz wählbar (braucht Messgerät-Firmware 1.14.1).",
  "apk": "Frostfutter-App.apk",
- "size": 3913655
+ "size": 3914899
 }

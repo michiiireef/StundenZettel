@@ -725,7 +725,7 @@ class MainActivity : Activity() {
                     "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
                     "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml", "manuell", "mess", "messreset", "plan",
                     "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest", "ledbereich",
-                    "ruehrer", "rtempo", "rpin", "mansek", "porttest")
+                    "ruehrer", "rtempo", "rpin", "rfreq", "mansek", "porttest")
                 if (!url.startsWith("http") || cmd !in ok) return
                 meterIo.execute {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
