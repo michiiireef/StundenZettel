@@ -1,6 +1,6 @@
 {
-  "code": 10,
-  "name": "1.9",
-  "notes": "Neu: Das Aquarium kann einen eigenen Hintergrund haben. Einstellen unter Einstellungen, Aussehen, Hintergrund beim Aquarium.",
-  "size": 17568433
+  "code": 11,
+  "name": "2.0",
+  "notes": "Neu: Schriftart, Schriftgröße und Schriftfarbe einstellbar. Auf eigenen Hintergrundbildern hat die Schrift jetzt einen Schatten und bleibt besser lesbar. Alles unter Einstellungen, Aussehen.",
+  "size": 17966676
 }
