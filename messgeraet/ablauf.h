@@ -53,6 +53,8 @@ static volatile bool beschaeftigt = false, abbruch = false;
 static volatile Befehl aktuell = B_TEST;     // laufender Auftrag, gilt nur wenn beschaeftigt
 static volatile bool ruehrHand = false;     // von Hand eingeschaltet, laeuft bis zum Ausschalten
 static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
+static uint16_t ruehrHz = RUEHR_HZ;          // PWM-Frequenz, eigener NVS-Schluessel "ruehrhz"
+static bool ruehrAn = false;                 // laeuft gerade (kein zweiter Anlaufstoss)
 static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: unbekannt = voll
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
 // 6 Indikator, 7 Vorlauf, 8 Feinschritte, 9 Leeren/Zurueckziehen/Spuelen
@@ -138,13 +140,14 @@ static bool ruehrPinFrei(int pin) {
   return false;
 }
 static void ruehrer(bool an) {
-  if (an) { ledcWrite(ruehr.pin, 255); delay(RUEHR_ANLAUF_MS); ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100); }
+  if (an) { if (!ruehrAn) { ledcWrite(ruehr.pin, 255); delay(RUEHR_ANLAUF_MS); } ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100); }
   else ledcWrite(ruehr.pin, 0);
+  ruehrAn = an;
 }
 static void ruehrAnschliessen() {
   pumpen::ruehrPin = ruehr.pin;
-  if (!ledcAttach(ruehr.pin, 20000, 8)) fehler("Ruehrer: GPIO %d laesst sich nicht nutzen", ruehr.pin);
-  ledcWrite(ruehr.pin, 0);
+  if (!ledcAttach(ruehr.pin, ruehrHz, 8)) fehler("Ruehrer: GPIO %d laesst sich nicht nutzen", ruehr.pin);
+  ledcWrite(ruehr.pin, 0); ruehrAn = false;
 }
 static void ruehrUmstecken(uint8_t neu) {             // alten Pin wieder in den Ruhezustand
   ledcWrite(ruehr.pin, 0); ledcDetach(ruehr.pin);
@@ -189,6 +192,7 @@ static void laden() {
   if (nvs.getBytesLength("ruehr1") == sizeof ruehr) nvs.getBytes("ruehr1", &ruehr, sizeof ruehr);
   if (!ruehrPinFrei(ruehr.pin)) ruehr.pin = PIN_RUEHRER;
   if (ruehr.prozent < 5 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
+  ruehrHz = nvs.getUShort("ruehrhz", RUEHR_HZ); if (ruehrHz < RUEHR_HZ_MIN || ruehrHz > RUEHR_HZ_MAX) ruehrHz = RUEHR_HZ;
   ruehrAnschliessen();
   pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt
   if (nvs.getBytesLength("erg1") == sizeof letzte) nvs.getBytes("erg1", letzte, sizeof letzte);

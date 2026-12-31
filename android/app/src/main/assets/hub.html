@@ -572,10 +572,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  </div>
 <div id="mNeu14" class="card mut" style="display:none">Rührer, Pumpen ohne Kalibrierung und Ausgänge testen gibt es ab Firmware 1.14.0. Unter „System“ die neue Firmware installieren.</div>
 <div class="card" id="mRuC" style="display:none"><h2>Rührer <small class="mut" id="mRuS"></small></h2>
-  <div class="btns"><button class="b p" onclick="mgCmd('ruehrer',0,1)">Einschalten</button><button class="b" onclick="mgCmd('ruehrer',0,0)">Ausschalten</button></div>
+  <div class="btns"><button class="b p" id="mRuB" onclick="mgRu()">Einschalten</button></div>
   <div class="row"><label for="mRuT">Drehzahl <b id="mRuV"></b></label><input id="mRuT" type="range" min="5" max="100" step="5" style="flex:1" oninput="$('#mRuV').textContent=this.value+' %'" onchange="mgCmd('rtempo',0,this.value)"></div>
   <div class="row"><label for="mRuP">GPIO</label><select id="mRuP" style="flex:0 1 210px" onchange="mgCmd('rpin',0,this.value)"></select></div>
-  <div class="mut">Läuft, bis du ihn ausschaltest, STOPP drückst oder eine Messung startet. Drehzahl und GPIO werden gespeichert und gelten auch beim Messen.<br>GPIO suchen: einschalten, dann einen GPIO nach dem anderen wählen, bis er dreht. 13 ist der Summer.</div>
+  <div class="mut">Läuft, bis du ihn ausschaltest, STOPP drückst oder eine Messung startet. Beim Start dreht er kurz mit voller Kraft an und geht dann auf die eingestellte Drehzahl. Drehzahl und GPIO werden gespeichert und gelten auch beim Messen.<br>GPIO suchen: einschalten, dann einen GPIO nach dem anderen wählen, bis er dreht. 13 ist der Summer.</div>
 </div>
 <div class="card" id="mSkC" style="display:none"><h2>Pumpen testen (ohne Kalibrierung)</h2>
   <div class="row"><label for="mSkP">Pumpe</label><select id="mSkP" style="flex:0 1 210px"></select></div>
@@ -1236,10 +1236,14 @@ function mgRefOk(){const v=parseFloat(String($('#mRefI').value).replace(',','.')
  const t=M.tests[mRefI],f=v/t.wert;if(f<.5||f>2){toast('Weicht zu stark ab (Faktor '+fmtN(f*(t.faktor||1),2)+'). Erst Pumpen und Reagenz prüfen.');return}
  mgCmd('ref',mRefI,v);mgRefZu()}
 const RUPN={27:' (Standard)',13:' (Summer)'};
+// Ein Knopf: läuft er schon, nur ausschalten (erneutes Einschalten gäbe wieder den Anlaufstoß mit 100 %)
+function mgRu(){const R=M&&M.ruehrer,bt=$('#mRuB');if(!R)return;const an=!R.an;mgCmd('ruehrer',0,an?1:0);
+ R.an=an;bt.dataset.w='1';bt.textContent=an?'Ausschalten':'Einschalten';bt.className='b'+(an?' mgstop':' p');setTimeout(()=>delete bt.dataset.w,3000)}
 function mgSek(dir){mgCmd('mansek',$('#mSkP').value,dir*(+$('#mSkZ').value||5))}
 function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[],PP=(s&&s.portPin)||[];
  $('#mNeu14').style.display=s&&!R?'':'none';['#mRuC','#mSkC','#mPtC'].forEach(q=>$(q).style.display=R?'':'none');if(!R)return;
  $('#mRuS').textContent=R.an?'· läuft an GPIO '+R.pin:'· aus';
+ {const bt=$('#mRuB');if(!bt.dataset.w){bt.textContent=R.an?'Ausschalten':'Einschalten';bt.className='b'+(R.an?' mgstop':' p')}}
  const o=(R.pins||[]).map(q=>`<option value="${q[0]}">GPIO ${q[0]}${RUPN[q[0]]||(q[1]?' ('+escH(q[1])+')':'')}</option>`).join('');
  const sp=$('#mRuP');if(sp.dataset.o!=o){sp.dataset.o=o;sp.innerHTML=o}if(document.activeElement!==sp)sp.value=R.pin;
  const st=$('#mRuT');if(document.activeElement!==st){st.value=R.tempo;$('#mRuV').textContent=R.tempo+' %'}

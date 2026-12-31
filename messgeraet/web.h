@@ -223,7 +223,7 @@ static void sendeStatus() {
              (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
              zt, RR[rr], WiFi.macAddress().c_str()); j += b; fl();
   }
-  snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent); j += b;
+  snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"hz\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent, ruehrHz); j += b;
   { const char *k = "";
     for (uint8_t p : RUEHR_PINS) if (p != leds::c.pin) { snprintf(b, sizeof b, "%s[%u,\"\"]", k, p); j += b; k = ","; }
     for (auto &p : pumpen::PORT) if (ruehrPinFrei(p.pin)) { snprintf(b, sizeof b, ",[%d,\"%s\"]", p.pin, p.name); j += b; } }
@@ -284,12 +284,18 @@ static void befehl() {
     web.send(k ? 200 : 400, "text/plain", k ? "ok" : "Eingabe ungueltig oder Sonde nicht bereit");
     return;
   }
-  if (c == "ruehrer" || c == "rtempo") {            // geht auch, waehrend eine Pumpe von Hand laeuft
+  if (c == "ruehrer" || c == "rtempo" || c == "rfreq") {            // geht auch, waehrend eine Pumpe von Hand laeuft
     if (beschaeftigt && !ruehrenErlaubt(aktuell)) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
     if (c == "ruehrer" && (w == 0 || w == 1)) { ruehrHand = w == 1; ruehrer(ruehrHand); web.send(200, "text/plain", "ok"); return; }
     if (c == "rtempo" && w >= 5 && w <= 100) {
       ruehr.prozent = (uint8_t)w; nvs.putBytes("ruehr1", &ruehr, sizeof ruehr);
       if (ruehrHand) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
+      web.send(200, "text/plain", "ok"); return;
+    }
+    if (c == "rfreq" && w >= RUEHR_HZ_MIN && w <= RUEHR_HZ_MAX) {
+      ruehrHz = (uint16_t)w; nvs.putUShort("ruehrhz", ruehrHz);
+      if (!ledcChangeFrequency(ruehr.pin, ruehrHz, 8)) { web.send(409, "text/plain", "Frequenz laesst sich an diesem GPIO nicht einstellen"); return; }
+      if (ruehrAn) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
       web.send(200, "text/plain", "ok"); return;
     }
     web.send(400, "text/plain", "Eingabe ungueltig oder unplausibel"); return;
