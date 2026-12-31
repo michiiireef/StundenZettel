@@ -136,6 +136,8 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.addAq).setOnClickListener { newAquarium() }
         Aquariums.migrate(prefs)
         loadReefCache(prefs.reefJson)
+        // letzten Stand der Automaten sofort zeigen (gilt als "wird aktualisiert", bis eine echte Antwort kommt)
+        runCatching { prefs.statusCache?.let { org.json.JSONObject(it) }?.let { c -> synchronized(devStatus) { for (k in c.keys()) c.optJSONObject(k)?.let { devStatus[k] = it } } } }
         renderSaved()
 
         val notify = findViewById<Switch>(R.id.notify)
@@ -1359,6 +1361,10 @@ class MainActivity : Activity() {
                     devStatus.putAll(res)
                     val now = System.currentTimeMillis()
                     for ((u, v) in res) if (v != null) devStatusAt[u] = now else devStatusAt.remove(u)
+                    // nur echte Antworten merken; ein nicht erreichbares Gerät behält seinen letzten Stand
+                    val c = runCatching { org.json.JSONObject(prefs.statusCache ?: "{}") }.getOrDefault(org.json.JSONObject())
+                    for ((u, v) in res) if (v != null) c.put(u, v)
+                    prefs.statusCache = c.toString()
                 }
                 if ((web.url ?: "").startsWith("file:///android_asset/hub.html")) {
                     val j = org.json.JSONObject()

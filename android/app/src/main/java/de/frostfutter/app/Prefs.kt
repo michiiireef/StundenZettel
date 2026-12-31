@@ -110,6 +110,11 @@ class Prefs(ctx: Context) {
         get() = p.getString("reef", null)
         set(v) = p.edit().putString("reef", v).apply()
 
+    /** Letzter Status der Futterautomaten (url -> JSON), damit die Startseite sofort Werte zeigt */
+    var statusCache: String?
+        get() = p.getString("statusCache", null)
+        set(v) = p.edit().putString("statusCache", v).apply()
+
     /** Farbbereiche (range) aus der Frostfutter-Konfiguration, für Benachrichtigungen im Hintergrund */
     var rangeJson: String?
         get() = p.getString("range", null)
