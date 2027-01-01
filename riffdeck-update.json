@@ -1,6 +1,6 @@
 {
-  "code": 24,
-  "name": "3.3",
-  "notes": "Neu: Türen sehen jetzt aus wie echte Türen, aus Holz, Weiß oder Glas. Tür im 3D-Modell lange drücken, dann kannst du daraus auch einen offenen Durchgang machen. Repariert: Eine neu gezeichnete Wohnung erscheint wieder sofort.",
-  "size": 18271118
+  "code": 25,
+  "name": "3.4",
+  "notes": "Neu: Jarvis. Tippe unten im Menü auf die Kugel und red einfach los, er antwortet sofort und du darfst dazwischenreden. Er schaltet Licht, Heizung, Jalousien und Fernseher, kennt deine Wasserwerte, stellt Timer und beantwortet Fragen. Beim ersten Mal fragt das Handy nach dem Mikrofon. Stimme und Tempo stellst du unter Einstellungen, Jarvis ein.",
+  "size": 18426440
 }
