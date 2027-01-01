@@ -1,6 +1,6 @@
 {
-  "code": 18,
-  "name": "2.7",
-  "notes": "Neu: Updates meldet die App jetzt von selbst nach dem Öffnen. Außerdem warnt sie, wenn jemand dein Projekt auf GitHub kopiert.",
-  "size": 18043164
+  "code": 19,
+  "name": "2.8",
+  "notes": "Neu: Das Menü ist jetzt versteckt. Zieh es unten am dünnen Balken hoch oder tippe darauf.",
+  "size": 18045646
 }
