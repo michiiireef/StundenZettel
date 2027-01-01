@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.14.3"
+#define FW_VERSION      "1.14.4"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -34,7 +34,7 @@
 #define EN_CAIND    23    // EN_EXT5
 #define EN_PUFFER10 14    // EN_EXT6
 #define EN_MGIND    15    // EN_EXT1
-// EN_EXT2 = GPIO 12: nur angesteuert, wenn eine Pumpe zugeordnet ist oder der Ausgang getestet wird (beim Einschalten HIGH startet der ESP32 nicht)
+// EN_EXT2 = GPIO 12: wird nie angesteuert (beim Einschalten HIGH startet der ESP32 nicht, als Ausgang stoerte er die Zusatzplatinen)
 //       EN_EXT7_BUZZ = GPIO 13 (haengt am Summer)
 
 // Fuer den Ruehrer waehlbar, dazu jeder Pumpen-Ausgang ohne angeschlossene Pumpe.
