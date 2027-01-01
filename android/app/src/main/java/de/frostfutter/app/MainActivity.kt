@@ -847,6 +847,27 @@ class MainActivity : Activity() {
                 }
             }
 
+            /** Neueste Firmware, die die App für diesen Gerätetyp hat (mitgeliefert oder online geladen) */
+            @android.webkit.JavascriptInterface
+            fun fwLatest(type: String): String =
+                if (type in setOf("frostfutter", "plankton", "messgeraet")) Firmware.bundledVersion(this@MainActivity, type) else ""
+
+            /** Futterautomat von der Startseite aus aktualisieren (fragt vorher nach). Typ und Zustand kommen frisch vom Gerät. */
+            @android.webkit.JavascriptInterface
+            fun devFirmware(url: String) {
+                if (savedKind(url) != "ff") return
+                once("devfw $url") {
+                    val b = fastUrl(url)
+                    val s = Net.status(b, 4000)
+                    ui.post {
+                        if (s == null) android.widget.Toast.makeText(this@MainActivity, "Gerät antwortet nicht", android.widget.Toast.LENGTH_SHORT).show()
+                        else Firmware.install(this@MainActivity, b, s.optString("fw"), s.optString("phase", "idle") != "idle", s.optString("type").ifEmpty { "frostfutter" }) {
+                            bg.execute { Thread.sleep(12_000); ui.post { refreshDeviceStatus() } }
+                        }
+                    }
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun meterFwBundled(): String = Firmware.bundledVersion(this@MainActivity, "messgeraet")
 

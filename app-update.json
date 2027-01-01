@@ -1,7 +1,7 @@
 {
- "code": 14,
- "name": "1.3.7",
- "notes": "Reef-Analyser-Firmware 1.14.3 (EXT2 wieder wählbar) ist enthalten. Riffdeck: Nach „Trennen“ verschwindet die Anzeige sofort.",
+ "code": 15,
+ "name": "1.3.8",
+ "notes": "Bei jedem Start zeigt die App, ob es Updates für deine Geräte gibt, mit „Installieren“ und „Später“.",
  "apk": "Frostfutter-App.apk",
- "size": 3968793
+ "size": 3970537
 }

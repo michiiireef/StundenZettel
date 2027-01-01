@@ -168,6 +168,9 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="mut" id="appUpdN" style="white-space:pre-line;font-size:13px;margin:6px 0 0"></div>
  <div class="updbar" id="appUpdB" style="display:none"><i id="appUpdBi"></i></div>
  <div class="btns"><button class="b p" id="appUpdGo" onclick="appUpdGo()">Herunterladen und installieren</button></div></div>
+<div id="devUpd" class="card updc" style="display:none"><div class="updh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><div><b>Updates für deine Geräte</b><small class="mut" id="devUpdS"></small></div></div>
+ <div id="devUpdL"></div>
+ <div class="btns"><button class="b" onclick="duLater()">Später</button></div></div>
 <section id="t-hub" class="act">
 <div class="aqlist" id="aqList"></div>
 </section>
@@ -929,7 +932,7 @@ function mgLoad(){if(mU&&A.meterStatus)A.meterStatus(mU)}
 setTimeout(mgPrefetch,300);
 const mgNum=q=>String($(q).value).replace(',','.');
 function mgDot(){if(!mU)return;const st=hlState(mU);$('#mDot').className='dot'+(st=='ok'?' on':st=='upd'?' upd':'')}
-window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS()}if(curTab=='ctl')ctlDraw();if(o.url!=mU)return;if(o.ok)M=o.s;mgDot();
+window.meterStatus=o=>{if(!o||!o.url)return;hlMark(o.url,!!o.ok);if(o.ok){MS[o.url]=o.s;MF[o.url]=1;mgSaveMS();duDraw()}if(curTab=='ctl')ctlDraw();if(o.url!=mU)return;if(o.ok)M=o.s;mgDot();
  if(curTab=='mg'){mgDraw();mgStrip();if(M&&M.ph&&mTab!='ph')mgPhShow(M.ph);const kv=JSON.stringify(M&&M.kurven||'');if(kv!=mKv){mKv=kv;if(mTab=='kurve')mgCurve()}}};
 window.meterCmdDone=o=>{if(o&&o.url==mU)toast(o.ok?(o.msg&&o.msg.length<80&&!/^ok$/i.test(o.msg)?o.msg:'Gesendet'):(o.msg?umlT(o.msg):'Nicht angenommen'),o.ok?0:6000)};
 window.meterCurve=o=>{if(!o||!o.ok)return;MK[o.url+'/'+o.id]=o.k;if(o.url==mU&&o.id==mKE)mgMal()};
@@ -1219,7 +1222,23 @@ function hubLive(){hlTick();$('#clock').textContent=new Date().toLocaleTimeStrin
    e.className='st '+(s.alarm?'bad':low?'warn':'ok');n2.textContent=s.nextDose&&s.nextDose!='–'?'Nächste: '+s.nextDose:''});
   const b=$('#ab-'+a.id);if(b){b.style.display=al||lo||off?'':'none';b.textContent=al?'Alarm':lo?'Vorrat niedrig':'offline';b.className='badge '+(al||off?'bad':'warn')}})}
 setInterval(hubLive,1000);
-window.hubUpdate=st=>{for(const u in (st||{})){hlMark(u,!!st[u]);if(st[u])D.status[u]=st[u];else if(hlState(u)=='bad'||!(u in D.status))D.status[u]=null}hubLive()};
+// ---- Geräte-Updates: bei jedem App-Start installierte und neueste Firmware vergleichen.
+// Nur Geräte, die gerade wirklich geantwortet haben; „Später“ gilt bis zum nächsten App-Start.
+let duV={},duNet=0,duStr='';const ssg=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},sss=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}};
+function duLoad(){duV={};if(A.fwLatest)['frostfutter','plankton','messgeraet'].forEach(t=>duV[t]=A.fwLatest(t)||'')}
+function duList(){const o=[];(D.devices||[]).forEach(d=>{const mg=isMG(d),s=mg?(MF[d.url]?MS[d.url]:null):isFF(d)?D.status[d.url]:null;if(!mg&&!isFF(d))return;
+  if(!s||!s.fw||hlState(d.url)!='ok'){o.push({d,off:1});return}
+  const t=mg?'messgeraet':s.type||'frostfutter',v=duV[t];o.push({d,t,fw:s.fw,v,neu:!!v&&fwNewer(v,s.fw),busy:mg?!!s.laeuft:(s.phase||'idle')!='idle'})});return o}
+function duDraw(){if(!A.fwLatest)return;const l=duList(),n=l.filter(x=>x.neu),box=$('#devUpd');
+ if(!n.length){box.style.display='none';duStr='';
+  const on=l.filter(x=>!x.off);if(duNet&&on.length&&!ssg('duOk')&&(on.length==l.length||Date.now()-duNet>15000)){sss('duOk','1');toast(on.length==l.length?'Alle Geräte sind aktuell':'Alle erreichbaren Geräte sind aktuell')}return}
+ const k=JSON.stringify(n.map(x=>[x.d.url,x.d.name,x.fw,x.v,x.busy]));if(ssg('duLater')==n.map(x=>x.d.url+x.v).join()){box.style.display='none';return}
+ box.style.display='';if(k==duStr)return;duStr=k;$('#devUpdS').textContent=n.length==1?'1 Gerät':n.length+' Geräte';
+ $('#devUpdL').innerHTML=n.map(x=>`<div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>${escH(x.d.name)}</b><small class="mut" style="display:block">${escH(x.fw)} → ${escH(x.v)}${x.busy?' · arbeitet gerade':''}</small></div><button class="b p" style="flex:0 0 auto" data-u="${escH(x.d.url)}"${x.busy?' disabled':''} onclick="duGo(this.dataset.u)">Installieren</button></div>`).join('')}
+function duGo(u){const x=duList().find(x=>x.d.url==u);if(!x||!x.neu){toast('Gerät antwortet gerade nicht');return}if(x.busy){toast('Gerät arbeitet gerade, bitte später');return}
+ if(x.t=='messgeraet')A.meterFirmwareNow(u,x.fw,false);else A.devFirmware(u)}
+function duLater(){sss('duLater',duList().filter(x=>x.neu).map(x=>x.d.url+x.v).join());$('#devUpd').style.display='none'}
+window.hubUpdate=st=>{for(const u in (st||{})){hlMark(u,!!st[u]);if(st[u])D.status[u]=st[u];else if(hlState(u)=='bad'||!(u in D.status))D.status[u]=null}hubLive();duDraw()};
 window.reefUpdate=j=>{D.reef=j;((j&&j.devices)||[]).forEach(d=>hlMark(d.url,!!d.ok));if(curTab=='hub')hubDraw();else if(curTab=='ctl')ctlDraw();else if(curTab=='led')ledDraw();else if(curTab=='kh')khDraw()};
 window.hubReload=()=>{load();if(curTab=='aq'&&aqNow())aqForm();else if(curTab=='ctl')ctlDraw();else show('hub')};
 
@@ -1390,13 +1409,13 @@ if(A.appUpdCheck)setTimeout(()=>A.appUpdCheck(),2500);
 // ---- Firmware online suchen: neuere Versionen werden geprüft gespeichert und dann beim Gerät angeboten
 let fwMan=0;
 function fwSearch(){if(!A.fwCheckOnline){toast('Braucht die neue App');return}fwMan=1;toast('Suche nach neuer Firmware …');A.fwCheckOnline()}
-window.fwOnline=r=>{const man=fwMan;fwMan=0;if(!r||!r.ok){if(man)toast('Firmware-Suche fehlgeschlagen: '+((r&&r.err)||''),6000);return}
+window.fwOnline=r=>{const man=fwMan;fwMan=0;if(r&&r.ok&&!(r.list||[]).some(x=>x.err))duNet=duNet||Date.now();duLoad();if(man)sss('duLater','');duDraw();if(!r||!r.ok){if(man)toast('Firmware-Suche fehlgeschlagen: '+((r&&r.err)||''),6000);return}
  const neu=(r.list||[]).filter(x=>x.neu),err=(r.list||[]).filter(x=>x.err);
- if(neu.length)toast('Neue Firmware geladen: '+neu.map(x=>x.label+' '+x.version).join(', ')+'. Beim Gerät unter „System“ installieren.',7000);
+ if(neu.length&&(man||!A.fwLatest))toast('Neue Firmware geladen: '+neu.map(x=>x.label+' '+x.version).join(', ')+'. Beim Gerät unter „System“ installieren.',7000);
  else if(err.length&&man)toast(err.map(x=>x.label+': '+x.err).join(' · '),7000);
  else if(man)toast('Keine neuere Firmware: '+(r.list||[]).map(x=>x.label.replace(/-.*$/,'')+' '+x.version).join(', '),6000);
  if(typeof mgDraw=='function'&&mU)mgDraw()};
-if(A.fwCheckOnline)setTimeout(()=>A.fwCheckOnline(),6000);
+duLoad();duDraw();if(A.fwCheckOnline)setTimeout(()=>A.fwCheckOnline(),3000);
 A.hubRefresh();setInterval(()=>{if(!document.hidden&&(curTab=='hub'||curTab=='ctl'||curTab=='plugs'))A.hubRefresh()},5000);
 let plT=0;setInterval(()=>{if(document.hidden||!A.plugReadAll)return;plT++;if(curTab=='plugs'&&$('#plEd').style.display=='none')A.plugReadAll();else if(curTab=='ctl'&&plT%3==0&&plList().length)A.plugReadAll()},4000);
 A.reefRefresh();let rfT=0;setInterval(()=>{if(document.hidden)return;rfT++;if(curTab=='ctl'||curTab=='hub')mgPrefetch();if(curTab=='led'||rfT%6==0)A.reefRefresh();if(curTab=='kh'&&rfT%3==0)khLoad()},10000);
