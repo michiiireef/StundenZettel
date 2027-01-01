@@ -1,6 +1,6 @@
 {
-  "code": 22,
-  "name": "3.1",
-  "notes": "Neu: Heizung. Heizkörper mit Shelly-Thermostat stellst du jetzt in Riffdeck ein, auf der Übersicht, unter Smart Home und direkt im 3D-Modell. Ein Wandthermostat und die Heizkörper im Raum kannst du zusammenlegen: Drehst du an einem, stellt sich das andere mit um.",
-  "size": 18258197
+  "code": 23,
+  "name": "3.2",
+  "notes": "Neu: Die Wohnung machst du jetzt mit zwei Fingern größer und kleiner, im 3D-Modell, auf der Übersicht und beim Ändern der Räume. Beide Finger zusammen schieben das Bild. „Ganze Wohnung“ zeigt wieder alles.",
+  "size": 18265358
 }
