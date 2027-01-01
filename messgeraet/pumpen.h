@@ -75,6 +75,21 @@ static void IRAM_ATTR isr() {
   }
 }
 
+// Im Stillstand alle Treiber ueber das gemeinsame RST abschalten. Das wirkt auch dort, wo EN nicht ankommt
+// (EN offen = Treiber dauernd an, Motor wird warm). Waehrend eines ganzen Auftrags bleibt RST HIGH: jeder Reset
+// setzt den Mikroschritt-Zaehler zurueck, der Motor kann dabei um bis zu 2 Vollschritte springen.
+static portMUX_TYPE wachMux = portMUX_INITIALIZER_UNLOCKED;
+static bool wachAuftrag = false, wachRuehrer = false;
+inline void treiberWach(bool &wer, bool an) {
+  portENTER_CRITICAL(&wachMux);
+  bool vorher = wachAuftrag || wachRuehrer;
+  wer = an;
+  bool soll = wachAuftrag || wachRuehrer;
+  if (soll != vorher) gpio_set_level((gpio_num_t)PIN_RST, soll);
+  portEXIT_CRITICAL(&wachMux);
+  if (soll && !vorher) delay(3);          // Aufwachzeit des DRV8825: 1,7 ms
+}
+
 inline void motorenAus() {
   for (auto &p : PORT) if (p.pin != ruehrPin) digitalWrite(p.pin, enHigh ? LOW : HIGH);   // alle Ports, auch unbelegte
 }
@@ -85,7 +100,7 @@ inline bool begin() {
     pinMode(p.step, OUTPUT); digitalWrite(p.step, LOW);
     if (p.dir >= 0) pinMode(p.dir, OUTPUT);
   }
-  pinMode(PIN_RST, OUTPUT); digitalWrite(PIN_RST, HIGH);   // erst wenn alle Motoren aus sind
+  pinMode(PIN_RST, OUTPUT); digitalWrite(PIN_RST, LOW);    // stromlos, bis ein Auftrag die Treiber braucht
   timer = timerBegin(1000000);
   if (!timer) return false;
   timerAttachInterrupt(timer, &isr);

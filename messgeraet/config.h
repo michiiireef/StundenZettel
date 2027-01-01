@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.14.4"
+#define FW_VERSION      "1.14.5"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -21,7 +21,7 @@
 #define PIN_RUEHRER 27    // PWM, Startwert; umstellen geht auf der Weboberflaeche
 #define PIN_STEP    18    // gemeinsam
 #define PIN_DIR     19    // gemeinsam
-#define PIN_RST      5    // gemeinsam, HIGH = Treiber aktiv
+#define PIN_RST      5    // gemeinsam, HIGH = Treiber aktiv, im Stillstand LOW (alle Motoren stromlos)
 #define PIN_LED     -1    // -1 = LED auf der Sensorplatine; sonst Pin einer eigenen LED (HIGH = an)
 #define LED_MA      20    // Strom der LED auf der Sensorplatine, 4 bis 258 mA
 

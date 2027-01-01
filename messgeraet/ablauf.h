@@ -140,9 +140,12 @@ static bool ruehrPinFrei(int pin) {
   return false;
 }
 static void ruehrer(bool an) {
+  // haengt der Ruehrer an einem Pumpen-Ausgang, braucht er dessen Treiber
+  if (an) pumpen::treiberWach(pumpen::wachRuehrer, pumpen::portVon(ruehr.pin) >= 0);
   if (an) { if (!ruehrAn) { ledcWrite(ruehr.pin, 255); delay(RUEHR_ANLAUF_MS); } ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100); }
   else ledcWrite(ruehr.pin, 0);
   ruehrAn = an;
+  if (!an) pumpen::treiberWach(pumpen::wachRuehrer, false);
 }
 static void ruehrAnschliessen() {
   pumpen::ruehrPin = ruehr.pin;
@@ -658,10 +661,12 @@ static void ausfuehren(const Auftrag &a) {
 static void bearbeiten(const Auftrag &a) {
   abbruch = false; { Sperre s; fehler_[0] = 0; }
   if (!ruehrenErlaubt(a.b)) { ruehrHand = false; ruehrer(false); }
+  if (a.b != B_LIVE && a.b != B_SENSOR) pumpen::treiberWach(pumpen::wachAuftrag, true);
   ausfuehren(a);
   if (a.b != B_LIVE && a.b != B_SENSOR && a.b != B_PORT) speichern();      // Fuellstaende
   if (!ruehrHand) ruehrer(false);
   sensor.led(false); pumpen::stopp();
+  pumpen::treiberWach(pumpen::wachAuftrag, false);   // Stillstand: alle Motoren stromlos
   if (fehler_[0]) status("Gestoppt");
 }
 static void arbeitsTask(void *) {
