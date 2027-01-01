@@ -29,16 +29,26 @@ static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
 
 // Ports der KHfix4U: welche Pumpe an welchem Anschluss haengt, ist in der App waehlbar (NVS "port1").
 // Reihenfolge nicht aendern, der Index ist gespeichert. EN_EXT7 (GPIO 13, Summer) fehlt absichtlich.
-// EN_EXT2 (GPIO 12) fehlt ebenfalls absichtlich: In 1.14.0/1.14.1 trieb die Firmware GPIO 12 dauerhaft auf HIGH,
-// danach liefen die Ausgaenge der Zusatzplatinen nicht mehr (DIR folgte nicht). 1.13 hat GPIO 12 nie angefasst.
+// EN_EXT2 (GPIO 12) wird nur angesteuert, solange eine Pumpe zugeordnet ist oder der Ausgang getestet wird.
+// Sonst bleibt der Pin unberuehrt wie in 1.13: 1.14.0/1.14.1 trieben ihn dauerhaft auf HIGH, vermutlich stoerte
+// das die Zusatzplatinen. Liegt GPIO 12 beim Einschalten auf HIGH, startet der ESP32 nicht.
 struct Port { const char *name; int8_t pin; };
 static const Port PORT[] = { {"TANK", 32}, {"WASTE", 4}, {"TITRATION", 25}, {"EN_EXT1", 15},
-                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14} };
+                             {"EN_EXT3", 26}, {"EN_EXT4", 33}, {"EN_EXT5", 23}, {"EN_EXT6", 14},
+                             {"EN_EXT2", 12} };
 static const int8_t PORTS = sizeof PORT / sizeof PORT[0];
 static int8_t ruehrPin = -1;               // haengt der Ruehrer an einem EXT-Ausgang, bleibt der hier unberuehrt
 static int8_t port[PUMPEN];                // Index in PORT, -1 = keiner
 inline int8_t portVon(int8_t pin) { for (int8_t k = 0; k < PORTS; k++) if (PORT[k].pin == pin) return k; return -1; }
 inline void portsStandard() { for (int i = 0; i < PUMPEN; i++) port[i] = portVon(PUMPE[i].en); }
+static const int8_t PIN_VORSICHT = 12;
+static int8_t testPort = -1;               // laeuft gerade im Ausgangstest
+static bool vorsichtAn = false;            // GPIO 12 ist gerade Ausgang
+inline bool angesteuert(int8_t k) {
+  if (PORT[k].pin != PIN_VORSICHT || k == testPort) return true;
+  for (int i = 0; i < PUMPEN; i++) if (port[i] == k) return true;
+  return false;
+}
 inline bool portsGueltig() {
   for (int i = 0; i < PUMPEN; i++) {
     if (port[i] < -1 || port[i] >= PORTS) return false;
@@ -75,11 +85,19 @@ static void IRAM_ATTR isr() {
 }
 
 inline void motorenAus() {
-  for (auto &p : PORT) if (p.pin != ruehrPin) digitalWrite(p.pin, enHigh ? LOW : HIGH);   // alle Ports, auch unbelegte
+  for (int8_t k = 0; k < PORTS; k++) {
+    int8_t p = PORT[k].pin;
+    if (p == ruehrPin) continue;
+    if (p == PIN_VORSICHT && angesteuert(k) != vorsichtAn) {      // nur beim Wechsel umschalten
+      vorsichtAn = !vorsichtAn;
+      pinMode(p, vorsichtAn ? OUTPUT : INPUT);
+    }
+    if (angesteuert(k)) digitalWrite(p, enHigh ? LOW : HIGH);
+  }   // alle Ports, auch unbelegte
 }
 
 inline bool begin() {
-  for (auto &p : PORT) { pinMode(p.pin, OUTPUT); digitalWrite(p.pin, HIGH); }
+  for (auto &p : PORT) if (p.pin != PIN_VORSICHT) { pinMode(p.pin, OUTPUT); digitalWrite(p.pin, HIGH); }
   for (auto &p : PUMPE) {
     pinMode(p.step, OUTPUT); digitalWrite(p.step, LOW);
     if (p.dir >= 0) pinMode(p.dir, OUTPUT);

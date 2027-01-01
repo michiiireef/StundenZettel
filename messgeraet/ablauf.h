@@ -152,7 +152,7 @@ static void ruehrAnschliessen() {
 static void ruehrUmstecken(uint8_t neu) {             // alten Pin wieder in den Ruhezustand
   ledcWrite(ruehr.pin, 0); ledcDetach(ruehr.pin);
   pinMode(ruehr.pin, INPUT);
-  if (pumpen::portVon(ruehr.pin) >= 0) { pinMode(ruehr.pin, OUTPUT); digitalWrite(ruehr.pin, pumpen::enHigh ? LOW : HIGH); }
+  if (int8_t k = pumpen::portVon(ruehr.pin); k >= 0 && pumpen::angesteuert(k)) { pinMode(ruehr.pin, OUTPUT); digitalWrite(ruehr.pin, pumpen::enHigh ? LOW : HIGH); }
   ruehr.pin = neu;
   ruehrAnschliessen();
   if (ruehrHand) ruehrer(true);
@@ -543,6 +543,7 @@ static void portTest(uint8_t k, bool dirHigh) {
   if (c.pin == ruehr.pin) { fehler("%s ist dem Ruehrer zugeordnet", c.name); return; }
   for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k && pumpen::dc[i]) { fehler("%s: dort ist eine DC-Pumpe eingestellt", c.name); return; }
   status("Test %s: GPIO %d, dreht 10 s", c.name, c.pin);
+  pumpen::testPort = k;
   pumpen::motorenAus();
   pumpen::dcModus = false;
   pumpen::starteSchritte(c.pin, 4000, dirHigh, 400, false);
@@ -553,10 +554,11 @@ static void portTest(uint8_t k, bool dirHigh) {
     en = en && digitalRead(c.pin) == an;
     rst = rst && digitalRead(PIN_RST) == HIGH;
     dir = dir && digitalRead(PIN_DIR) == (dirHigh ? HIGH : LOW);
-    for (auto &q : pumpen::PORT) if (q.pin != c.pin && q.pin != ruehr.pin && digitalRead(q.pin) == an) andere = false;
+    for (int8_t q = 0; q < pumpen::PORTS; q++) if (q != k && pumpen::angesteuert(q) && pumpen::PORT[q].pin != ruehr.pin && digitalRead(pumpen::PORT[q].pin) == an) andere = false;
     delay(20);
   }
   bool ganz = !pumpen::laeuft;
+  pumpen::testPort = -1;
   pumpen::stopp();
   if (abbruch) fehler("Abgebrochen");
   else if (!en)     fehler("%s: GPIO %d schaltet nicht (Kurzschluss?)", c.name, c.pin);
