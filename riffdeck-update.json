@@ -1,6 +1,6 @@
 {
-  "code": 17,
-  "name": "2.6",
-  "notes": "Neu: Livebild für Bambu P2S, X1 und H2. Dein Tesla fährt live auf der Karte mit, solange du im Auto sitzt.",
-  "size": 18040061
+  "code": 18,
+  "name": "2.7",
+  "notes": "Neu: Updates meldet die App jetzt von selbst nach dem Öffnen. Außerdem warnt sie, wenn jemand dein Projekt auf GitHub kopiert.",
+  "size": 18043164
 }
