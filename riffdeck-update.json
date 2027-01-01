@@ -1,6 +1,6 @@
 {
-  "code": 23,
-  "name": "3.2",
-  "notes": "Neu: Die Wohnung machst du jetzt mit zwei Fingern größer und kleiner, im 3D-Modell, auf der Übersicht und beim Ändern der Räume. Beide Finger zusammen schieben das Bild. „Ganze Wohnung“ zeigt wieder alles.",
-  "size": 18265358
+  "code": 24,
+  "name": "3.3",
+  "notes": "Neu: Türen sehen jetzt aus wie echte Türen, aus Holz, Weiß oder Glas. Tür im 3D-Modell lange drücken, dann kannst du daraus auch einen offenen Durchgang machen. Repariert: Eine neu gezeichnete Wohnung erscheint wieder sofort.",
+  "size": 18271118
 }
