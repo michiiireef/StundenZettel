@@ -1,6 +1,6 @@
 {
-  "code": 21,
-  "name": "3.0",
-  "notes": "Neu: Deine Wohnung in 3D. Lampen, Jalousien, Shellys und den Samsung-Fernseher schaltest du darin mit einem Tipp, Möbel verschiebst du mit langem Druck. Den Grundriss kannst du mit dem Finger zeichnen. Dazu WLAN-Rauchmelder mit Alarm und Flammen im Modell, vier Messwerte nebeneinander, ein Menü mit App-Symbolen und nur noch wichtige Meldungen: Feuer, Temperatur, Stromausfall. Alles öffnet schneller und reagiert sofort.",
-  "size": 18232780
+  "code": 22,
+  "name": "3.1",
+  "notes": "Neu: Heizung. Heizkörper mit Shelly-Thermostat stellst du jetzt in Riffdeck ein, auf der Übersicht, unter Smart Home und direkt im 3D-Modell. Ein Wandthermostat und die Heizkörper im Raum kannst du zusammenlegen: Drehst du an einem, stellt sich das andere mit um.",
+  "size": 18258197
 }
