@@ -1,6 +1,6 @@
 {
-  "code": 15,
-  "name": "2.4",
-  "notes": "Neu: Tesla auf dem Satellitenbild von Google Maps. Besserer Schutz gegen Hacker, mit Sicherheits-Check und Notfall-Knopf unter Einstellungen, Sicherheit.",
-  "size": 17998051
+  "code": 16,
+  "name": "2.5",
+  "notes": "Neu: Aufgaben direkt auf der Kachel ändern, löschen und neu anlegen, auch einmalige. In der Benachrichtigung ist jetzt ein Fisch.",
+  "size": 18005386
 }
