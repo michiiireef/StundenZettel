@@ -419,7 +419,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="mut" style="margin-top:8px;color:var(--warn)">⚠ Kein Überlaufschutz: Die Menge wird hier nicht begrenzt. Schläuche in ein großes Gefäß hängen, nicht ins Messröhrchen.</div>
 </div>
 <div class="card" id="mPtC" style="display:none"><h2>Ausgänge testen</h2>
-  <div class="mut" style="margin-bottom:8px">Dreht den Motor am gewählten Ausgang 10 Sekunden langsam, egal welche Pumpe zugeordnet ist, und prüft dabei die Pins des ESP32. Das Ergebnis erscheint hier.</div>
+  <div class="mut" style="margin-bottom:8px">Dreht den Motor am gewählten Ausgang, auch wenn die Pumpe dort ausgeschaltet ist, und prüft dabei die Pins des ESP32. <b>Die Pumpe fördert dabei: Schlauch vorher in ein Gefäß hängen.</b> Das Ergebnis erscheint hier.</div>
   <div class="mgst" id="mPtS"></div><div class="mgerr" id="mPtE"></div>
   <div id="mPtL"></div>
 </div>
@@ -500,8 +500,8 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="row"><label>Warnen unter<small class="mut" style="display:block">Flaschen bzw. freier Platz im Abfall</small></label><div class="in"><input id="mWq" inputmode="decimal"><span class="unit">%</span></div><button class="b" onclick="mgCmd('warn',0,mgNum('#mWq'))">OK</button></div>
  </div>
  <div class="card" id="mEnC" style="display:none"><h2>Motortreiber</h2>
-  <div class="mut">Werden die Pumpen auch im Stillstand heiß oder lassen sie sich dann nicht von Hand drehen, sind die Treiber ständig eingeschaltet. Dann diesen Schalter umlegen. Danach müssen sich alle Pumpen im Stillstand von Hand drehen lassen und beim Kalibrierlauf darf nur die gewählte Pumpe laufen.</div>
-  <div class="row"><label for="mEn">Treiber-Freigabe (EN) umgekehrt<small class="mut" style="display:block">aus = EN LOW schaltet ein (A4988, DRV8825, TMC2209)</small></label><input type="checkbox" id="mEn" onchange="mgCmd('enpol',0,+this.checked)"></div>
+  <div class="mut" style="margin-bottom:8px">Normalerweise <b>aus</b> lassen. Nur einschalten, wenn deine Treiber EN HIGH zum Einschalten brauchen. Bei A4988, DRV8825 und TMC2209 werden sonst alle Motoren heiß. Wird nur eine Pumpe heiß, fehlt dort meist das EN-Signal (Kabel oder Lötstelle).</div>
+  <div class="row"><label for="mEn">Treiber-Freigabe (EN) umgekehrt<small class="mut" style="display:block">aus = EN LOW schaltet ein (A4988, DRV8825, TMC2209)</small></label><input type="checkbox" id="mEn" onchange="mgEnpol(this)"></div>
  </div>
  <div class="card" id="mLedC"><h2>LEDs</h2>
   <div class="mut">WS2812-LEDs (z.B. zwei 8×8-Panele hintereinander, DOUT von Panel 1 an DIN von Panel 2) an einer Datenleitung. Für jeden Test stellst du ein, welche LEDs leuchten (von – bis, gezählt ab 1). Während einer Messung leuchtet der Bereich des laufenden Tests.</div>
@@ -1092,7 +1092,12 @@ function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[
  const pl=PO.map((q,k)=>{const p=P.find(p=>p.port==k);return `<div class="mgout"><div><b>${escH(q)}</b><small class="mut">GPIO ${PP[k]??'?'} · ${p&&p.da?escH(p.name):PP[k]==R.pin?'Rührer':p?escH(p.name)+' (aus)':'frei'}</small></div><button class="b" onclick="mgPt(${k},0)">Richtung A</button><button class="b" onclick="mgPt(${k},1)">Richtung B</button></div>`}).join('');
  {const t=s.status||'',e=s.fehler||'';$('#mPtS').textContent=/^Test |EN_|TANK|WASTE|TITRATION|ESP32/.test(t)?t:'';$('#mPtE').textContent=e}
  const pt=$('#mPtL');if(pt.dataset.o!=pl){pt.dataset.o=pl;pt.innerHTML=pl}}
-function mgPt(k,w){if(M&&M.laeuft){toast('Gerät ist gerade beschäftigt');return}mgCmd('porttest',k,w);toast('Ausgang dreht 10 s langsam …')}
+let mgPtOk=0;
+function mgPt(k,w){if(M&&M.laeuft){toast('Gerät ist gerade beschäftigt');return}
+ const neu=!(M&&M.fw&&fwNewer('1.14.6',M.fw)); // vor 1.14.6: 10 s mit 400 Schritten/s
+ if(neu&&!mgPtOk){if(!confirm('Die Pumpe läuft 5 Sekunden mit normalem Tempo und fördert Flüssigkeit. Hängt der Schlauch in einem Gefäß?'))return;mgPtOk=1}
+ mgCmd('porttest',k,w);toast(neu?'Ausgang dreht 5 s …':'Ausgang dreht 10 s langsam …')}
+function mgEnpol(e){if(e.checked&&!confirm('Wirklich umkehren? Bei A4988, DRV8825 und TMC2209 sind dann im Stillstand alle Treiber eingeschaltet und die Motoren werden sehr heiß.')){e.checked=false;return}mgCmd('enpol',0,+e.checked)}
 function mgHand(dir,ml){const v=ml!=null?ml:parseFloat(mgNum('#mHm'));if(!(v>0)){toast('Menge eingeben');return}mgCmd('manuell',$('#mHp').value,dir*v)}
 function fwNewer(a,b){const x=String(a).split('.').map(v=>parseInt(v)||0),y=String(b).split('.').map(v=>parseInt(v)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 // ---- Titrationskurve
