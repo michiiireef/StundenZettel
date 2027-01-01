@@ -1,6 +1,6 @@
 {
-  "code": 14,
-  "name": "2.3",
-  "notes": "Neu: Tesla-Standort kostenlos und ohne Konto. Dein Handy merkt sich über Bluetooth, wo du aussteigst. Einrichten unter Einstellungen, Tesla.",
-  "size": 17988102
+  "code": 15,
+  "name": "2.4",
+  "notes": "Neu: Tesla auf dem Satellitenbild von Google Maps. Besserer Schutz gegen Hacker, mit Sicherheits-Check und Notfall-Knopf unter Einstellungen, Sicherheit.",
+  "size": 17998051
 }
