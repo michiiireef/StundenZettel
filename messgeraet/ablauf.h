@@ -541,27 +541,44 @@ static void handSekunden(uint8_t id, uint32_t sek, bool rueck) {
   if (ok) status("Hand: %s fertig", PUMPE[id].name);
 }
 
-// Ausgang ohne Pumpenzuordnung pruefen: Schrittmotor 10 s langsam drehen und die Pins zuruecklesen
+// Ausgang pruefen: 5 s drehen und die Pins zuruecklesen. Ist eine Pumpe zugeordnet, laeuft sie wie bei der
+// Handsteuerung (Tempo, Rampe, DC), auch wenn sie ausgeschaltet ist.
 static void portTest(uint8_t k, bool dirHigh) {
   const pumpen::Port &c = pumpen::PORT[k];
   if (c.pin == ruehr.pin) { fehler("%s ist dem Ruehrer zugeordnet", c.name); return; }
-  for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k && pumpen::dc[i]) { fehler("%s: dort ist eine DC-Pumpe eingestellt", c.name); return; }
-  status("Test %s: GPIO %d, dreht 10 s", c.name, c.pin);
-  pumpen::motorenAus();
-  pumpen::dcModus = false;
-  pumpen::starteSchritte(c.pin, 4000, dirHigh, 400, false);
+  int id = -1;
+  for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k) id = i;
+  bool dcPumpe = id >= 0 && pumpen::dc[id];
+  uint32_t hz = id >= 0 ? pumpen::hzVon(id) : 3000, n = 5 * hz;
+  status("Test %s: GPIO %d, dreht 5 s", c.name, c.pin);
+  if (id >= 0) {
+    bool rueck = dirHigh != pumpen::motor.umkehr[id], war = pumpen::dran[id];
+    if (id != P_ABWASSER || rueck) roehrchenMl = ROEHRCHEN_MAX_ML;      // danach unbekannt, wie voll es ist
+    if (PUMPE[id].reagenz && rueck) merkeLeer(id, true);
+    pumpen::dran[id] = true;
+    pumpen::starte(id, n, rueck);
+    pumpen::dran[id] = war;
+  } else {
+    pumpen::motorenAus();
+    pumpen::dcModus = false;
+    pumpen::starteSchritte(c.pin, n, dirHigh, hz, true);
+  }
   int an = pumpen::enHigh ? HIGH : LOW;
   bool en = true, rst = true, andere = true, dir = true;
   uint32_t t0 = millis();
   while (pumpen::laeuft && !abbruch && millis() - t0 < 15000) {
-    en = en && digitalRead(c.pin) == an;
+    bool e = digitalRead(c.pin) == an;
+    if (pumpen::laeuft) en = en && e;      // DC: der Timer schaltet am Ende selbst ab
     rst = rst && digitalRead(PIN_RST) == HIGH;
-    dir = dir && digitalRead(PIN_DIR) == (dirHigh ? HIGH : LOW);
+    dir = dir && digitalRead(PIN_DIR) == (dirHigh && !dcPumpe ? HIGH : LOW);
     for (auto &q : pumpen::PORT) if (q.pin != c.pin && q.pin != ruehr.pin && digitalRead(q.pin) == an) andere = false;
     delay(20);
   }
   bool ganz = !pumpen::laeuft;
   pumpen::stopp();
+  if (id >= 0 && PUMPE[id].reagenz && cfg.pumpeKal[id] && dirHigh == pumpen::motor.umkehr[id]) {
+    Sperre z; cfg.rest[id] = max(0.0f, cfg.rest[id] - (n - pumpen::rest) / cfg.schritteProMl[id]);
+  }
   if (abbruch) fehler("Abgebrochen");
   else if (!en)     fehler("%s: GPIO %d schaltet nicht (Kurzschluss?)", c.name, c.pin);
   else if (!rst)    fehler("RST (GPIO %d) geht nicht auf HIGH (Kurzschluss?)", PIN_RST);
@@ -663,7 +680,7 @@ static void bearbeiten(const Auftrag &a) {
   if (!ruehrenErlaubt(a.b)) { ruehrHand = false; ruehrer(false); }
   if (a.b != B_LIVE && a.b != B_SENSOR) pumpen::treiberWach(pumpen::wachAuftrag, true);
   ausfuehren(a);
-  if (a.b != B_LIVE && a.b != B_SENSOR && a.b != B_PORT) speichern();      // Fuellstaende
+  if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
   if (!ruehrHand) ruehrer(false);
   sensor.led(false); pumpen::stopp();
   pumpen::treiberWach(pumpen::wachAuftrag, false);   // Stillstand: alle Motoren stromlos
