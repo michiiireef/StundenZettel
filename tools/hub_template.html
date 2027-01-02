@@ -462,8 +462,9 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 
 <div class="mgp" data-p="pump">
  <div class="card"><h2>Portverwaltung</h2><div class="mut" style="margin-bottom:8px">Pumpe antippen, um Port, Geschwindigkeit und Kalibrierung einzustellen.</div><div id="mPl"></div></div>
+ <div class="card" id="mPkf" style="display:none;border-color:var(--warn)"></div>
  <div class="card" id="mPzC"><h2>Was hängt an welchem Ausgang?</h2><div class="mut" style="margin-bottom:8px">Falsch angesteckt? Hier auswählen, welche Pumpe wirklich am Ausgang hängt. War sie woanders eingetragen, tauschen die beiden. Umstecken ist nicht nötig.</div><div id="mPz"></div>
-  <div class="mut" style="margin-top:8px;color:var(--warn)">Kalibrierung, Richtung und Geschwindigkeit wandern nicht mit dem Ausgang mit: nach dem Ändern prüfen und neu kalibrieren.</div></div>
+  <div class="mut" style="margin-top:8px;color:var(--warn)"><span id="mPzT"></span></div></div>
  <div class="card"><h2 id="mPt">Pumpe</h2>
   <div class="mut" id="mPr"></div>
   <div class="row" style="flex-wrap:nowrap"><label for="mPnm" style="flex:0 0 auto">Name</label><input type="text" id="mPnm" maxlength="24" onchange="mgPn(this.value)" style="flex:1;min-width:0"></div>
@@ -958,13 +959,28 @@ function mgSysCmd(c){if(M&&M.laeuft)return toast('Gerät misst gerade – bitte 
 const mgPnG=u=>{try{return JSON.parse(lsg('mgPN:'+u)||'{}')}catch(e){return {}}};
 function mgNames(u,s){const N=mgPnG(u),R=[];((s&&s.pumpen)||[]).forEach((p,i)=>{p.orig=p.orig||p.name;p.name=N[i]||p.orig;if(N[i])R.push([p.orig,N[i]])});
  R.sort((a,b)=>b[0].length-a[0].length);['status','fehler','warten'].forEach(k=>{if(typeof s[k]!='string'||!R.length)return;const o=R.find(r=>s[k].includes(r[0]));if(o)s[k]=s[k].split(o[0]).join(o[1])})}
-function mgPn(v){if(!M||!M.pumpen||!M.pumpen[mPI])return;v=v.trim();const p=M.pumpen[mPI],o=p.orig||p.name,N=mgPnG(mU);
- const q=v&&M.pumpen.find((x,i)=>i!=mPI&&[x.name,x.orig||x.name].some(n=>n.toLowerCase()==v.toLowerCase()||v.length>2&&n.toLowerCase().includes(v.toLowerCase())));
- if(q&&!confirm('„'+v+'“ klingt nach der Pumpe „'+q.name+'“. Der Name ändert nicht, was beim Messen dosiert wird: Diese Pumpe bleibt „'+o+'“. Falsch angesteckt? Dann abbrechen und oben bei „Was hängt an welchem Ausgang?“ ändern. Trotzdem so nennen?')){mgSetN();return}
+// Klingt der Name nach einer anderen Aufgabe? Gibt deren Nummer zurück, sonst -1 (Reihenfolge wie in der Firmware)
+const MGROLLE=[[4,/naoh|natronlauge|ca.?puffer/],[3,/edta/],[2,/hcl|salzs|bromkres|\bkh\b/],[7,/erio|mg.?ind/],[5,/calcon|ca.?ind/],[6,/puffer|ph ?10/],[0,/probe|becken|\btank\b/],[1,/abwasser|abfall|\bwaste\b/]];
+const mgRolle=v=>{const r=MGROLLE.find(r=>r[1].test(String(v).toLowerCase()));return r?r[0]:-1};
+const mgOrig=i=>M.pumpen[i].orig||M.pumpen[i].name,mgPortN=i=>{const k=M.pumpen[i].port;return k>=0&&M.ports&&M.ports[k]?M.ports[k]:''};
+// Namen, die einer anderen Aufgabe widersprechen: [Pumpe, gemeinte Aufgabe]
+function mgKonf(){const P=(M&&M.pumpen)||[];if(P.length!=8||!(M.ports||[]).length)return [];return P.map((p,i)=>p.orig&&p.name!=p.orig&&p.port>=0?[i,mgRolle(p.name)]:[i,i]).filter(x=>x[1]>=0&&x[1]!=x[0])}
+// Die Pumpe am Ausgang von i bekommt die Aufgabe j. Ab 1.14.9 wandern Kalibrierung, Richtung und Tempo mit.
+function mgAufgabe(i,j){if(M.laeuft){toast('Gerät ist gerade beschäftigt');return false}
+ const k=M.pumpen[i].port;if(k<0)return false;mgTausch(j,k);mPI=j;return true}
+const mgT9=()=>!(M&&M.fw&&fwNewer('1.14.9',M.fw));
+// Namen gehören zur Pumpe am Ausgang, also mittauschen; passt der Name zur neuen Aufgabe, ist er überflüssig.
+// Auch die Anzeige gleich umstellen, sonst passen Namen und alter Stand bis zur Antwort nicht zusammen.
+function mgTausch(j,k){const P=M.pumpen,i=P.findIndex(p=>p.port==k);if(i==j)return;
+ if(i>=0){const N=mgPnG(mU),a=N[i],b=N[j];delete N[i];delete N[j];if(a&&mgRolle(a)!=j)N[j]=a;if(b&&mgRolle(b)!=i)N[i]=b;lss('mgPN:'+mU,JSON.stringify(N));P[i].port=P[j].port}
+ P[j].port=k;mgNames(mU,M);mgDraw();mgCmd(mgT9()?'tausch':'port',j,k)}
+function mgPn(v){if(!M||!M.pumpen||!M.pumpen[mPI])return;v=v.trim();const p=M.pumpen[mPI],o=p.orig||p.name,N=mgPnG(mU),j=v&&M.pumpen.length==8&&p.port>=0?mgRolle(v):-1;
+ if(v!=p.name&&v!=o&&j>=0&&j!=mPI){if(confirm('Hängt an '+mgPortN(mPI)+' wirklich „'+mgOrig(j)+'“?\n\nDann benutzt das Gerät diese Pumpe beim Messen ab jetzt dafür.'+(mgT9()?' Kalibrierung, Richtung und Tempo bleiben bei der Pumpe.':' Danach bitte neu kalibrieren.')))mgAufgabe(mPI,j);mgSetN();return}
  if(v&&v!=o)N[mPI]=v;else delete N[mPI];lss('mgPN:'+mU,JSON.stringify(N));mgNames(mU,M);mgDraw();mgSetN()}
+function mgPnWeg(i){const N=mgPnG(mU);delete N[i];lss('mgPN:'+mU,JSON.stringify(N));mgNames(mU,M);mgDraw()}
 function mgSetN(){const p=M.pumpen[mPI];$('#mPnm').value=p.name}
 function mgPortP(k,v,e){const P=M.pumpen,c=P.findIndex(p=>p.port==k);e.blur();if(M.laeuft){toast('Gerät ist gerade beschäftigt');e.value=c;return}
- if(+v<0){if(c>=0)mgCmd('port',c,-1);return}mgCmd('port',+v,k)}
+ if(+v<0){if(c>=0)mgCmd('port',c,-1);return}mgTausch(+v,k)}
 // Dauer des Kalibrierlaufs und Obergrenze (ab Firmware 1.14.8: 5 Mio. Schritte, davor 500.000)
 const mgKmax=()=>M&&M.pumpen[mPI].dc?(mgK8()?600000:500000):mgK8()?5000000:500000,mgK8=()=>!(M&&M.fw&&fwNewer('1.14.8',M.fw));
 function mgKdau(){const p=M&&M.pumpen&&M.pumpen[mPI],n=mgKn();if(!p)return;const s=p.dc?0:n/(p.hz||2000);$('#mPnD').textContent=n>mgKmax()?'Höchstens '+(p.dc?fmtN(mgKmax()/1000,0)+' Sekunden':fmtN(mgKmax(),0)+' Schritte')+(mgK8()?'':', mehr ab Firmware 1.14.8'):s>=1?'Der Lauf dauert etwa '+(s<90?Math.round(s)+' Sekunden':fmtN(s/60,s<600?1:0)+' Minuten')+'. Genug Flüssigkeit und ein passendes Gefäß bereitstellen.':''}
@@ -982,7 +998,11 @@ function mgCmd(c,id,w,x){
   if(M.laeuft){toast('Gerät ist gerade beschäftigt');return}}
  if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
-function mgRun(c,id){const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
+function mgRun(c,id){const kf=mgKonf();
+ if(kf.length){const t=kf.map(x=>'„'+M.pumpen[x[0]].name+'“ ('+mgPortN(x[0])+') wird beim Messen als „'+mgOrig(x[0])+'“ benutzt.').join('\n');toast('Namen und Zuordnung passen nicht zusammen, bitte erst prüfen');mgTab('pump');$('#mPkf').scrollIntoView({block:'center'});return}
+ if(c=='test'&&M&&M.pumpen&&M.pumpen.length==8){const no=[[0,1,2],[0,1,3,4,5],[0,1,3,6,7]][id].filter(i=>!M.pumpen[i].da||!M.pumpen[i].kal||M.pumpen[i].port<0);
+  if(no.length){alert('Für '+N3[id]+' fehlt noch:\n\n'+no.map(i=>{const p=M.pumpen[i];return '• '+p.name+(p.name!=mgOrig(i)?' ('+mgOrig(i)+')':'')+': '+(!p.da?'„Pumpe angeschlossen“ einschalten':p.port<0?'Ausgang wählen':'kalibrieren')}).join('\n')+'\n\nDas geht in der Portverwaltung.');mPI=no[0];mgTab('pump');return}}
+const t=c=='alle'?'Alle Tests jetzt messen?':N3[id]+' jetzt messen?';if(confirm(t+'\n\nDas Gerät pumpt dafür Probe und Reagenzien.'))mgCmd(c,id)}
 const mgSet=(q,v)=>{const e=$(q);if(e&&document.activeElement!==e&&e.dataset.d!='1')e.value=v};
 const mgClean=q=>$$(q).forEach(e=>delete e.dataset.d);
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('mgf'))e.target.dataset.d='1'});
@@ -1015,6 +1035,8 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
  // Pumpen
  $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}${PO.length?`<small class="mut" style="display:block;font-weight:400">${escH(pn(p))}</small>`:''}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?fmtN(p.mlmin,1)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.dc?' · DC-Pumpe':'')+(p.inv?' · invertiert':'')}</span></button>`).join('');
+ {const kf=mgKonf(),e=$('#mPkf');e.style.display=kf.length?'':'none';const h=kf.length?'<h2>Namen und Zuordnung passen nicht zusammen</h2>'+(mgT9()?'':'<div style="color:var(--warn)">Installiere zuerst die Firmware 1.14.9, dann bleibt die Kalibrierung beim Ändern erhalten.</div>')+kf.map(x=>`<div style="margin:10px 0"><div class="mut">Die Pumpe an <b>${escH(mgPortN(x[0]))}</b> heißt „${escH(P[x[0]].name)}“, beim Messen wird sie aber als „${escH(mgOrig(x[0]))}“ benutzt.</div><div class="btns"><button class="b p" onclick="mgAufgabe(${x[0]},${x[1]})">An ${escH(mgPortN(x[0]))} hängt wirklich: ${escH(mgOrig(x[1]))}</button></div><div class="btns"><button class="b" onclick="mgPnWeg(${x[0]})">Nein, Namen zurücksetzen</button></div></div>`).join(''):'';if(e.dataset.o!=h){e.dataset.o=h;e.innerHTML=h}
+  $('#mPzT').textContent=mgT9()?'Kalibrierung, Richtung und Geschwindigkeit bleiben beim Tauschen bei der Pumpe an ihrem Ausgang.':'Vor Firmware 1.14.9 wandern Kalibrierung, Richtung und Geschwindigkeit nicht mit: nach dem Ändern neu kalibrieren.'}
  {const pp=s.portPin||[],rp=s.ruehrer&&s.ruehrer.pin;$('#mPzC').style.display=PO.length?'':'none';
   const h=PO.map((q,k)=>{const c=P.findIndex(p=>p.port==k);return `<div class="row"><label for="mPz${k}">${escH(q)}<small class="mut" style="display:block">GPIO ${pp[k]??'?'}</small></label>${pp[k]!=null&&pp[k]===rp?'<span class="mut">Rührer</span>':`<select id="mPz${k}" style="flex:0 1 210px" onchange="mgPortP(${k},this.value,this)"><option value="-1">keine Pumpe</option>${P.map((p,i)=>`<option value="${i}"${i==c?' selected':''}>${escH(p.name)}${p.da?'':' (aus)'}</option>`).join('')}</select>`}</div>`}).join('');
   const z=$('#mPz');if(z.dataset.o!=h&&!z.contains(document.activeElement)){z.dataset.o=h;z.innerHTML=h}}

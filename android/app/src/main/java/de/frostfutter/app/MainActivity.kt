@@ -789,7 +789,7 @@ class MainActivity : Activity() {
             fun meterCmd(url: String, cmd: String, id: Int, w: String, extra: String) {
                 val ok = setOf("alle", "test", "stopp", "weiter", "leeren", "abfallleer", "beckennull", "wechsel", "einmessen", "schlauch",
                     "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
-                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "testml", "manuell", "mess", "messreset", "plan",
+                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "tausch", "testml", "manuell", "mess", "messreset", "plan",
                     "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest", "ledbereich",
                     "ruehrer", "rtempo", "rpin", "rfreq", "mansek", "dauer", "porttest")
                 if (!url.startsWith("http") || cmd !in ok) return

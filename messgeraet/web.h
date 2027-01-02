@@ -313,7 +313,7 @@ static void befehl() {
       : !ohneKal && !cfg.pumpeKal[id] ? "Diese Pumpe ist noch nicht kalibriert. Zum Testen geht die manuelle Steuerung nach Sekunden." : nullptr;
     if (t) { web.send(409, "text/plain", t); return; }
   }
-  if (pOk && ((c == "port" && w >= 0 && w < (float)pumpen::PORTS && pumpen::PORT[(int)w].pin == ruehr.pin)
+  if (pOk && (((c == "port" || c == "tausch") && w >= 0 && w < (float)pumpen::PORTS && pumpen::PORT[(int)w].pin == ruehr.pin)
            || (c == "dran" && w == 1 && pumpen::enPin(id) == ruehr.pin))) {
     web.send(409, "text/plain", "Dieser Ausgang ist dem Ruehrer zugeordnet. Erst beim Ruehrer einen anderen GPIO waehlen."); return;
   }
@@ -358,6 +358,37 @@ static void befehl() {
       for (int i = 0; i < PUMPEN; i++) if (i != id && k >= 0 && pumpen::port[i] == k) pumpen::port[i] = pumpen::port[id];
       pumpen::port[id] = (int8_t)k;
       pumpen::motorenAus();
+      nvs.putBytes("port1", pumpen::port, sizeof pumpen::port);
+    }
+  }
+  else if (c == "tausch") {               // w = Port-Index: am Ausgang w haengt in Wirklichkeit Pumpe id
+    int k = (int)w, j = -1;                // Motor, Schlauch und Flasche bleiben am Ausgang, nur die Aufgabe wechselt
+    ok = pOk && k >= 0 && k < pumpen::PORTS;
+    if (ok && pumpen::port[id] != k) {
+      pumpen::motorenAus();
+      for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k) j = i;
+      if (j >= 0) {
+        Sperre s;
+        std::swap(pumpen::dran[id], pumpen::dran[j]);
+        std::swap(pumpen::dc[id], pumpen::dc[j]);
+        std::swap(pumpen::hz[id], pumpen::hz[j]);
+        std::swap(pumpen::motor.umkehr[id], pumpen::motor.umkehr[j]);
+        std::swap(pumpen::motor.sanft[id], pumpen::motor.sanft[j]);
+        std::swap(cfg.schritteProMl[id], cfg.schritteProMl[j]);
+        std::swap(cfg.pumpeKal[id], cfg.pumpeKal[j]);
+        if (PUMPE[id].reagenz && PUMPE[j].reagenz) {
+          std::swap(cfg.rest[id], cfg.rest[j]);
+          std::swap(beh.groesse[id], beh.groesse[j]);
+          std::swap(beh.schlauch[id], beh.schlauch[j]);
+          std::swap(beh.leer[id], beh.leer[j]);
+        }
+        pumpen::port[j] = pumpen::port[id];
+      }
+      pumpen::port[id] = (int8_t)k;
+      nvs.putBytes("dran", pumpen::dran, sizeof pumpen::dran);
+      nvs.putBytes("dc1", pumpen::dc, sizeof pumpen::dc);
+      nvs.putBytes("hz1", pumpen::hz, sizeof pumpen::hz);
+      nvs.putBytes("mot1", &pumpen::motor, sizeof pumpen::motor);
       nvs.putBytes("port1", pumpen::port, sizeof pumpen::port);
     }
   }

@@ -1,7 +1,7 @@
 {
- "code": 18,
- "name": "1.3.11",
- "notes": "Reef Analyser, Portverwaltung: Pumpen umbenennen, auswählen welche Pumpe an welchem Ausgang hängt, Dauerlauf bis STOPP, Kalibrieren mit bis zu 5 Mio. Schritten (Firmware 1.14.8, enthalten).",
+ "code": 19,
+ "name": "1.3.12",
+ "notes": "Reef Analyser: Die App merkt, wenn Pumpenname und Aufgabe nicht zusammenpassen, und ordnet die Pumpe auf Knopfdruck richtig zu. Kalibrierung und Richtung bleiben bei der Pumpe (Firmware 1.14.9, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3973741
+ "size": 3975461
 }
