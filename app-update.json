@@ -1,7 +1,7 @@
 {
- "code": 39,
- "name": "1.3.32",
- "notes": "Reef Analyser: Beim Kalibrieren des KH-Werts wird ab 2,5 dKH Abweichung die Säure-Konzentration automatisch ausgerechnet (Firmware 1.14.28, enthalten).",
+ "code": 40,
+ "name": "1.3.33",
+ "notes": "Reef Analyser: genauer, wenn der Farbumschlag mitten in einem großen Schritt liegt (Firmware 1.14.29, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3995265
+ "size": 3995305
 }

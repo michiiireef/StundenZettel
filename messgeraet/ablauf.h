@@ -503,7 +503,9 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
       // grosse Schritte bis der Umschlag beginnt, dann kleine
       const MessTest &m = mes.t[id];
       float fern = dyn::fern(kurve.naehe());
-      float ziel = t.ml + max(m.schrittMin + (m.schrittMax - m.schrittMin) * fern, min(kurve.schrittBoden(maxMl), 0.05f));
+      // Der Umschlag kann mitten in einem grossen Schritt liegen: nie mehr als 8 % der bisherigen Menge auf einmal
+      float grob = max(m.schrittMin, min(m.schrittMax, max(0.08f * t.ml, 0.02f)));
+      float ziel = t.ml + max(m.schrittMin + (grob - m.schrittMin) * fern, min(kurve.schrittBoden(maxMl), 0.05f));
       if (ziel > maxMl + 0.001f || kurve.voll()) {
         fehler("%s: kein Farbumschlag bis %.2f ml", c.name, t.ml); return A_FEHLER;
       }
