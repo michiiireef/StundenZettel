@@ -669,13 +669,20 @@ static bool einmessenLeitung() {
   { Frage f("Leitung ist leer"); if (!fahreSchritte(P_PROBE, n, true, &zurueck)) return false; }
   if (!warte(500)) return false;
   status("Probenleitung 2/2: beobachten, wann Wasser im Roehrchen ankommt");
-  // Ohne Antippen hoechstens 5 ml mehr als zurueckgedrueckt wurde, damit nichts ueberlaeuft
+  // In Portionen foerdern und nach jeder abpumpen: wie viel Wasser wirklich in der Leitung fehlte, ist unbekannt.
+  // So passt es auch dann ins Roehrchen, wenn niemand tippt oder viel zu weit zurueckgedrueckt wurde.
   uint32_t grenze = min(n, zurueck + (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE]));
-  roehrchenMl = ROEHRCHEN_MAX_ML;                   // bis zum Leeren unbekannt
-  bool ok;
-  { Frage f("Wasser ist im Roehrchen"); ok = fahreSchritte(P_PROBE, grenze, false, &vor); }
-  if (!ok) return false;
-  if (vor >= grenze) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  {
+    Frage f("Wasser ist im Roehrchen");
+    while (vor < grenze && !weiter) {
+      uint32_t teil = min(grenze - vor, (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE])), g = 0;
+      roehrchenMl = min(ROEHRCHEN_MAX_ML, roehrchenMl + teil / cfg.schritteProMl[P_PROBE]);
+      if (!fahreSchritte(P_PROBE, teil, false, &g)) return false;
+      vor += g;
+      if (!weiter && !leeren()) return false;
+    }
+    if (!weiter) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  }
   float ml = vor / cfg.schritteProMl[P_PROBE];
   if (ml < 0.1f) return fehler("Probenleitung nicht eingemessen: zu frueh getippt");
   { Sperre s; dyn::v[dyn::LEITUNG] = ml; }
