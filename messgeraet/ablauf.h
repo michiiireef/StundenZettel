@@ -309,16 +309,20 @@ static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(dyn::v[dyn::
 // So weit ist jede Titrierleitung wirklich zurueckgezogen. Wird der Rueckzug verstellt, fuellt der naechste Test trotzdem
 // die richtige Menge vor; sonst titriert er Luft und zeigt zu hohe Werte. Im Zweifel zu gross: dann fliesst nur etwas mehr durch.
 static void merkeZurueck(uint8_t p, float ml) { zurueck[p] = ml; nvs.putBytes("rzug", zurueck, sizeof zurueck); }
-// Von Hand bewegt (ml < 0 = zurueck): der Stand der Titrierleitung zaehlt mit
-static void handBewegt(uint8_t p, float ml) {
-  if (titrierLeitung(p) && ml != 0) merkeZurueck(p, constrain(zurueck[p] - ml, 0.0f, 5.0f));
-}
 static bool zieheZurueck(uint8_t p) {        // nur bei voller Leitung aufrufen
   float ml = rueckzug(p);
   merkeZurueck(p, ml);
   return dosiere(p, -ml);
 }
 static void merkeLeer(uint8_t p, bool leer) { { Sperre s; beh.leer[p] = leer; } speichern(); }
+// Von Hand bewegt (ml < 0 = zurueck): der Stand der Titrierleitung zaehlt mit. Ueber 10 ml passt das Vorfuellen
+// nicht mehr ins Roehrchen, dann muss der Schlauch erst befuellt werden.
+static void handBewegt(uint8_t p, float ml) {
+  if (!titrierLeitung(p) || ml == 0) return;
+  float z = zurueck[p] - ml;
+  merkeZurueck(p, constrain(z, 0.0f, 10.0f));
+  if (z > 10) merkeLeer(p, true);
+}
 
 static bool schlauchLeeren(uint8_t p) {
   if (!leeren()) return false;
@@ -463,10 +467,7 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     Licht leer; ablaufSchritt = 5;
     if (!sensor.autoGain(id)) { fehler("%s: zu wenig Licht am Sensor (LED/Position/Truebung?)", c.name); return A_FEHLER; }
     // Lampe an lassen: erst warm werden lassen, damit Leerwert und Farbwerte gleich entstehen
-    if (durch) {
-      if (!sensor.dauer(true, id)) { fehler("Sensor antwortet nicht"); return A_FEHLER; }
-      if (!warte(3000)) return A_FEHLER;
-    }
+    if (durch) { sensor.dauer(true); if (!warte(3000)) return A_FEHLER; }
     if (!sensor.messe(leer, id)) { fehler("%s: Leerwert fehlgeschlagen", c.name); return A_FEHLER; }
 
     { Sperre s; kurven[id].start(sensor.typ(), jetzt()); }
