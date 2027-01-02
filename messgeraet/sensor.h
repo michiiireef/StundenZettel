@@ -30,7 +30,17 @@ public:
   bool ok() const { return _typ != 0; }
   uint8_t typ() const { return _typ; }
   int kanaele() const { return _typ == 41 ? 12 : 18; }
+  // Lampe bleibt an, bis dauer(false) kommt. Das Fremdlicht wird vorher einmal gemessen und weiter abgezogen.
+  bool dauer(bool an, uint8_t test = 0) {
+    _dauer = false; led(false);
+    if (!an) return true;
+    delay(20);
+    if (!lies(_dunkel, test)) return false;
+    led(true); _dauer = true;
+    return true;
+  }
   void led(bool an) {
+    if (_dauer) an = true;
     if (PIN_LED >= 0) digitalWrite(PIN_LED, an ? HIGH : LOW);
     else if (_typ == 41) _a41.enableLED(an);
     else if (_typ == 43) _a43.enableLED(an);
@@ -85,10 +95,12 @@ public:
 
   // Median aus 5 Messungen, Fremdlicht abgezogen, auf Verstaerkung 1x normiert
   bool messe(Licht &out, uint8_t test) {
-    Licht dunkel, m[5];
-    led(false); delay(20);
-    if (!lies(dunkel, test)) return false;
-    led(true); delay(60);
+    Licht dunkel = _dunkel, m[5];
+    if (!_dauer) {
+      led(false); delay(20);
+      if (!lies(dunkel, test)) return false;
+      led(true); delay(60);
+    }
     for (auto &x : m) if (!lies(x, test)) { led(false); return false; }
     led(false);
     for (auto &x : m)
@@ -113,6 +125,8 @@ private:
   Adafruit_AS7341 _a41;
   Adafruit_AS7343 _a43;
   int _typ = 0;
+  bool _dauer = false;
+  Licht _dunkel;
 
   float gainFaktor() const { return faktor(gain); }
 

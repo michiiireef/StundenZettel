@@ -1,7 +1,7 @@
 {
- "code": 26,
- "name": "1.3.19",
- "notes": "Reef Analyser: Vorfüllen und Zurückziehen der Titrierleitung einstellbar (0 = aus). Wichtig: Beim Einmessen der Probenleitung kann das Röhrchen nicht mehr überlaufen (Firmware 1.14.16, enthalten).",
+ "code": 27,
+ "name": "1.3.20",
+ "notes": "Reef Analyser: Rührer und Lampe laufen beim Titrieren durch, Ergebnis sofort nach dem Farbumschlag, Gerät merkt sich den Stand der Titrierleitung (Firmware 1.14.18, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3989493
+ "size": 3990805
 }

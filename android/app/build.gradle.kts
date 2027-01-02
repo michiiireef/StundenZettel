@@ -11,8 +11,8 @@ android {
         applicationId = "de.frostfutter.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 26
-        versionName = "1.3.19"
+        versionCode = 27
+        versionName = "1.3.20"
     }
 
     buildTypes {

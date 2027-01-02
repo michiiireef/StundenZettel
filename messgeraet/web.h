@@ -195,6 +195,8 @@ static void sendeStatus() {
     snprintf(b, sizeof b, ",\"lauf\":[%d,%.4f,%.3f,%.1f],\"leert\":%s", p, (float)(g - r) / g,
              cfg.pumpeKal[p] ? g / cfg.schritteProMl[p] : 0.0f, (float)r / pumpen::hzVon(p), leert ? "true" : "false"); j += b;
   }
+  j += ergNeu ? ",\"ergNeu\":true" : ",\"ergNeu\":false";
+  snprintf(b, sizeof b, ",\"rzug\":[%.2f,%.2f],\"vorf\":%.2f", zurueck[P_HCL], zurueck[P_EDTA], dyn::v[dyn::VORF]); j += b;
   j += ",\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
   for (int i = 0; i < TESTS; i++) {
     if (kurven[i].k.zustand == K_LAEUFT) lauf = i;
@@ -408,6 +410,7 @@ static void befehl() {
           std::swap(beh.groesse[id], beh.groesse[j]);
           std::swap(beh.schlauch[id], beh.schlauch[j]);
           std::swap(beh.leer[id], beh.leer[j]);
+          std::swap(zurueck[id], zurueck[j]); nvs.putBytes("rzug", zurueck, sizeof zurueck);
         }
         pumpen::port[j] = pumpen::port[id];
       } else if (pumpen::port[id] >= 0) { Sperre s; cfg.pumpeKal[id] = false; }   // dort haengt ein anderer, unbekannter Motor
@@ -462,6 +465,10 @@ static void befehl() {
   else if (c == "plan") {                  // Intervall eines Tests in Stunden, 0 = aus
     ok = tOk && w >= 0 && w <= 720;
     if (ok) { zp.h[id] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
+  }
+  else if (c == "leitungvoll") {           // Nutzer sieht: die Titrierleitung ist bis zum Schlauchende voll
+    ok = pOk && titrierLeitung((uint8_t)id);
+    if (ok) { merkeZurueck((uint8_t)id, 0); Sperre s; beh.leer[id] = false; }
   }
   else if (c == "smartkal") { String n = web.arg("n"); n.replace(',', '.'); ok = smartKal(w, n.toFloat()); }   // w = wahrer KH, n = gemessener
   else if (c == "rezept") {                // Notiz; Steuerzeichen werden zu Leerzeichen

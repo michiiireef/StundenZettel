@@ -59,6 +59,9 @@ static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
 static struct { uint16_t ms, prozent; } anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };   // Anlaufstoss, NVS "ranlauf"
 static uint16_t ruehrHz = RUEHR_HZ;          // PWM-Frequenz, eigener NVS-Schluessel "ruehrhz"
 static bool ruehrAn = false;                 // laeuft gerade (kein zweiter Anlaufstoss)
+static bool ruehrDurch = false;              // Ruehrer laeuft waehrend der Titration durch
+static volatile bool ergNeu = false;         // Ergebnis der laufenden Messung steht schon fest
+static float zurueck[PUMPEN];                // so weit sind die Titrierleitungen zurueckgezogen (ml), NVS "rzug"
 static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: aus NVS "rohr", sonst unbekannt = voll
 static volatile bool leert = false, leerOk = false;   // leeren() laeuft; Nutzer meldet "Roehrchen ist schon leer"
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
@@ -221,6 +224,8 @@ static void laden() {
   // "Vor der Messung abpumpen" = 0 heisst: der Nutzer haelt das Roehrchen fuer leer. Nur solange kein Stand gespeichert ist
   if (rohrNeu && zeit.vorLeer <= 0) roehrchenMl = dyn::v[dyn::REST];
   if (!messGueltig(mes)) messStandard();
+  if (nvs.getBytesLength("rzug") == sizeof zurueck) nvs.getBytes("rzug", zurueck, sizeof zurueck);
+  else for (float &z : zurueck) z = max(RUECKZUG_ML, dyn::v[dyn::RUECK]);      // Update von alter Version: hoechstens so weit
   if (nvs.getBytesLength("plan1") == sizeof zp) nvs.getBytes("plan1", &zp, sizeof zp);
   else for (int i = 0; i < TESTS; i++) { zp.h[i] = cfg.intervallH; zp.letzt[i] = cfg.letzterLauf; }   // alte Einstellung uebernehmen
   if (nvs.getBytesLength("his1") == sizeof hist) { nvs.getBytes("his1", hist, sizeof hist); histN = max(0, (int)nvs.getInt("hisN", 0)); }
@@ -230,7 +235,7 @@ static void laden() {
   if (!pumpen::portsGueltig()) pumpen::portsStandard();
   if (nvs.getBytesLength("ruehr1") == sizeof ruehr) nvs.getBytes("ruehr1", &ruehr, sizeof ruehr);
   if (!ruehrPinFrei(ruehr.pin)) ruehr.pin = PIN_RUEHRER;
-  if (ruehr.prozent < 5 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
+  if (ruehr.prozent < 1 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
   if (nvs.getBytesLength("ranlauf") == sizeof anlauf) nvs.getBytes("ranlauf", &anlauf, sizeof anlauf);
   if (anlauf.ms > RUEHR_ANLAUF_MAX_MS || anlauf.prozent < 1 || anlauf.prozent > 100) anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };
   ruehrHz = nvs.getUShort("ruehrhz", RUEHR_HZ); if (ruehrHz < RUEHR_HZ_MIN || ruehrHz > RUEHR_HZ_MAX) ruehrHz = RUEHR_HZ;
@@ -247,7 +252,7 @@ static bool warte(uint32_t ms) {
   while (millis() - t0 < ms) { if (abbruch) return fehler("Abgebrochen"); delay(10); }
   return !abbruch || fehler("Abgebrochen");
 }
-static bool ruehren(uint32_t ms) { ruehrer(true); bool ok = warte(ms); ruehrer(false); return ok; }
+static bool ruehren(uint32_t ms) { ruehrer(true); bool ok = warte(ms); if (!ruehrDurch) ruehrer(false); return ok; }
 
 // gefahren != nullptr: der Knopf "Weiter" beendet den Lauf vorzeitig
 static bool fahreSchritte(uint8_t p, uint32_t schritte, bool rueck, uint32_t *gefahren = nullptr) {
@@ -301,6 +306,18 @@ static bool titrierLeitung(uint8_t p) { return p == P_HCL || p == P_EDTA; }
 static float schlauchMl(uint8_t p) { return beh.schlauch[p] > 0 ? beh.schlauch[p] : SCHLAUCH_ML; }
 // Rueckzug im Ruhezustand; nie bis in die Flasche, sonst stimmt der Fuellstand nicht
 static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(dyn::v[dyn::RUECK], 0.8f * beh.schlauch[p]) : dyn::v[dyn::RUECK]; }
+// So weit ist jede Titrierleitung wirklich zurueckgezogen. Wird der Rueckzug verstellt, fuellt der naechste Test trotzdem
+// die richtige Menge vor; sonst titriert er Luft und zeigt zu hohe Werte. Im Zweifel zu gross: dann fliesst nur etwas mehr durch.
+static void merkeZurueck(uint8_t p, float ml) { zurueck[p] = ml; nvs.putBytes("rzug", zurueck, sizeof zurueck); }
+// Von Hand bewegt (ml < 0 = zurueck): der Stand der Titrierleitung zaehlt mit
+static void handBewegt(uint8_t p, float ml) {
+  if (titrierLeitung(p) && ml != 0) merkeZurueck(p, constrain(zurueck[p] - ml, 0.0f, 5.0f));
+}
+static bool zieheZurueck(uint8_t p) {        // nur bei voller Leitung aufrufen
+  float ml = rueckzug(p);
+  merkeZurueck(p, ml);
+  return dosiere(p, -ml);
+}
 static void merkeLeer(uint8_t p, bool leer) { { Sperre s; beh.leer[p] = leer; } speichern(); }
 
 static bool schlauchLeeren(uint8_t p) {
@@ -310,7 +327,7 @@ static bool schlauchLeeren(uint8_t p) {
 }
 static bool schlauchFuellen(uint8_t p) {
   if (!leeren() || !dosiere(p, schlauchMl(p) * 1.2f) || !leeren()) return false;
-  if (titrierLeitung(p) && !dosiere(p, -rueckzug(p))) return false;
+  if (titrierLeitung(p) && !zieheZurueck(p)) return false;
   merkeLeer(p, false);
   return true;
 }
@@ -350,7 +367,7 @@ static bool titriere(Titration &t, float zielMl) {
   if (abbruch) return fehler("Abgebrochen");
   if (!ok) return fehler("Sensor oder Pumpe antwortet nicht");
   t.ml = zielMl; t.schritte = ziel;
-  float f = BLASE_PROZENT / 100;
+  float f = BLASE_PROZENT / 100 * (ruehrAn ? 3 : 1);   // mit Ruehrer schwankt das Licht von selbst
   if (lo < min(erster, letzter) * (1 - f) || hi > max(erster, letzter) * (1 + f)) {
     t.blasen++;
     status("%s: Luftblase erkannt (%d)", TEST[t.test].name, t.blasen);
@@ -398,13 +415,14 @@ static bool stabil(uint8_t test, const char *was, float sek, float schwelle, boo
     alt = l.kurz; tv = n;
     if (ruhig >= 3) break;
   }
-  if (mitRuehrer) ruehrer(false);
+  if (mitRuehrer && !ruehrDurch) ruehrer(false);
   return ok;
 }
 
 // ----------------------------------------------------------------- Ein Test ----
 enum Ausgang { A_OK, A_FEHLER, A_UEBERFAHREN, A_BLASEN };
 
+static void bucheErgebnis(uint8_t id, float ml);
 static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   const TestCfg &c = TEST[id];
   Titration t; t.test = id; t.pumpe = c.titrierPumpe;
@@ -415,10 +433,11 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   float platz = max(TEST_ABFALL_ML, max(dyn::v[dyn::LEITUNG], mes.spuelVor * spuelMl) + mes.spuelNach * spuelMl + 2 * ROEHRCHEN_MAX_ML);
   if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
-  float vorfuellen = rueckzug(c.titrierPumpe) + dyn::v[dyn::VORF];     // 0 = Leitung ist immer voll
+  float vorfuellen = zurueck[c.titrierPumpe] + dyn::v[dyn::VORF];      // 0 = Leitung ist noch voll
   if (!leeren(zeit.vorLeer)) return A_FEHLER;
   if (vorfuellen > 0 && (!dosiere(c.titrierPumpe, vorfuellen) || !leeren(zeit.vorLeer))) return A_FEHLER;
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
+  merkeZurueck(c.titrierPumpe, 0);
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
     // Altes Wasser aus der Probenleitung holen; was die Spuelgaenge ohnehin foerdern, zaehlt mit
@@ -433,6 +452,8 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     if (!dosiere(P_PROBE, mes.probeMl)) return A_FEHLER;
     ablaufSchritt = 4;
     if (!schnell && !stabil(id, "Probe ruht", dyn::v[dyn::A_S], dyn::v[dyn::A_SW], dyn::an(dyn::A_DYN), false)) return A_FEHLER;
+    const bool durch = dyn::an(dyn::DURCH);
+    if (durch) { ruehrDurch = true; ruehrer(true); }   // ab hier laeuft er bis zum Ende von lauf()
     if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, mes.t[id].pufferMl)) return A_FEHLER;
     if (!ruehren(c.pufferPumpe >= 0 ? mes.pufferRuehrMs : mes.mischMs)) return A_FEHLER;
     if (!schnell && !stabil(id, "Probe mischen", dyn::v[dyn::B_S], dyn::v[dyn::B_SW], dyn::an(dyn::B_DYN), true)) return A_FEHLER;
@@ -441,12 +462,20 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     // Leerwert NACH dem Puffer: Mg(OH)2-Truebung beim Ca-Test ist damit enthalten
     Licht leer; ablaufSchritt = 5;
     if (!sensor.autoGain(id)) { fehler("%s: zu wenig Licht am Sensor (LED/Position/Truebung?)", c.name); return A_FEHLER; }
+    // Lampe an lassen: erst warm werden lassen, damit Leerwert und Farbwerte gleich entstehen
+    if (durch) {
+      if (!sensor.dauer(true, id)) { fehler("Sensor antwortet nicht"); return A_FEHLER; }
+      if (!warte(3000)) return A_FEHLER;
+    }
     if (!sensor.messe(leer, id)) { fehler("%s: Leerwert fehlgeschlagen", c.name); return A_FEHLER; }
 
     { Sperre s; kurven[id].start(sensor.typ(), jetzt()); }
     float r0; ablaufSchritt = 6;
-    if (c.indikatorPumpe >= 0) { if (!dosiere(c.indikatorPumpe, mes.t[id].indikatorMl)) return A_FEHLER; }
-    else if (!titriere(t, min(0.3f, vorlaufMl * 0.5f))) return A_FEHLER;   // Farbe steckt in der HCl
+    status("%s: Indikator zugeben, Ruehrer laeuft", c.name);
+    ruehrer(true);                                 // laeuft bis zum Ende des Mischens in verhaeltnis() durch
+    bool drin = c.indikatorPumpe >= 0 ? dosiere(c.indikatorPumpe, mes.t[id].indikatorMl)
+                                      : titriere(t, min(0.3f, vorlaufMl * 0.5f));   // Farbe steckt in der HCl
+    if (!drin) { ruehrer(false); return A_FEHLER; }
     if (!verhaeltnis(id, leer, t.ml, r0)) return A_FEHLER;
     if (isnan(r0)) { fehler("%s: keine Indikatorfarbe erkannt", c.name); return A_FEHLER; }
 
@@ -492,6 +521,8 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     }
   };
   Ausgang a = lauf();
+  ruehrDurch = false; ruehrer(false); sensor.dauer(false);
+  if (a == A_OK) bucheErgebnis(id, endMl);         // sofort anzeigen, nicht erst nach dem Leeren
   if (kurven[id].k.zustand == K_LAEUFT) {
     { Sperre s; kurven[id].k.zustand = a == A_OK ? K_FERTIG : K_ABBRUCH; kurven[id].k.endMl = a == A_OK ? endMl : 0; }
     kurven[id].speichern(id);
@@ -499,7 +530,7 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   if (abbruch) return A_FEHLER;                    // Sofortstopp: nichts mehr bewegen
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
-  sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
+  sauber = zieheZurueck(c.titrierPumpe) && sauber;
   sauber = sauber && (schnell || spuelen(mes.spuelNach, id));
   if (sauber && zeit.endLeer > 0 && !schnell) { status("%s: Messkammer leersaugen", c.name); sauber = leeren(zeit.endLeer); }
   if (sauber && dyn::an(dyn::SCHUTZ)) {
@@ -535,7 +566,7 @@ static bool bereit(uint8_t id) {
 
 static bool messungLauf(uint8_t id);
 static bool messung(uint8_t id) {
-  messTest = id; messT0 = millis();
+  messTest = id; messT0 = millis(); ergNeu = false;
   if (jetzt()) { zp.letzt[id] = jetzt(); nvs.putBytes("plan1", &zp, sizeof zp); }
   bool ok = messungLauf(id);
   if (ok) {
@@ -546,19 +577,8 @@ static bool messung(uint8_t id) {
   messTest = -1; planFertig |= 1 << id;
   return ok;
 }
-static bool messungLauf(uint8_t id) {
+static void bucheErgebnis(uint8_t id, float ml) {
   const TestCfg &c = TEST[id];
-  if (!bereit(id)) return false;
-  float vorlauf = min(cfg.erwartet[id] * mes.t[id].vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
-  Ausgang a = A_FEHLER;
-  for (int i = 0; i < 2; i++) {
-    a = versuch(id, vorlauf, ml);
-    if (a == A_UEBERFAHREN) { vorlauf *= 0.5f; fehler("%s: Umschlag schon im Vorlauf", c.name); }
-    else if (a == A_BLASEN) fehler("%s: Luft in der Titrierleitung", c.name);
-    else break;
-  }
-  if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
-
   float mmol = mmolProLiter(ml, dyn::mol(id), mes.probeMl + dyn::v[dyn::REST]), wert;
   float korr = mmol * cfg.faktor[id];
   if (id == T_KH)      wert = korr * DKH_PRO_MEQ;
@@ -574,8 +594,25 @@ static bool messungLauf(uint8_t id) {
   }
   nvs.putBytes("erg1", letzte, sizeof letzte);
   nvs.putBytes("his1", hist, sizeof hist); nvs.putInt("hisN", histN);
-  speichern();
+  ergNeu = true;
   status("%s = %.2f %s (%.3f ml)", c.name, wert, c.einheit, ml);
+}
+static bool messungLauf(uint8_t id) {
+  const TestCfg &c = TEST[id];
+  if (!bereit(id)) return false;
+  float vorlauf = min(cfg.erwartet[id] * mes.t[id].vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
+  Ausgang a = A_FEHLER;
+  for (int i = 0; i < 2; i++) {
+    a = versuch(id, vorlauf, ml);
+    if (a == A_UEBERFAHREN) { vorlauf *= 0.5f; fehler("%s: Umschlag schon im Vorlauf", c.name); }
+    else if (a == A_BLASEN) fehler("%s: Luft in der Titrierleitung", c.name);
+    else break;
+  }
+  if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
+
+  { Sperre s; fehler_[0] = 0; }
+  speichern();
+  status("%s = %.2f %s (%.3f ml)", c.name, letzte[id].wert, c.einheit, ml);
   return true;
 }
 
@@ -665,7 +702,7 @@ static bool einmessen(uint8_t p) {
   if (schritte >= n) return fehler("Nicht eingemessen: bis %.0f ml nicht bestaetigt", EINMESS_MAX_ML);
   if (ml < 0.03f) return fehler("Nicht eingemessen: zu frueh getippt");
   { Sperre s; beh.schlauch[p] = ml; }
-  if (!leeren() || (titrierLeitung(p) && !dosiere(p, -rueckzug(p)))) return false;
+  if (!leeren() || (titrierLeitung(p) && !zieheZurueck(p))) return false;
   merkeLeer(p, false);
   status("%s: Schlauch hat %.3f ml", PUMPE[p].name, ml);
   return true;
@@ -715,7 +752,8 @@ static void handSekunden(uint8_t id, uint32_t sek, bool rueck) {
   if (PUMPE[id].reagenz && rueck) merkeLeer(id, true);
   bool ok = fahreSchritte(id, n, rueck, &gefahren);
   if (PUMPE[id].reagenz && cfg.pumpeKal[id] && !rueck) {
-    Sperre s; cfg.rest[id] = max(0.0f, cfg.rest[id] - gefahren / cfg.schritteProMl[id]);
+    { Sperre s; cfg.rest[id] = max(0.0f, cfg.rest[id] - gefahren / cfg.schritteProMl[id]); }
+    handBewegt(id, gefahren / cfg.schritteProMl[id]);
   }
   if (dauer && abbruch) { { Sperre s; fehler_[0] = 0; } ok = true; }      // STOPP ist hier das normale Ende
   if (ok) status("%s: %s fertig", dauer ? "Dauerlauf" : "Hand", PUMPE[id].name);
@@ -808,10 +846,10 @@ static void ausfuehren(const Auftrag &a) {
     case B_ENTLUEFTEN:                               // 2 ml ins Roehrchen, danach leeren
       if (!pumpeKlar(a.id)) break;
       status("Entluefte %s", PUMPE[a.id].name);
-      if (!leeren() || !dosiere(a.id, 2.0f)) break;
+      if (!leeren() || !dosiere(a.id, 2.0f + (titrierLeitung(a.id) ? zurueck[a.id] : 0))) break;
       // Titrierleitungen muessen im Ruhezustand zurueckgezogen sein
       if (!leeren()) break;
-      if (titrierLeitung(a.id) && !dosiere(a.id, -rueckzug(a.id))) break;
+      if (titrierLeitung(a.id) && !zieheZurueck(a.id)) break;
       merkeLeer(a.id, false); status("Entlueften fertig");
       break;
     case B_LEEREN:
@@ -834,7 +872,9 @@ static void ausfuehren(const Auftrag &a) {
       float ml = (int32_t)a.wert / 1000.0f;
       status("Hand: %s %.2f ml %s", PUMPE[a.id].name, fabsf(ml), ml < 0 ? "zurueck" : "vor");
       float vorher = roehrchenMl;
+      if (ml < 0) handBewegt(a.id, ml);               // rueckwaerts sofort merken, auch wenn abgebrochen wird
       if (!dosiere(a.id, ml)) break;
+      if (ml > 0) handBewegt(a.id, ml);
       if (a.id == P_ABWASSER && ml > 0) { float weg = min(vorher, ml); Sperre s; beh.abfall += weg; roehrchenMl = max(0.0f, vorher - weg); }
       status("Hand: %s fertig, Roehrchen ca. %.1f ml", PUMPE[a.id].name, roehrchenMl);
       break; }
@@ -844,6 +884,7 @@ static void ausfuehren(const Auftrag &a) {
       status("Probelauf %s: %.2f ml", PUMPE[a.id].name, ml);
       if (fahreSchritte(a.id, lroundf(ml * cfg.schritteProMl[a.id]), false)) {
         if (PUMPE[a.id].reagenz) { Sperre s; cfg.rest[a.id] = max(0.0f, cfg.rest[a.id] - ml); }
+        handBewegt(a.id, ml);
         status("Probelauf %s: %.2f ml fertig", PUMPE[a.id].name, ml);
       }
       break; }
@@ -875,7 +916,7 @@ static void bearbeiten(const Auftrag &a) {
   if (bewegt) nvs.putFloat("rohr", roehrchenMl);          // sonst bleibt der Stand ueber einen Neustart bekannt
   if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
   if (!ruehrHand) ruehrer(false);
-  sensor.led(false); pumpen::stopp();
+  ruehrDurch = false; sensor.dauer(false); pumpen::stopp();
   pumpen::treiberWach(pumpen::wachAuftrag, false);   // Stillstand: alle Motoren stromlos
   if (fehler_[0]) status("Gestoppt");
 }
