@@ -42,6 +42,8 @@ static volatile uint32_t liveBis = 0;
 static char warteText[48] = "";             // Knopf "Weiter" auf der Weboberflaeche, leer = keiner
 static volatile uint8_t warteNr = 0;        // schuetzt vor doppeltem Antippen
 static volatile bool weiter = false;
+static volatile int8_t kalId = -1;          // letzter Kalibrierlauf: Pumpe und wirklich gefahrene Schritte
+static volatile uint32_t kalN = 0;
 static Ergebnis letzte[TESTS] = {};
 static const int HISTORIE = 90;
 static struct { uint8_t test; float wert; uint32_t zeit; } hist[HISTORIE];
@@ -410,6 +412,8 @@ static bool bereit(uint8_t id) {
     if (p < 0) continue;
     if (!pumpen::dran[p]) return fehler("%s: Pumpe \"%s\" ist noch nicht angeschlossen", c.name, PUMPE[p].name);
     if (!cfg.pumpeKal[p]) return fehler("Pumpe \"%s\" erst kalibrieren", PUMPE[p].name);
+    // weit ausserhalb jeder Schlauchpumpe: die Mengen waeren falsch, das Roehrchen liefe ueber
+    if (!pumpen::dc[p] && (cfg.schritteProMl[p] > 300000 || cfg.schritteProMl[p] < 100)) return fehler("Kalibrierung von \"%s\" unplausibel, bitte neu kalibrieren", PUMPE[p].name);
     if (PUMPE[p].reagenz && cfg.rest[p] < FLASCHE_WARN_ML) return fehler("%s fast leer", PUMPE[p].name);
     if (PUMPE[p].reagenz && beh.leer[p]) return fehler("Schlauch von \"%s\" ist leer, erst befuellen", PUMPE[p].name);
   }
@@ -617,7 +621,17 @@ static void ausfuehren(const Auftrag &a) {
     case B_PUMPE_KAL:
       if (pumpen::dc[a.id]) status("Kalibrierlauf %s: %.1f s", PUMPE[a.id].name, a.wert / 1000.0f);
       else status("Kalibrierlauf %s: %lu Schritte", PUMPE[a.id].name, (unsigned long)a.wert);
-      if (fahreSchritte(a.id, a.wert, false)) status("Kalibrierlauf fertig - Menge eintragen");
+      {
+        uint32_t n = 0;
+        kalId = -1; weiter = false;
+        bool ok = fahreSchritte(a.id, a.wert, false, &n);
+        if (!ok && abbruch && n >= 100) {            // STOPP: mit den gefahrenen Schritten laesst sich auch kalibrieren
+          { Sperre s; fehler_[0] = 0; }
+          status("Kalibrierlauf nach %lu %s gestoppt - Menge eintragen", (unsigned long)n, pumpen::dc[a.id] ? "ms" : "Schritten");
+          ok = true;
+        } else if (ok) status("Kalibrierlauf fertig - Menge eintragen");
+        if (ok) { kalN = n; kalId = a.id; }
+      }
       break;
     case B_ENTLUEFTEN:                               // 2 ml ins Roehrchen, danach leeren
       if (!pumpeKlar(a.id)) break;

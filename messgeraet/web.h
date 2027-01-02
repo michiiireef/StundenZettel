@@ -188,6 +188,7 @@ static void sendeStatus() {
     j += b; fl();
   }
   int lauf = -1;
+  snprintf(b, sizeof b, "],\"kalLauf\":[%d,%lu", (int)kalId, (unsigned long)kalN); j += b;
   j += "],\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
   for (int i = 0; i < TESTS; i++) {
     if (kurven[i].k.zustand == K_LAEUFT) lauf = i;
@@ -325,7 +326,7 @@ static void befehl() {
   else if (c == "entlueften") ok = pOk && id != P_ABWASSER && beauftrage(B_ENTLUEFTEN, id);
   else if (c == "kallauf")    ok = pOk && w >= 100 && w <= (pumpen::dc[id] ? 600000 : 5000000) && beauftrage(B_PUMPE_KAL, id, (uint32_t)w);
   else if (c == "kalwert") {
-    float n = web.arg("n").toFloat();
+    float n = pOk && kalId == id ? (float)kalN : web.arg("n").toFloat();   // gefahrene Schritte gehen vor
     ok = pOk && w > 0.05f && w < 5000 && n >= 100;
     if (ok) { Sperre s; cfg.schritteProMl[id] = n / w; cfg.pumpeKal[id] = true; }
   }
@@ -339,6 +340,7 @@ static void befehl() {
   else if (c == "dc") {                   // 1 = DC-Pumpe am Schrittmotor-Treiber, 0 = Schrittmotor; danach neu kalibrieren
     ok = pOk && (w == 0 || w == 1);
     if (ok && pumpen::dc[id] != (w == 1)) {
+      kalId = -1;
       Sperre s; pumpen::dc[id] = w == 1; cfg.pumpeKal[id] = false;
       cfg.schritteProMl[id] = pumpen::dc[id] ? 1000 : 5000;   // Startwert: 1 ml/s bzw. 5000 Schritte/ml
       nvs.putBytes("dc1", pumpen::dc, sizeof pumpen::dc);
@@ -365,7 +367,7 @@ static void befehl() {
     int k = (int)w, j = -1;                // Motor, Schlauch und Flasche bleiben am Ausgang, nur die Aufgabe wechselt
     ok = pOk && k >= 0 && k < pumpen::PORTS;
     if (ok && pumpen::port[id] != k) {
-      pumpen::motorenAus();
+      pumpen::motorenAus(); kalId = -1;
       for (int i = 0; i < PUMPEN; i++) if (pumpen::port[i] == k) j = i;
       if (j >= 0) {
         Sperre s;
@@ -383,7 +385,7 @@ static void befehl() {
           std::swap(beh.leer[id], beh.leer[j]);
         }
         pumpen::port[j] = pumpen::port[id];
-      }
+      } else if (pumpen::port[id] >= 0) { Sperre s; cfg.pumpeKal[id] = false; }   // dort haengt ein anderer, unbekannter Motor
       pumpen::port[id] = (int8_t)k;
       nvs.putBytes("dran", pumpen::dran, sizeof pumpen::dran);
       nvs.putBytes("dc1", pumpen::dc, sizeof pumpen::dc);
