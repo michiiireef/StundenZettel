@@ -5,6 +5,7 @@
 #include "firmware_update.h"
 #include "leds.h"
 #include "ph.h"
+#include "waechter.h"
 
 static WebServer web(80);
 
@@ -163,7 +164,8 @@ static void sendeStatus() {
   String j; j.reserve(1800);
   web.setContentLength(CONTENT_LENGTH_UNKNOWN);
   web.send(200, "application/json", "");
-  auto fl = [&] { if (j.length() > 1300) { web.sendContent(j); j = ""; } };
+  // Zum Senden die Sperre kurz freigeben: haengt das WLAN, wuerde sonst die laufende Messung mit warten
+  auto fl = [&] { if (j.length() > 1300) { xSemaphoreGive(mtx); web.sendContent(j); j = ""; xSemaphoreTake(mtx, portMAX_DELAY); } };
   char b[400];
   { Sperre s;                              // nur beim Zusammenbauen sperren
   // status_/fehler_ enthalten nur eigene Texte; Anfuehrungszeichen trotzdem maskieren
@@ -236,10 +238,10 @@ static void sendeStatus() {
     time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt); char zt[24] = "";
     if (t > 1700000000) strftime(zt, sizeof zt, "%d.%m.%Y %H:%M", &lt);
     String ss = WiFi.SSID(); ss.replace("\\", ""); ss.replace("\"", "");
-    snprintf(b, sizeof b, ",\"sys\":{\"ssid\":\"%s\",\"rssi\":%d,\"ip\":\"%s\",\"sta\":%s,\"up\":%lu,\"heap\":%u,\"block\":%u,\"min\":%u,\"zeit\":\"%s\",\"reset\":\"%s\",\"mac\":\"%s\"}",
+    snprintf(b, sizeof b, ",\"sys\":{\"ssid\":\"%s\",\"rssi\":%d,\"ip\":\"%s\",\"sta\":%s,\"up\":%lu,\"heap\":%u,\"block\":%u,\"min\":%u,\"zeit\":\"%s\",\"reset\":\"%s\",\"ausfall\":\"%s\",\"wlanWeg\":%lu,\"mac\":\"%s\"}",
              ss.c_str(), (int)WiFi.RSSI(), WiFi.localIP().toString().c_str(), WiFi.status() == WL_CONNECTED ? "true" : "false",
              (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
-             zt, RR[rr], WiFi.macAddress().c_str()); j += b; fl();
+             zt, RR[rr], waechter::ausfall, (unsigned long)netz::abrisse, WiFi.macAddress().c_str()); j += b; fl();
   }
   snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"hz\":%u,\"ams\":%u,\"apz\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent, ruehrHz, anlauf.ms, anlauf.prozent); j += b;
   { const char *k = "";

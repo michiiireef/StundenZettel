@@ -25,12 +25,15 @@ void setup() {
   if (sensor.begin()) status("Bereit, Sensor %s", sensor.name);
   else fehler("Kein AS7341/AS7343 gefunden (SDA %d, SCL %d)", PIN_SDA, PIN_SCL);
   ph::laden();
+  waechter::pruefen();                      // nach sensor.begin(): dessen Fehler geht vor
   xTaskCreatePinnedToCore(arbeitsTask, "messung", 8192, nullptr, 2, nullptr, 1);
   netz::start();
   webStart();
+  waechter::start();
 }
 
 void loop() {
+  waechter::schritt();
   web.handleClient();
   netz::schritt();
   leds::schritt();

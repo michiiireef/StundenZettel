@@ -9,6 +9,7 @@
 // webStart() gibt die Kennung aus; ohne diese Verwendung wuerde der Linker sie entfernen.
 static const char KENNUNG[] = "@@DEVTYPE=" GERAET_TYP "@@";
 
+#include <esp_task_wdt.h>
 namespace ota {
 static const char ANFANG[] = "@@DEVTYPE=";
 static bool aktiv = false, fertig = false, passt = false;
@@ -54,6 +55,7 @@ static bool beginne(WebServer &web) {
 }
 static void empfang(WebServer &web) {
   HTTPUpload &u = web.upload();
+  esp_task_wdt_reset();                              // der ganze Upload laeuft in einem loop()-Durchgang
   if (u.status == UPLOAD_FILE_START) beginne(web);
   else if (!aktiv) return;
   else if (u.status == UPLOAD_FILE_WRITE) {

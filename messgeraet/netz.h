@@ -13,6 +13,7 @@ static char geraet[24];
 static const char *zustand = "";     // "", connecting, ok, fail, key  (Texte erwartet die App)
 static uint32_t testT0 = 0, startT = 0, wlanSeit = 0, apFrei = 0;
 static bool apAn = false;
+static uint32_t abrisse = 0, wegSeit = 0;   // WLAN-Abrisse seit dem Einschalten (fuer die App)
 
 static bool verbunden() { return WiFi.status() == WL_CONNECTED; }
 
@@ -102,6 +103,10 @@ static void schritt() {              // aus loop()
       else apStart();
     }
   }
+  // Reisst das WLAN ab und das automatische Verbinden hilft nicht: alle 45 s ganz neu anmelden
+  if (sta || testT0 || !ssid.length() || WiFi.softAPgetStationNum() > 0) wegSeit = 0;
+  else if (!wegSeit) { wegSeit = t | 1; if (wlanSeit) abrisse++; }
+  else if (t - wegSeit > 45000) { wegSeit = t | 1; WiFi.disconnect(false); WiFi.begin(ssid.c_str(), pass.c_str()); }
   if (sta && !testT0) { if (!wlanSeit) wlanSeit = t | 1; } else wlanSeit = 0;
 
   if (!apAn && !sta && !testT0 && t - startT > 20000 && t - startT < 300000) apStart();
