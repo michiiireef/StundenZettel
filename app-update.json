@@ -1,7 +1,7 @@
 {
- "code": 34,
- "name": "1.3.27",
- "notes": "Reef Analyser: KH-Messung bricht nicht mehr ab, wenn sich die Farbe beim Dosieren langsam verändert (Firmware 1.14.23, enthalten).",
+ "code": 35,
+ "name": "1.3.28",
+ "notes": "Reef Analyser: Der KH-Umschlag wird sicherer erkannt, auch wenn die Farbe beim Dosieren langsam wandert (Firmware 1.14.24, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3993161
+ "size": 3993377
 }

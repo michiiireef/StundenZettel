@@ -427,6 +427,9 @@ static bool stabil(uint8_t test, const char *was, float sek, float schwelle, boo
 enum Ausgang { A_OK, A_FEHLER, A_UEBERFAHREN, A_BLASEN };
 
 static void bucheErgebnis(uint8_t id, float ml);
+// So viel HCl kommt vor dem ersten Farbwert hinein. Darunter ist die Farbe so schwach, dass sie mit jeder Dosis stark
+// wandert und wie ein Umschlag aussieht. Ist der Vorlauf nicht groesser, geht es ab hier gleich in Feinschritten weiter.
+static const float START_HCL_ML = 0.3f;
 static float vorlaufGut = 0;                 // bis hierhin (ml) war die Farbe im Vorlauf noch unveraendert
 static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   const TestCfg &c = TEST[id];
@@ -475,7 +478,7 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     status("%s: Indikator zugeben, Ruehrer laeuft", c.name);
     ruehrer(true);                                 // laeuft bis zum Ende des Mischens in verhaeltnis() durch
     bool drin = c.indikatorPumpe >= 0 ? dosiere(c.indikatorPumpe, mes.t[id].indikatorMl)
-                                      : titriere(t, min(0.3f, vorlaufMl * 0.5f));   // Farbe steckt in der HCl
+                                      : titriere(t, START_HCL_ML);   // Farbe steckt in der HCl
     if (!drin) { ruehrer(false); return A_FEHLER; }
     if (!verhaeltnis(id, leer, t.ml, r0)) return A_FEHLER;
     if (isnan(r0)) { fehler("%s: keine Indikatorfarbe erkannt", c.name); return A_FEHLER; }

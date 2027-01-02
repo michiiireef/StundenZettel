@@ -41,7 +41,8 @@ public:
   bool punkt(float ml, float verh) {
     if (voll()) return false;
     v[n] = ml; r[n] = verh; n++;
-    if (n < 7 || fabsf(verh - _r0) < _min) return false;
+    if (n < 7 || sprung() < _min) return false;
+    for (int i = n - 3; i < n; i++) if (fabsf(r[i] - _r0) < _min) return false;      // ein Ausreisser ist kein Umschlag
     float smax = 0;
     for (int i = 1; i < n - 1; i++) smax = fmaxf(smax, steigung(i));
     if (smax <= 0) return false;
@@ -66,6 +67,17 @@ public:
 
 private:
   float _r0 = 0, _min = 0.15f;
+  float mitte(int i) const {                 // Median mit den Nachbarn, am Rand der Wert selbst
+    if (i < 1 || i > n - 2) return r[i];
+    return fmaxf(fminf(r[i - 1], r[i + 1]), fminf(fmaxf(r[i - 1], r[i + 1]), r[i]));
+  }
+  // Groesste Aenderung auf kurzer Strecke. Ein Umschlag ist steil; wandert die Farbe nur langsam, zaehlt das nicht.
+  float sprung() const {
+    float g = 0;
+    for (int i = 0; i < n - 1; i++)
+      for (int j = i + 1; j < n && (j == i + 1 || v[j] - v[i] <= fmaxf(0.3f, 0.15f * v[j])); j++) g = fmaxf(g, fabsf(mitte(j) - mitte(i)));
+    return g;
+  }
   float steigung(int i) const {
     float dv = v[i + 1] - v[i - 1];
     return dv > 0 ? fabsf(r[i + 1] - r[i - 1]) / dv : 0;
