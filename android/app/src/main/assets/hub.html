@@ -280,7 +280,7 @@ section .ptitle{display:flex;align-items:center;gap:8px;font-size:19px}section .
 .mgtabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);scrollbar-width:none}.mgtabs::-webkit-scrollbar{display:none}
 .mgtabs button{flex:1 0 auto;background:none;border:0;border-radius:12px;padding:9px 7px;color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}.mgtabs button.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e}
 .mgseg .b.on{background:linear-gradient(135deg,var(--acc2,#0aa6c9),var(--acc));color:#02202e;border-color:transparent}
-#mCh{position:relative;touch-action:pan-y;margin-top:10px}#mSv{display:block;width:100%}#mSv text{fill:var(--mut);font-size:11px}
+#mCh{position:relative;touch-action:pan-y;margin-top:10px;background:rgba(0,8,14,.72);border-radius:14px;padding:8px 6px}#mSv{display:block;width:100%}#mSv text{fill:var(--mut);font-size:11px}
 #mTip{position:absolute;top:6px;pointer-events:none;background:rgba(4,32,47,.95);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap}
 .mglg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:6px}.mglg i{display:inline-block;width:16px;border-top:3px solid;vertical-align:middle;margin-right:5px}
 #t-mg .row{flex-wrap:nowrap}#t-mg .row>label{flex:1 1 auto;min-width:0}#t-mg .row>.in{flex:0 1 110px;min-width:70px}#t-mg .row>button{flex:0 0 auto}#t-mg .row>select{flex:1 1 auto}#t-mg .row input[type=range]{flex:0 1 140px}
@@ -1463,7 +1463,7 @@ function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE
  $('#mKt').textContent=`${N3[mKE]}: ${p.length} Punkte, ${st}`+(K.start?', '+new Date(K.start*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'')+(K.zustand==2&&K.end?`. Endpunkt ${n(K.end,3)} ml`:'');
  if(p.length<2){$('#mSv').setAttribute('viewBox',`0 0 ${W} 110`);$('#mSv').innerHTML=`<text x="${W/2}" y="58" text-anchor="middle">Noch keine Kurve für ${N3[mKE]}</text>`;$('#mLg').innerHTML='';return}
  const S=a=='r'?[{l:'Farbwert',f:'#35d6ff',v:p.map(e=>e[2]*100)}]:(a=='a'?kan.map((_,i)=>i):[+a]).map(i=>({l:kan[i][0]+' '+kan[i][1]+' nm',f:mgFarbe(kan[i][1]),v:p.map(e=>a=='a'?(p[0][3+i]?e[3+i]/p[0][3+i]*100:0):e[3+i])}));
- const ey=a=='r'?'Farbwert %':a=='a'?'% vom Start':'Sensorwert',al=S.flatMap(x=>x.v);let lo=Math.min(...al),hi=Math.max(...al);{const q=Math.max(2,hi*.1)-(hi-lo);if(q>0){hi+=q/2;lo-=q/2}}
+ const ey=a=='r'?'Farbwert %':a=='a'?'% vom Start':'Sensorwert',al=S.flatMap(x=>x.v);let lo=Math.min(...al),hi=Math.max(...al);{const q=(a=='r'?30:Math.max(2,hi*.1))-(hi-lo);if(q>0){hi+=q/2;lo-=q/2}}
  const ys=mgStep((hi-lo)/4);lo=Math.max(0,Math.floor(lo/ys)*ys);hi=Math.ceil(hi/ys)*ys;const mh=Math.max(...p.map(e=>e[1]),.01),ms=mgStep(mh/4),mt=Math.ceil(mh/ms)*ms,x0=p[0][0],x1=Math.max(p[p.length-1][0],x0+1),xs=mgStep((x1-x0)/4);
  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>H-B-(v-lo)/(hi-lo)*(H-T-B),Mm=v=>H-B-v/mt*(H-T-B);let g='';
  for(let v=lo;v<=hi+ys/9;v+=ys)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${ys<1?n(v,1):Math.round(v)}</text>`;
@@ -1471,12 +1471,15 @@ function mgMal(){$$('#mEl button').forEach((b,i)=>b.classList.toggle('on',i==mKE
  for(let t=Math.ceil(x0/xs)*xs;t<=x1;t+=xs)g+=`<text x="${X(t)}" y="${H-B+16}" text-anchor="middle">${Math.round(t)}</text>`;
  g+=`<text x="2" y="12">${ey}</text><text x="${W-2}" y="12" text-anchor="end">ml</text><text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle">Zeit (s)</text>`;
  const li=(v,F)=>v.map((w,i)=>X(p[i][0]).toFixed(1)+','+F(w).toFixed(1)).join(' ');
- g+=`<polyline points="${li(p.map(e=>e[1]),Mm)}" fill="none" stroke="#6f9bff" stroke-width="2" stroke-dasharray="6 5" stroke-opacity=".8"/>`;
- S.forEach(x=>g+=`<polyline points="${li(x.v,Y)}" fill="none" stroke="${x.f}" stroke-width="2" stroke-linejoin="round"/>`);
+ g+=`<polyline points="${li(p.map(e=>e[1]),Mm)}" fill="none" stroke="#fff" stroke-width="1.6" stroke-opacity=".75"/>`;
+ const dots=(v,F,f,o)=>p.length>130?'':v.map((w,i)=>`<circle cx="${X(p[i][0]).toFixed(1)}" cy="${F(w).toFixed(1)}" r="${p.length>70?1.7:2.4}" fill="${f}" fill-opacity="${o}"/>`).join('');
+ g+=dots(p.map(e=>e[1]),Mm,'#fff',.85);
+ if(S.length==1)g+=`<polygon points="${X(p[0][0])},${H-B} ${li(S[0].v,Y)} ${X(p[p.length-1][0])},${H-B}" fill="${S[0].f}" fill-opacity=".1"/>`;
+ S.forEach(x=>g+=`<polyline points="${li(x.v,Y)}" fill="none" stroke="${x.f}" stroke-width="2.2" stroke-linejoin="round"/>`+(S.length==1?dots(x.v,Y,x.f,1):''));
  if(K.zustand==2&&K.end){const j=p.findIndex(e=>e[1]>=K.end);if(j>0){const q=p[j-1],r=p[j],t=q[0]+(r[0]-q[0])*(K.end-q[1])/((r[1]-q[1])||1),x=X(t);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,.6)"/><text x="${x-5}" y="${T+10}" text-anchor="end" style="fill:var(--txt)">Endpunkt ${n(K.end,2)} ml</text>`}}
  g+=`<line id="mCu" y1="${T}" y2="${H-B}" stroke="rgba(255,255,255,.4)" visibility="hidden"/>`;
  $('#mSv').setAttribute('viewBox',`0 0 ${W} ${H}`);$('#mSv').innerHTML=g;MG={X,S,p,W};
- mgAk(K);$('#mLg').innerHTML=S.map(x=>`<span><i style="color:${x.f}"></i>${escH(x.l)}</span>`).join('')+`<span><i style="color:#6f9bff;border-top-style:dashed"></i>${mKE?'EDTA':'HCl'} ml</span>`}
+ mgAk(K);$('#mLg').innerHTML=S.map(x=>`<span><i style="color:${x.f}"></i>${escH(x.l)}</span>`).join('')+`<span><i style="color:#fff"></i>${mKE?'EDTA':'HCl'} ml</span>`}
 $('#mCh').onpointermove=$('#mCh').onpointerdown=v=>{if(!MG)return;const r=$('#mCh').getBoundingClientRect(),x=(v.clientX-r.left)*MG.W/r.width;let b=0;MG.p.forEach((e,i)=>{if(Math.abs(MG.X(e[0])-x)<Math.abs(MG.X(MG.p[b][0])-x))b=i});
  const e=MG.p[b],X=MG.X(e[0]),t=$('#mTip'),cu=$('#mCu');cu.setAttribute('x1',X);cu.setAttribute('x2',X);cu.setAttribute('visibility','visible');
  t.innerHTML=`<b>${fmtN(e[1],2)} ml</b> · ${Math.round(e[0])} s<br>`+MG.S.map(s=>`${escH(s.l)}: ${fmtN(s.v[b],1)}`).join('<br>');t.style.display='block';if(X<MG.W/2){t.style.left='auto';t.style.right='40px'}else{t.style.right='auto';t.style.left='46px'}};

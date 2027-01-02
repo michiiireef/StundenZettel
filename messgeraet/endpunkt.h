@@ -37,6 +37,19 @@ public:
 
   bool voll() const { return n >= MAXP; }
 
+  // Wie nah ist der Umschlag? 0 = Farbe wandert hoechstens langsam, ab 1 = sie kippt. Zaehlt nur die Aenderung auf den
+  // letzten 0,15 ml: Ueber die ganze Strecke summiert sieht langsames Wandern irgendwann wie ein Umschlag aus.
+  float naehe() const {
+    if (n < 2) return 0;
+    int a = n - 1;
+    while (a > 0 && v[n - 1] - v[a] < 0.149f) a--;
+    float jetzt = n > 2 && a < n - 2 ? (r[n - 1] + r[n - 2]) / 2 : r[n - 1];
+    float vorher = a > 0 ? (r[a] + r[a - 1]) / 2 : r[a];
+    return (fabsf(jetzt - vorher) - 0.05f) / (_min * 0.3f);
+  }
+  // Kleinster Schritt, mit dem die Messpunkte bis zur groessten Menge reichen
+  float schrittBoden(float maxMl) const { return n < MAXP - 10 ? (maxMl - v[n - 1]) / (MAXP - 10 - n) : 0.05f; }
+
   // Messpunkt anhaengen; true = Umschlag vollstaendig durchlaufen
   bool punkt(float ml, float verh) {
     if (voll()) return false;
@@ -79,8 +92,10 @@ private:
     return g;
   }
   float steigung(int i) const {
-    float dv = v[i + 1] - v[i - 1];
-    return dv > 0 ? fabsf(r[i + 1] - r[i - 1]) / dv : 0;
+    int a = i - 1, b = i + 1;               // mindestens 0,04 ml breit, sonst misst man bei feinen Schritten nur Rauschen
+    while (v[b] - v[a] < 0.039f && (a > 0 || b < n - 1)) { if (a > 0) a--; if (b < n - 1) b++; }
+    float dv = v[b] - v[a];
+    return dv > 0 ? fabsf(r[b] - r[a]) / dv : 0;
   }
 };
 

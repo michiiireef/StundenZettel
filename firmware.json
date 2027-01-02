@@ -1,9 +1,9 @@
 {
  "messgeraet": {
-  "version": "1.14.26",
-  "file": "Messgeraet-Firmware-1.14.26.bin",
-  "size": 1461952,
-  "sha256": "1c6043279efba601f224fad441ab312c1dbb00553950ac7e738a3b10391baa94"
+  "version": "1.14.27",
+  "file": "Messgeraet-Firmware-1.14.27.bin",
+  "size": 1462240,
+  "sha256": "3ffb39d38d6cb1b1534be4a287b8dc7418695301fb1d0f83b12327a5bc42223d"
  },
  "frostfutter": {
   "version": "1.11.7",
