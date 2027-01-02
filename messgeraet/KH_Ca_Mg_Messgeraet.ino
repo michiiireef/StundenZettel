@@ -11,6 +11,7 @@
 #include "web.h"
 #include "leds.h"
 #include "ph.h"
+#include "diagnose.h"
 
 void setup() {
   bool pumpenOk = pumpen::begin();          // zuerst: Motoren sicher aus
@@ -34,6 +35,7 @@ void loop() {
   netz::schritt();
   leds::schritt();
   ph::schritt();
+  diagnose::schritt();
   static uint32_t t = 0;
   if (millis() - t > 10000) {               // Automatik
     t = millis();
