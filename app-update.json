@@ -1,7 +1,7 @@
 {
- "code": 23,
- "name": "1.3.16",
- "notes": "Reef Analyser: neue Messeinstellungen wie beim ReefManager – dynamische Titration, Stabilisierung, Endpunkt-Prüfung, Schlauch-Konfiguration mit Einmess-Assistent, KH-Kalibrierung, Offsets, Rezeptur und Säure-Mischrechner (Firmware 1.14.13, enthalten).",
+ "code": 24,
+ "name": "1.3.17",
+ "notes": "Reef Analyser: Balken zeigt, wie weit die Pumpe ist. Knopf „Röhrchen ist schon leer“ beendet das Abpumpen. Nach dem Einschalten wird nicht mehr unnötig lange abgepumpt (Firmware 1.14.14, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3986813
+ "size": 3988509
 }

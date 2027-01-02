@@ -189,7 +189,13 @@ static void sendeStatus() {
   }
   int lauf = -1;
   snprintf(b, sizeof b, "],\"kalLauf\":[%d,%lu", (int)kalId, (unsigned long)kalN); j += b;
-  j += "],\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
+  j += "]";
+  if (pumpen::laeuft && pumpen::gesamt && pumpen::aktId >= 0) {   // Balken: [Pumpe, Anteil fertig, ml gesamt (0 = unbekannt), Restsekunden]
+    int p = pumpen::aktId; uint32_t g = pumpen::gesamt, r = min((uint32_t)pumpen::rest, g);
+    snprintf(b, sizeof b, ",\"lauf\":[%d,%.4f,%.3f,%.1f],\"leert\":%s", p, (float)(g - r) / g,
+             cfg.pumpeKal[p] ? g / cfg.schritteProMl[p] : 0.0f, (float)r / pumpen::hzVon(p), leert ? "true" : "false"); j += b;
+  }
+  j += ",\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
   for (int i = 0; i < TESTS; i++) {
     if (kurven[i].k.zustand == K_LAEUFT) lauf = i;
     snprintf(b, sizeof b, "%s[%lu,%u]", i ? "," : "", (unsigned long)kurven[i].k.start, kurven[i].k.zustand); j += b; fl();
@@ -267,6 +273,12 @@ static void befehl() {
     web.send(200, "text/plain", "ok"); delay(400); ESP.restart(); return;
   }
   if (c == "stopp") { abbruch = true; ruehrHand = false; if (!beschaeftigt || ruehrenErlaubt(aktuell)) ruehrer(false); web.send(200, "text/plain", "ok"); return; }
+  if (c == "istleer") {                    // Nutzer sieht: das Roehrchen ist leer. Beendet das Leeren bzw. setzt den Stand
+    if (leert) leerOk = true;
+    else if (!beschaeftigt) { roehrchenMl = dyn::v[dyn::REST]; nvs.putFloat("rohr", roehrchenMl); }
+    else { web.send(409, "text/plain", "Geht nur beim Leeren oder wenn das Geraet ruht"); return; }
+    web.send(200, "text/plain", "ok"); return;
+  }
   if (c == "weiter") { if (warteText[0] && id == warteNr) weiter = true; web.send(200, "text/plain", "ok"); return; }
   if (c == "live" && (liveAn || !beschaeftigt)) {   // id 1 = laufend, 0 = ein Bild; w = LED
     liveLed = w == 1; liveBis = millis() + (id == 1 ? 4000 : 0);

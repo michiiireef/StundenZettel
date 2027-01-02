@@ -24,6 +24,8 @@ static Motor motor;
 static bool dran[PUMPEN];                  // angeschlossen? sonst gesperrt
 static uint16_t hz[PUMPEN];                // Schritte/s je Pumpe (App: ml/min), eigener NVS-Eintrag "hz1"
 static bool dc[PUMPEN];                    // DC-Pumpe statt Schrittmotor, NVS "dc1"
+static volatile int8_t aktId = -1;          // laufende Pumpe und Schritte des Laufs, fuer den Balken in der App
+static volatile uint32_t gesamt = 0;
 static bool enHigh = false;                // false: EN LOW = Treiber an (A4988, DRV8825, TMC). true: umgekehrt. NVS "enp"
 static const uint32_t HZ_MIN = 300, HZ_MAX = 36000;
 
@@ -117,7 +119,7 @@ inline void starteSchritte(int8_t en, uint32_t schritte, bool dirHigh, uint32_t 
   incZiel  = (uint32_t)(((uint64_t)hz << 32) / TAKT);
   incMin   = (uint32_t)(((uint64_t)hzMin << 32) / TAKT);
   incRampe = sanft ? incZiel / (hz > 18000 ? TAKT / 2 : TAKT / 4) + 1 : 0;   // 0,25 s bis volle Geschwindigkeit, schnelle Laeufe 0,5 s
-  inc = sanft ? incMin : incZiel; phase = 0; rampe = 0; rest = schritte; high = false;
+  inc = sanft ? incMin : incZiel; phase = 0; rampe = 0; rest = schritte; gesamt = schritte; high = false;
   laeuft = true;
 }
 inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
@@ -125,6 +127,7 @@ inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
   if (!schritte || !dran[id] || enPin(id) < 0) return;
   motorenAus();
   dcModus = false;
+  aktId = id;
   if (dc[id]) {
     // alle Treiber auf 45° zurücksetzen, dann 8 Mikroschritte (-> 0°) bzw. 24 (-> 180°)
     digitalWrite(PIN_RST, LOW); delayMicroseconds(50); digitalWrite(PIN_RST, HIGH); delay(2);
@@ -134,7 +137,7 @@ inline void starte(uint8_t id, uint32_t schritte, bool rueckwaerts) {
     delayMicroseconds(5);
     int n = (rueckwaerts != motor.umkehr[id]) ? 24 : 8;
     for (int i = 0; i < n; i++) { digitalWrite(p.step, HIGH); delayMicroseconds(4); digitalWrite(p.step, LOW); delayMicroseconds(300); }
-    dcEn = (gpio_num_t)enPin(id); dcTick = 0; rest = schritte; high = false;
+    dcEn = (gpio_num_t)enPin(id); dcTick = 0; rest = schritte; gesamt = schritte; high = false;
     dcModus = true;
     laeuft = true;
     return;
