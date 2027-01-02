@@ -503,7 +503,9 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
       // grosse Schritte bis der Umschlag beginnt, dann kleine
       const MessTest &m = mes.t[id];
       float fern = dyn::fern(kurve.naehe());
-      float ziel = t.ml + max(m.schrittMin + (m.schrittMax - m.schrittMin) * fern, min(kurve.schrittBoden(maxMl), 0.05f));
+      // Der Umschlag kann mitten in einem grossen Schritt liegen: nie mehr als 8 % der bisherigen Menge auf einmal
+      float grob = max(m.schrittMin, min(m.schrittMax, max(0.08f * t.ml, 0.02f)));
+      float ziel = t.ml + max(m.schrittMin + (grob - m.schrittMin) * fern, min(kurve.schrittBoden(maxMl), 0.05f));
       if (ziel > maxMl + 0.001f || kurve.voll()) {
         fehler("%s: kein Farbumschlag bis %.2f ml", c.name, t.ml); return A_FEHLER;
       }
@@ -645,11 +647,11 @@ static bool kalibriereTest(uint8_t id, float ref) {
   merkeKal(id);
   return true;
 }
-// KH mit Referenz vergleichen: bis 2,5 dKH Abweichung ueber den Offset, darueber ueber die Saeurekonzentration
+// KH mit Referenz vergleichen: bis 1,5 dKH Abweichung ueber den Offset, darueber ueber die Saeurekonzentration
 static bool smartKal(float wahr, float gemessen) {
   if (!(wahr >= 1 && wahr <= 30) || !(gemessen >= 1 && gemessen <= 30)) return false;
   float neu[dyn::FELDER]; memcpy(neu, dyn::v, sizeof neu);
-  if (fabsf(wahr - gemessen) <= 2.5f) neu[dyn::OFF_KH] += wahr - gemessen;
+  if (fabsf(wahr - gemessen) <= 1.5f) neu[dyn::OFF_KH] += wahr - gemessen;
   else {
     float a = gemessen - neu[dyn::OFF_KH], b = wahr - neu[dyn::OFF_KH];
     if (!(a > 0.1f && b > 0.1f) || b / a < 0.4f || b / a > 2.5f) return false;
