@@ -427,6 +427,7 @@ static bool stabil(uint8_t test, const char *was, float sek, float schwelle, boo
 enum Ausgang { A_OK, A_FEHLER, A_UEBERFAHREN, A_BLASEN };
 
 static void bucheErgebnis(uint8_t id, float ml);
+static float vorlaufGut = 0;                 // bis hierhin (ml) war die Farbe im Vorlauf noch unveraendert
 static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   const TestCfg &c = TEST[id];
   Titration t; t.test = id; t.pumpe = c.titrierPumpe;
@@ -482,12 +483,16 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     { Sperre s; kurve.start(r0, mes.t[id].minAenderung); }
     status("%s: Vorlauf %.2f ml", c.name, vorlaufMl); ablaufSchritt = 7;
     float r = r0, portion = max(vorlaufMl / 6, 0.15f);
+    vorlaufGut = t.ml;
     while (t.ml < vorlaufMl - 0.001f) {           // Portionen, je ein Kurvenpunkt
       if (!titriere(t, min(vorlaufMl, t.ml + portion))) return A_FEHLER;
       if (t.blasen >= BLASEN_MAX) return A_BLASEN;
       if (!verhaeltnis(id, leer, t.ml, r)) return A_FEHLER;
       if (isnan(r)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
-      if (fabsf(r - r0) > 0.10f) return A_UEBERFAHREN;
+      float d = fabsf(r - r0);
+      if (d > 0.10f) return A_UEBERFAHREN;         // zwischen zwei Portionen umgeschlagen: zu grob fuer ein Ergebnis
+      if (d > 0.04f) break;                        // Umschlag beginnt frueher als erwartet: gleich mit Feinschritten weiter
+      vorlaufGut = t.ml;
     }
     { Sperre s; kurve.punkt(t.ml, r); }
     ablaufSchritt = 8; int pruefungen = 0;
@@ -528,6 +533,8 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     kurven[id].speichern(id);
   }
   if (abbruch) return A_FEHLER;                    // Sofortstopp: nichts mehr bewegen
+  if (a == A_UEBERFAHREN) fehler("%s: Umschlag kam zu frueh (%.2f bis %.2f ml)", c.name, vorlaufGut, t.ml);   // Grund sofort zeigen
+  else if (a == A_BLASEN) fehler("%s: Luft in der Titrierleitung", c.name);
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
   sauber = zieheZurueck(c.titrierPumpe) && sauber;
@@ -601,12 +608,15 @@ static bool messungLauf(uint8_t id) {
   const TestCfg &c = TEST[id];
   if (!bereit(id)) return false;
   float vorlauf = min(cfg.erwartet[id] * mes.t[id].vorlauf, cfg.maxMl[id] * 0.9f), ml = NAN;
+  if (!letzte[id].ok) vorlauf *= 0.67f;            // noch nie gemessen: der Verbrauch ist nur geschaetzt
   Ausgang a = A_FEHLER;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0, blasen = 0; i < 3; i++) {
     a = versuch(id, vorlauf, ml);
-    if (a == A_UEBERFAHREN) { vorlauf *= 0.5f; fehler("%s: Umschlag schon im Vorlauf", c.name); }
-    else if (a == A_BLASEN) fehler("%s: Luft in der Titrierleitung", c.name);
-    else break;
+    if (a == A_UEBERFAHREN) {                      // naechster Versuch hoert vor dem Umschlag auf, auch bei der naechsten Messung
+      vorlauf = max(min(vorlaufGut, vorlauf) * 0.8f, 0.2f);
+      if (mes.t[id].vorlauf > 0.05f) { Sperre s; cfg.erwartet[id] = vorlauf / mes.t[id].vorlauf; }
+    }
+    else if (a != A_BLASEN || ++blasen >= 2) break;
   }
   if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
 
