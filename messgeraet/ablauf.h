@@ -56,6 +56,7 @@ static volatile bool beschaeftigt = false, abbruch = false;
 static volatile Befehl aktuell = B_TEST;     // laufender Auftrag, gilt nur wenn beschaeftigt
 static volatile bool ruehrHand = false;     // von Hand eingeschaltet, laeuft bis zum Ausschalten
 static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
+static struct { uint16_t ms, prozent; } anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };   // Anlaufstoss, NVS "ranlauf"
 static uint16_t ruehrHz = RUEHR_HZ;          // PWM-Frequenz, eigener NVS-Schluessel "ruehrhz"
 static bool ruehrAn = false;                 // laeuft gerade (kein zweiter Anlaufstoss)
 static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: aus NVS "rohr", sonst unbekannt = voll
@@ -159,8 +160,13 @@ static bool ruehrPinFrei(int pin) {
 static void ruehrer(bool an) {
   // haengt der Ruehrer an einem Pumpen-Ausgang, braucht er dessen Treiber
   if (an) pumpen::treiberWach(pumpen::wachRuehrer, pumpen::portVon(ruehr.pin) >= 0);
-  if (an) { if (!ruehrAn) { ledcWrite(ruehr.pin, 255); delay(RUEHR_ANLAUF_MS); } ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100); }
-  else ledcWrite(ruehr.pin, 0);
+  if (an) {
+    if (!ruehrAn && anlauf.ms) {
+      ledcWrite(ruehr.pin, max((int)anlauf.prozent, (int)ruehr.prozent) * 255 / 100);
+      for (uint32_t t0 = millis(); millis() - t0 < anlauf.ms && !(beschaeftigt && abbruch); ) delay(5);
+    }
+    ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
+  } else ledcWrite(ruehr.pin, 0);
   ruehrAn = an;
   if (!an) pumpen::treiberWach(pumpen::wachRuehrer, false);
 }
@@ -225,6 +231,8 @@ static void laden() {
   if (nvs.getBytesLength("ruehr1") == sizeof ruehr) nvs.getBytes("ruehr1", &ruehr, sizeof ruehr);
   if (!ruehrPinFrei(ruehr.pin)) ruehr.pin = PIN_RUEHRER;
   if (ruehr.prozent < 5 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
+  if (nvs.getBytesLength("ranlauf") == sizeof anlauf) nvs.getBytes("ranlauf", &anlauf, sizeof anlauf);
+  if (anlauf.ms > RUEHR_ANLAUF_MAX_MS || anlauf.prozent < 1 || anlauf.prozent > 100) anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };
   ruehrHz = nvs.getUShort("ruehrhz", RUEHR_HZ); if (ruehrHz < RUEHR_HZ_MIN || ruehrHz > RUEHR_HZ_MAX) ruehrHz = RUEHR_HZ;
   ruehrAnschliessen();
   pumpen::motorenAus();                    // EN-Pegel aus den Einstellungen gilt ab jetzt

@@ -236,7 +236,7 @@ static void sendeStatus() {
              (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(),
              zt, RR[rr], WiFi.macAddress().c_str()); j += b; fl();
   }
-  snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"hz\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent, ruehrHz); j += b;
+  snprintf(b, sizeof b, ",\"ruehrer\":{\"an\":%s,\"pin\":%u,\"tempo\":%u,\"hz\":%u,\"ams\":%u,\"apz\":%u,\"pins\":[", ruehrHand ? "true" : "false", ruehr.pin, ruehr.prozent, ruehrHz, anlauf.ms, anlauf.prozent); j += b;
   { const char *k = "";
     for (uint8_t p : RUEHR_PINS) if (p != leds::c.pin) { snprintf(b, sizeof b, "%s[%u,\"\"]", k, p); j += b; k = ","; }
     for (auto &p : pumpen::PORT) if (ruehrPinFrei(p.pin)) { snprintf(b, sizeof b, ",[%d,\"%s\"]", p.pin, p.name); j += b; } }
@@ -303,10 +303,16 @@ static void befehl() {
     web.send(k ? 200 : 400, "text/plain", k ? "ok" : "Eingabe ungueltig oder Sonde nicht bereit");
     return;
   }
+  if (c == "ranlauf") {                    // Anlaufstoss: w = ms (0 = aus), n = Prozent
+    int pz = web.arg("n").toInt();
+    if (!(w >= 0 && w <= RUEHR_ANLAUF_MAX_MS) || pz < 1 || pz > 100) { web.send(400, "text/plain", "Anlauf: 0 bis 2 s und 1 bis 100 %"); return; }
+    anlauf.ms = (uint16_t)w; anlauf.prozent = (uint16_t)pz; nvs.putBytes("ranlauf", &anlauf, sizeof anlauf);
+    web.send(200, "text/plain", "ok"); return;
+  }
   if (c == "ruehrer" || c == "rtempo" || c == "rfreq") {            // geht auch, waehrend eine Pumpe von Hand laeuft
     if (beschaeftigt && !ruehrenErlaubt(aktuell)) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
     if (c == "ruehrer" && (w == 0 || w == 1)) { ruehrHand = w == 1; ruehrer(ruehrHand); web.send(200, "text/plain", "ok"); return; }
-    if (c == "rtempo" && w >= 5 && w <= 100) {
+    if (c == "rtempo" && w >= 1 && w <= 100) {
       ruehr.prozent = (uint8_t)w; nvs.putBytes("ruehr1", &ruehr, sizeof ruehr);
       if (ruehrHand) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
       web.send(200, "text/plain", "ok"); return;

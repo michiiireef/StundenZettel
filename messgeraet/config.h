@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.14.14"
+#define FW_VERSION      "1.14.15"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -89,7 +89,9 @@ static const PumpeCfg PUMPE[PUMPEN] = {         // Mikroschritte der Treiber: 1/
 
 // --- Ruehrer -----------------------------------------------------------------
 #define RUEHR_PROZENT   55       // Startwert, auf der Weboberflaeche einstellbar
-#define RUEHR_ANLAUF_MS 150      // kurz Vollgas zum Anlaufen
+#define RUEHR_ANLAUF_MS 150      // kurz Vollgas zum Anlaufen; Startwert, in der App einstellbar
+#define RUEHR_ANLAUF_MAX_MS 2000
+#define RUEHR_ANLAUF_PROZENT 100
 #define RUEHR_HZ        20000    // PWM-Frequenz des Ruehrers, in der App einstellbar (leiser je nach Motor)
 #define RUEHR_HZ_MIN    100
 #define RUEHR_HZ_MAX    40000

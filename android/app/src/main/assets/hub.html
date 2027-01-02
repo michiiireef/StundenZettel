@@ -589,18 +589,21 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 <div class="mgp" data-p="man">
 <div class="card">
   <div class="row"><label for="mHp">Pumpe</label><select id="mHp" style="flex:0 1 210px" onchange="mgDraw()"></select></div>
-  <div class="mgc"><div class="hd"><b>Röhrchen</b><span id="mHrT"></span></div><div class="mgbar"><i id="mHrB"></i></div></div>
+  <div class="mgc"><div class="hd"><b>Röhrchen</b><span id="mHrT"></span></div><div class="mgbar"><i id="mHrB"></i></div><button class="b" style="width:100%;margin-top:10px" onclick="mgLeerOk()">Auf 0 ml setzen (Röhrchen ist leer)</button></div>
   <div class="row"><label>Menge</label><div class="in"><input id="mHm" inputmode="decimal" value="1"><span class="unit">ml</span></div></div>
   <div class="btns"><button class="b p" onclick="mgHand(1)">Vorwärts</button><button class="b" onclick="mgHand(-1)">Rückwärts</button></div>
   <div class="btns mgseg"><button class="b" onclick="mgHand(1,0.1)">+0,1 ml</button><button class="b" onclick="mgHand(1,1)">+1 ml</button><button class="b" onclick="mgHand(1,5)">+5 ml</button></div>
   <div class="btns"><button class="b mgstop" onclick="mgCmd('stopp')">STOPP</button><button class="b" onclick="mgCmd('leeren')">Röhrchen leeren</button></div>
-  <div class="btns"><button class="b" onclick="mgLeerOk()">Röhrchen ist leer (nicht pumpen)</button></div>
   <div class="mut" id="mHi" style="margin-top:8px">Nur kalibrierte Pumpen. Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.</div>
  </div>
 <div id="mNeu14" class="card mut" style="display:none">Rührer, Pumpen ohne Kalibrierung und Ausgänge testen gibt es ab Firmware 1.14.0. Unter „System“ die neue Firmware installieren.</div>
 <div class="card" id="mRuC" style="display:none"><h2>Rührer <small class="mut" id="mRuS"></small></h2>
   <div class="btns"><button class="b p" id="mRuB" onclick="mgRu()">Einschalten</button></div>
-  <div class="row"><label for="mRuT">Drehzahl <b id="mRuV"></b></label><input id="mRuT" type="range" min="5" max="100" step="5" style="flex:1" oninput="$('#mRuV').textContent=this.value+' %'" onchange="mgCmd('rtempo',0,this.value)"></div>
+  <div class="row"><label for="mRuT">Drehzahl <b id="mRuV"></b></label><input id="mRuT" type="range" min="1" max="100" step="1" style="flex:1" oninput="$('#mRuV').textContent=this.value+' %'" onchange="mgRuT(0)"></div>
+  <div class="btns mgseg"><button class="b" onclick="mgRuT(-1)">−1 %</button><button class="b" onclick="mgRuT(1)">+1 %</button></div>
+  <div id="mRuA"><div class="row"><label for="mRuAs">Anlauf-Dauer<small class="mut" style="display:block">so lange läuft er beim Einschalten mit mehr Kraft, 0 = aus, höchstens 2</small></label><div class="in"><input id="mRuAs" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
+  <div class="row"><label for="mRuAp">Anlauf-Kraft<small class="mut" style="display:block">1–100, nie weniger als die Drehzahl</small></label><div class="in"><input id="mRuAp" class="mgf" inputmode="numeric"><span class="unit">%</span></div></div>
+  <div class="btns"><button class="b p" onclick="mgRuA()">Anlauf speichern</button></div></div>
   <div class="row" id="mRuHzR"><label for="mRuHz">PWM-Frequenz<small class="mut" style="display:block">Ist der Motor laut, eine andere probieren</small></label><select id="mRuHz" style="flex:0 1 210px" onchange="mgCmd('rfreq',0,this.value)"><option value="100">100 Hz</option><option value="250">250 Hz</option><option value="500">500 Hz</option><option value="1000">1.000 Hz</option><option value="2000">2.000 Hz</option><option value="5000">5.000 Hz</option><option value="10000">10.000 Hz</option><option value="16000">16.000 Hz</option><option value="20000">20.000 Hz (Standard)</option><option value="25000">25.000 Hz</option><option value="32000">32.000 Hz</option><option value="40000">40.000 Hz</option></select></div>
   <div class="row"><label for="mRuP">GPIO</label><select id="mRuP" style="flex:0 1 210px" onchange="mgCmd('rpin',0,this.value)"></select></div>
   <div class="mut">Läuft, bis du ihn ausschaltest, STOPP drückst oder eine Messung startet. Beim Start dreht er kurz mit voller Kraft an und geht dann auf die eingestellte Drehzahl. Drehzahl und GPIO werden gespeichert und gelten auch beim Messen.<br>GPIO suchen: einschalten, dann einen GPIO nach dem anderen wählen, bis er dreht. 13 ist der Summer.</div>
@@ -1274,7 +1277,7 @@ function mgPbT(){if(!mPbL)return;const a=Math.min((Date.now()-mPbL.at)/1000,15),
  $$('.mglbB').forEach(e=>e.style.width=(p*100).toFixed(1)+'%');
  const x=(mPbL.ml>0?mgMm(p*mPbL.ml)+' von '+mgMm(mPbL.ml)+' ml':Math.round(p*100)+' %')+' · noch '+(t<90?Math.ceil(t)+' s':mgMin(t));$$('.mglbT').forEach(e=>e.textContent=x)}
 setInterval(()=>{if(!document.hidden&&curTab=='mg')mgPbT()},300);
-function mgLeerOk(){if(confirm('Ist das Röhrchen wirklich leer?\n\nDas Gerät hört dann sofort auf abzupumpen und rechnet mit einem leeren Röhrchen. Stimmt das nicht, kann es überlaufen.'))mgCmd('istleer')}
+function mgLeerOk(){if(confirm('Ist das Röhrchen wirklich leer?\n\nDas Gerät rechnet dann mit einem leeren Röhrchen und hört auf abzupumpen, falls es das gerade tut. Stimmt das nicht, kann es überlaufen.'))mgCmd('istleer')}
 function mgAbl(s){mgPbN(s);const st=+s.schritt||0,on=s.laeuft&&st>0&&s.schritt!=null,lt=s.laufTest>=0&&s.tests&&s.tests[s.laufTest]?s.tests[s.laufTest].name:'';
  $('#mAblS').textContent=s.schritt==null?'braucht Firmware 1.9.0':on?(lt?lt+': ':'')+'Schritt '+st+' von 9 · '+MGA[st-1][0]:s.laeuft?(s.status||'Gerät arbeitet'):'keine Messung aktiv';
  $('#mAblL').innerHTML=MGA.map((x,i)=>{const k=!on?'':i+1<st?'ok':i+1==st?'now':'';return `<div class="mgs ${k}"><i>${k=='ok'?'✓':i+1}</i><div>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}${k=='now'&&s.status?`<small style="color:var(--acc)">${escH(s.status)}</small>`:''}${k=='now'?mgPb(s):''}</div></div>`}).join('')
@@ -1397,6 +1400,9 @@ const RUPN={27:' (Standard)',13:' (Summer)'};
 // Ein Knopf: läuft er schon, nur ausschalten (erneutes Einschalten gäbe wieder den Anlaufstoß mit 100 %)
 function mgRu(){const R=M&&M.ruehrer,bt=$('#mRuB');if(!R)return;const an=!R.an;mgCmd('ruehrer',0,an?1:0);
  R.an=an;bt.dataset.w='1';bt.textContent=an?'Ausschalten':'Einschalten';bt.className='b'+(an?' mgstop':' p');setTimeout(()=>delete bt.dataset.w,3000)}
+let mRuTt=0,mRuTb=0;
+function mgRuT(d){const e=$('#mRuT'),v=Math.max(1,Math.min(100,(+e.value||1)+d));e.value=v;$('#mRuV').textContent=v+' %';mRuTb=Date.now()+5000;clearTimeout(mRuTt);mRuTt=setTimeout(()=>mgCmd('rtempo',0,v),d?500:0)}
+function mgRuA(){const t=parseFloat(mgNum('#mRuAs')),p=parseInt($('#mRuAp').value);if(!(t>=0&&t<=2)||!(p>=1&&p<=100)){toast('Dauer 0 bis 2 s, Kraft 1 bis 100 %');return}mgCmd('ranlauf',0,Math.round(t*1000),{n:p});mgClean('#mRuA .mgf')}
 function mgSek(dir){mgCmd('mansek',$('#mSkP').value,dir*(+$('#mSkZ').value||5))}
 function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[],PP=(s&&s.portPin)||[];
  $('#mNeu14').style.display=s&&!R?'':'none';['#mRuC','#mSkC','#mPtC'].forEach(q=>$(q).style.display=R?'':'none');if(!R)return;
@@ -1405,7 +1411,7 @@ function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[
  const o=(R.pins||[]).map(q=>`<option value="${q[0]}">GPIO ${q[0]}${RUPN[q[0]]||(q[1]?' ('+escH(q[1])+')':'')}</option>`).join('');
  const sp=$('#mRuP');if(sp.dataset.o!=o){sp.dataset.o=o;sp.innerHTML=o}if(document.activeElement!==sp)sp.value=R.pin;
  {const hz=$('#mRuHz');$('#mRuHzR').style.display=R.hz?'':'none';if(R.hz&&document.activeElement!==hz){if(![...hz.options].some(o=>+o.value==R.hz))hz.insertAdjacentHTML('beforeend',`<option value="${R.hz}">${R.hz} Hz</option>`);hz.value=R.hz}}
- const st=$('#mRuT');if(document.activeElement!==st){st.value=R.tempo;$('#mRuV').textContent=R.tempo+' %'}
+ $('#mRuA').style.display=R.ams!=null?'':'none';if(R.ams!=null){mgSet('#mRuAs',mgZ(R.ams/1000));mgSet('#mRuAp',R.apz)}const st=$('#mRuT');if(Date.now()>mRuTb){st.value=R.tempo;$('#mRuV').textContent=R.tempo+' %'}
  const pk=P.map((p,i)=>`<option value="${i}">${escH(p.name)} · ${escH(p.port>=0&&PO[p.port]?PO[p.port]:'kein Port')}${p.da?'':' · aus'}</option>`).join(''),ps=$('#mSkP');
  if(ps.dataset.o!=pk){const v=ps.value;ps.dataset.o=pk;ps.innerHTML=pk;if(v!=='')ps.value=v}
  const pl=PO.map((q,k)=>{const p=P.find(p=>p.port==k);return `<div class="mgout"><div><b>${escH(q)}</b><small class="mut">GPIO ${PP[k]??'?'} · ${p&&p.da?escH(p.name):PP[k]==R.pin?'Rührer':p?escH(p.name)+' (aus)':'frei'}</small></div><button class="b" onclick="mgPt(${k},0)">Richtung A</button><button class="b" onclick="mgPt(${k},1)">Richtung B</button></div>`}).join('');
