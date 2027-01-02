@@ -94,7 +94,7 @@
 .mgsec{display:flex;align-items:center;gap:10px;margin:20px 2px 14px;color:#eaf7ff;font-weight:750;font-size:14px;letter-spacing:.16em;text-transform:uppercase}
 .mgsec:before,.mgsec:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(127,211,255,.35))}.mgsec:after{background:linear-gradient(270deg,transparent,rgba(127,211,255,.35))}.mgsec svg{width:20px;height:20px;color:var(--acc)}
 .mgstrip{position:relative;width:100%;display:flex;align-items:center;gap:10px;padding:14px 16px 16px;border-radius:16px;font:inherit;color:var(--txt);text-align:left;cursor:pointer;background:var(--glass2);border:1px solid rgba(255,255,255,.12);overflow:hidden;margin-bottom:4px}
-.mgstrip.err{border-color:var(--bad)}.mgstrip span{flex:1;min-width:0;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgstrip em{font-style:normal;color:var(--acc);font-weight:700}.mgstrip i{font-style:normal;color:var(--mut);font-size:22px;line-height:1}
+.mgstrip.err{border-color:var(--bad)}.mgstrip.err span{white-space:normal;overflow-wrap:anywhere}.mgstrip span{flex:1;min-width:0;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgstrip em{font-style:normal;color:var(--acc);font-weight:700}.mgstrip i{font-style:normal;color:var(--mut);font-size:22px;line-height:1}
 .mgstrip u{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}.mgstrip s{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2,#0aa6c9),var(--acc));box-shadow:0 0 10px var(--acc);transition:width .6s}
 .mgpt{display:none;margin:0 4px 12px;color:var(--acc);font-weight:750;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
 section .ptitle{display:flex;align-items:center;gap:8px;font-size:19px}section .ptitle>span,section .ptitle>.pt{flex:1;min-width:0;text-align:center;padding:12px 16px;border-radius:18px;background:var(--glass2);border:1px solid rgba(255,255,255,.14);box-shadow:0 6px 18px rgba(1,8,14,.3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -893,9 +893,11 @@ function mgPhSet(c,sel,lo,hi){const w=+String($(sel).value).replace(',','.');if(
 function mgPhAuto(){const p=M&&M.ph;if(!p||!p.da||p.v==null){toast('Sonde nicht bereit');return}const r=+String($('#mPhR').value).replace(',','.');if(!(r>=5&&r<=10)){toast('Referenz-pH eintragen (5–10)');return}
  const o=Math.round(((p.off||0)+(r-p.v))*100)/100;if(Math.abs(o)>5){toast('Abweichung zu groß, bitte die Sonde neu kalibrieren');return}
  if(confirm(`Offset ${fmtN(o,2)} setzen? Die Anzeige springt von ${fmtN(p.v,2)} auf ${fmtN(r,2)}.`))mgCmd('phoff',0,String(o))}
+// Gerätefehler, dazu die Warnung bei umgekehrter Treiber-Freigabe (EN liegt dann im Stillstand auf 0 V; die EN-Prüfung der Firmware schweigt)
+function mgErr(s){return [s.fehler,s.enHigh?'„EN umgekehrt“ ist eingeschaltet (Karte Motortreiber). Bei DRV8825, A4988 und TMC2209 ausschalten: alle EN-Ausgänge liegen sonst im Stillstand auf 0 V, die Treiber sind an.':''].filter(Boolean).join('\n')}
 function mgStrip(){const s=M;if(!s)return;const on=!!s.laeuft;$$('.mgq button').forEach(b=>b.disabled=on);const f=s.faellig||[],z=s.zeitplan||[];let t;
- if(on)t=$('#mAblS').textContent||s.status||'Gerät arbeitet';else if(s.fehler)t='Fehler: '+s.fehler;else{const n=f.map((x,i)=>z[i]&&x!=null?[x,i]:null).filter(Boolean).sort((a,b)=>a[0]-b[0])[0];t='Bereit'+(n?' · '+N3[n[1]]+(n[0]<=0?' fällig':' in '+mgMin(n[0])):'')}
- $('#mStT').textContent=t;$('#mStP').textContent=on?$('#mPrP').textContent:'';$('#mStB').style.width=on?($('#mPrB').style.width||'0'):'0';$('#mStrip').classList.toggle('err',!!s.fehler&&!on)}
+ if(on)t=$('#mAblS').textContent||s.status||'Gerät arbeitet';else if(mgErr(s))t=s.fehler?'Fehler: '+mgErr(s):mgErr(s);else{const n=f.map((x,i)=>z[i]&&x!=null?[x,i]:null).filter(Boolean).sort((a,b)=>a[0]-b[0])[0];t='Bereit'+(n?' · '+N3[n[1]]+(n[0]<=0?' fällig':' in '+mgMin(n[0])):'')}
+ $('#mStT').textContent=t;$('#mStP').textContent=on?$('#mPrP').textContent:'';$('#mStB').style.width=on?($('#mPrB').style.width||'0'):'0';$('#mStrip').classList.toggle('err',!!mgErr(s)&&!on)}
 function mgPhKal(i){const p=M&&M.ph;if(!p||!p.da){toast('Sonde nicht bereit');return}if(!p.stabil&&!confirm('Wert ist noch nicht stabil. Trotzdem übernehmen?'))return;
  const w=String($('#mPp'+i).value).replace(',','.');if(!(+w>=1&&+w<=13)){toast('pH der Pufferlösung eingeben (1–13)');return}mgCmd('phkal',i,w)}
 // ---- Auto-Konfigurator: wertet die letzte fertige Kurve aus und schlägt Feinschritte vor
@@ -973,7 +975,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  // Messung, Messablauf, Handbetrieb
  mgAbl(s);mgProg(s);mgRuDraw(s);{const hp=P[$('#mHp').value];$('#mHi').style.color=hp&&!hp.kal?'var(--warn)':'';if(hp&&!hp.kal)$('#mHi').textContent=hp.name+' ist noch nicht kalibriert.';else $('#mHi').textContent='Der Überlaufschutz bleibt aktiv: Passt die Menge nicht mehr ins Röhrchen, lehnt das Gerät ab.';
   const rm=+s.roehrchenMax||14,rv=s.roehrchen;$('#mHrT').textContent=rv!=null?fmtN(rv,1)+' von '+fmtN(rm,0)+' ml':'braucht Firmware 1.9.0';$('#mHrB').style.width=rv!=null?Math.min(100,rv/rm*100)+'%':'0';$('#mHrB').className=rv>rm*.8?'w':''}
- $('#mSt').textContent=s.status||'';$('#mErr').textContent=s.fehler||'';
+ $('#mSt').textContent=s.status||'';$('#mErr').textContent=mgErr(s);
  const wb=$('#mWeiter');wb.style.display=s.warten?'':'none';wb.textContent=s.warten||'';
  // Behälter
  const W=[],warn=+s.warn||20,mn=+s.min||0;let ch='';
@@ -1090,7 +1092,7 @@ function mgRuDraw(s){const R=s&&s.ruehrer,P=(s&&s.pumpen)||[],PO=(s&&s.ports)||[
  const pk=P.map((p,i)=>`<option value="${i}">${escH(p.name)} · ${escH(p.port>=0&&PO[p.port]?PO[p.port]:'kein Port')}${p.da?'':' · aus'}</option>`).join(''),ps=$('#mSkP');
  if(ps.dataset.o!=pk){const v=ps.value;ps.dataset.o=pk;ps.innerHTML=pk;if(v!=='')ps.value=v}
  const pl=PO.map((q,k)=>{const p=P.find(p=>p.port==k);return `<div class="mgout"><div><b>${escH(q)}</b><small class="mut">GPIO ${PP[k]??'?'} · ${p&&p.da?escH(p.name):PP[k]==R.pin?'Rührer':p?escH(p.name)+' (aus)':'frei'}</small></div><button class="b" onclick="mgPt(${k},0)">Richtung A</button><button class="b" onclick="mgPt(${k},1)">Richtung B</button></div>`}).join('');
- {const t=s.status||'',e=s.fehler||'';$('#mPtS').textContent=/^Test |EN_|TANK|WASTE|TITRATION|ESP32/.test(t)?t:'';$('#mPtE').textContent=e}
+ {const t=s.status||'',e=mgErr(s);$('#mPtS').textContent=/^Test |EN_|TANK|WASTE|TITRATION|ESP32/.test(t)?t:'';$('#mPtE').textContent=e}
  const pt=$('#mPtL');if(pt.dataset.o!=pl){pt.dataset.o=pl;pt.innerHTML=pl}}
 let mgPtOk=0;
 function mgPt(k,w){if(M&&M.laeuft){toast('Gerät ist gerade beschäftigt');return}

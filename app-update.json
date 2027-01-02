@@ -1,7 +1,7 @@
 {
- "code": 16,
- "name": "1.3.9",
- "notes": "Motortreiber: richtiger Hinweis und Rückfrage beim Umkehren. Reef-Analyser-Firmware 1.14.6 enthalten: „Ausgänge testen“ dreht jetzt mit normalem Tempo.",
+ "code": 17,
+ "name": "1.3.10",
+ "notes": "Reef Analyser: Fehlermeldungen vollständig lesbar, Warnung wenn „EN umgekehrt“ eingeschaltet ist. Firmware 1.14.7 enthalten: prüft die Motor-Ausgänge selbst.",
  "apk": "Frostfutter-App.apk",
- "size": 3970945
+ "size": 3971981
 }
