@@ -300,7 +300,7 @@ static bool leeren(float mindestMl = VORLEER_ML) {
 static bool titrierLeitung(uint8_t p) { return p == P_HCL || p == P_EDTA; }
 static float schlauchMl(uint8_t p) { return beh.schlauch[p] > 0 ? beh.schlauch[p] : SCHLAUCH_ML; }
 // Rueckzug im Ruhezustand; nie bis in die Flasche, sonst stimmt der Fuellstand nicht
-static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(RUECKZUG_ML, 0.8f * beh.schlauch[p]) : RUECKZUG_ML; }
+static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(dyn::v[dyn::RUECK], 0.8f * beh.schlauch[p]) : dyn::v[dyn::RUECK]; }
 static void merkeLeer(uint8_t p, bool leer) { { Sperre s; beh.leer[p] = leer; } speichern(); }
 
 static bool schlauchLeeren(uint8_t p) {
@@ -415,7 +415,9 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   float platz = max(TEST_ABFALL_ML, max(dyn::v[dyn::LEITUNG], mes.spuelVor * spuelMl) + mes.spuelNach * spuelMl + 2 * ROEHRCHEN_MAX_ML);
   if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
-  if (!leeren(zeit.vorLeer) || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + dyn::v[dyn::VORF]) || !leeren(zeit.vorLeer)) return A_FEHLER;
+  float vorfuellen = rueckzug(c.titrierPumpe) + dyn::v[dyn::VORF];     // 0 = Leitung ist immer voll
+  if (!leeren(zeit.vorLeer)) return A_FEHLER;
+  if (vorfuellen > 0 && (!dosiere(c.titrierPumpe, vorfuellen) || !leeren(zeit.vorLeer))) return A_FEHLER;
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
@@ -677,13 +679,20 @@ static bool einmessenLeitung() {
   { Frage f("Leitung ist leer"); if (!fahreSchritte(P_PROBE, n, true, &zurueck)) return false; }
   if (!warte(500)) return false;
   status("Probenleitung 2/2: beobachten, wann Wasser im Roehrchen ankommt");
-  // Ohne Antippen hoechstens 5 ml mehr als zurueckgedrueckt wurde, damit nichts ueberlaeuft
+  // In Portionen foerdern und nach jeder abpumpen: wie viel Wasser wirklich in der Leitung fehlte, ist unbekannt.
+  // So passt es auch dann ins Roehrchen, wenn niemand tippt oder viel zu weit zurueckgedrueckt wurde.
   uint32_t grenze = min(n, zurueck + (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE]));
-  roehrchenMl = ROEHRCHEN_MAX_ML;                   // bis zum Leeren unbekannt
-  bool ok;
-  { Frage f("Wasser ist im Roehrchen"); ok = fahreSchritte(P_PROBE, grenze, false, &vor); }
-  if (!ok) return false;
-  if (vor >= grenze) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  {
+    Frage f("Wasser ist im Roehrchen");
+    while (vor < grenze && !weiter) {
+      uint32_t teil = min(grenze - vor, (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE])), g = 0;
+      roehrchenMl = min(ROEHRCHEN_MAX_ML, roehrchenMl + teil / cfg.schritteProMl[P_PROBE]);
+      if (!fahreSchritte(P_PROBE, teil, false, &g)) return false;
+      vor += g;
+      if (!weiter && !leeren()) return false;
+    }
+    if (!weiter) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  }
   float ml = vor / cfg.schritteProMl[P_PROBE];
   if (ml < 0.1f) return fehler("Probenleitung nicht eingemessen: zu frueh getippt");
   { Sperre s; dyn::v[dyn::LEITUNG] = ml; }

@@ -7,7 +7,7 @@
 // NVS "dyn1": neue Eintraege nur HINTEN anfuegen, dann bleiben alte Werte beim Update gueltig.
 namespace dyn {
 enum Feld : uint8_t { WMAX, EXPO, AD_AN, AD_SW, AD_F, A_S, A_SW, A_DYN, B_S, B_SW, B_DYN, PRUEF, TOL, VORF, REST,
-                      SCHNELL, SCHUTZ, SCHUTZ_ML, SCHUTZ_AB, LEITUNG, MOL_KH, MOL_EDTA, OFF_KH, OFF_CA, OFF_MG, ERINN, FELDER };
+                      SCHNELL, SCHUTZ, SCHUTZ_ML, SCHUTZ_AB, LEITUNG, MOL_KH, MOL_EDTA, OFF_KH, OFF_CA, OFF_MG, ERINN, RUECK, FELDER };
 struct Def { const char *key; float min, max, std; };
 static const Def D[FELDER] = {
   { "wmax",   0,      60,    0      },   // s Beruhigen nahe am Umschlag, 0 = wie "ruhe"
@@ -36,6 +36,7 @@ static const Def D[FELDER] = {
   { "offca",  -200,   200,   0      },
   { "offmg",  -500,   500,   0      },
   { "erinn",  0,      365,   7      },
+  { "rueck",  0,      3,     RUECKZUG_ML },  // ml, Titrierleitung nach dem Test zurueckziehen; 0 = bleibt voll
 };
 static float v[FELDER];
 static uint32_t kalZeit[TESTS] = {};       // letzte Kalibrierung je Test, NVS "dynk"

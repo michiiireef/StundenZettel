@@ -797,7 +797,7 @@ class MainActivity : Activity() {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
                     runCatching { val e = org.json.JSONObject(extra); for (k in listOf("ssid", "pass", "n", "smin", "smax", "vorlauf", "umschlag", "puffer", "indikator", "probe", "spuelv", "spueln", "spuelkh", "spuelcm", "nachlauf", "vorleer", "endleer", "spuelr", "misch", "ruhe", "pruehr", "text",
                         "wmax", "expo", "adan", "adsw", "adf", "as", "asw", "adyn", "bs", "bsw", "bdyn", "pruef", "tol", "vorf", "rest", "schnell",
-                        "schutz", "schutzml", "schutzab", "leitung", "molkh", "moledta", "offkh", "offca", "offmg", "erinn")) if (e.has(k)) form[k] = e.optString(k) }
+                        "schutz", "schutzml", "schutzab", "leitung", "molkh", "moledta", "offkh", "offca", "offmg", "erinn", "rueck")) if (e.has(k)) form[k] = e.optString(k) }
                     val (code, txt) = Net.postForm(url, "/api/befehl", form, 8000)
                     jsCall("meterCmdDone", org.json.JSONObject().put("url", url).put("cmd", cmd).put("ok", code == 200).put("msg", txt.take(200)).toString())
                     val s = Net.meter(url, 5000)

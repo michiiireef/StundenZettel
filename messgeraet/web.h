@@ -488,7 +488,7 @@ static void befehl() {
   else if (c == "mess" || c == "messreset") {   // Messeinstellungen; id = Test, 9 = nur allgemeine
     MessCfg m = mes; ZeitCfg z = zeit;
     if (c == "messreset") { messStandard(); MessCfg st = mes; mes = m; m = st; z = ZEIT_STANDARD; ok = true;
-      { Sperre s; for (int i = 0; i < dyn::LEITUNG; i++) dyn::v[i] = dyn::D[i].std; }     // Leitung, Konzentration und Offsets bleiben
+      { Sperre s; for (int i = 0; i < dyn::LEITUNG; i++) dyn::v[i] = dyn::D[i].std; dyn::v[dyn::RUECK] = dyn::D[dyn::RUECK].std; }     // Leitung, Konzentration und Offsets bleiben
       nvs.putBytes("dyn1", dyn::v, sizeof dyn::v); }
     else {
       ok = tOk || id == 9;
