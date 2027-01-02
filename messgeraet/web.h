@@ -207,8 +207,10 @@ static void sendeStatus() {
              TEST[i].pufferPumpe >= 0 ? "true" : "false", TEST[i].indikatorPumpe >= 0 ? "true" : "false", cfg.maxMl[i]);
     j += b; fl();
   }
-  snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f}",
+  snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f",
            mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b; fl();
+  snprintf(b, sizeof b, ",\"spuelkh\":%.1f,\"spuelcm\":%.1f,\"nachlauf\":%.0f,\"vorleer\":%.1f,\"endleer\":%.1f,\"spuelr\":%.1f}",
+           zeit.spuelKh, zeit.spuelCaMg, (zeit.abpump - 1) * 100, zeit.vorLeer, zeit.endLeer, zeit.spuelRuehrS); j += b; fl();
   snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"von\":[%u,%u,%u],\"bis\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
            leds::c.pin, leds::c.n, leds::c.hell, leds::c.an ? "true" : "false", leds::zeigt,
            leds::c.von[0], leds::c.von[1], leds::c.von[2], leds::c.bis[0], leds::c.bis[1], leds::c.bis[2],
@@ -440,8 +442,8 @@ static void befehl() {
     if (ok) { zp.h[id] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
   }
   else if (c == "mess" || c == "messreset") {   // Messeinstellungen; id = Test, 9 = nur allgemeine
-    MessCfg m = mes;
-    if (c == "messreset") { messStandard(); MessCfg st = mes; mes = m; m = st; ok = true; }
+    MessCfg m = mes; ZeitCfg z = zeit;
+    if (c == "messreset") { messStandard(); MessCfg st = mes; mes = m; m = st; z = ZEIT_STANDARD; ok = true; }
     else {
       ok = tOk || id == 9;
       auto da = [](const char *k) { return web.hasArg(k) && web.arg(k).length() > 0; };
@@ -459,14 +461,20 @@ static void befehl() {
         if (da("probe")) m.probeMl = f("probe");
         if (da("spuelv")) m.spuelVor = (uint8_t)f("spuelv");
         if (da("spueln")) m.spuelNach = (uint8_t)f("spueln");
+        if (da("spuelkh")) z.spuelKh = f("spuelkh");
+        if (da("spuelcm")) z.spuelCaMg = f("spuelcm");
+        if (da("vorleer")) z.vorLeer = f("vorleer");
+        if (da("endleer")) z.endLeer = f("endleer");
+        if (da("spuelr")) z.spuelRuehrS = f("spuelr");
+        if (da("nachlauf")) z.abpump = 1 + f("nachlauf") / 100;
         if (da("misch")) m.mischMs = (uint16_t)(f("misch") * 1000);
         if (da("ruhe")) m.beruhigMs = (uint16_t)(f("ruhe") * 1000);
         if (da("pruehr")) m.pufferRuehrMs = (uint16_t)(f("pruehr") * 1000);
       }
     }
-    ok = ok && messGueltig(m);
+    ok = ok && messGueltig(m) && zeitGueltig(z);
     for (int i = 0; ok && i < TESTS; i++) cfg.maxMl[i] = min(cfg.maxMl[i], ROEHRCHEN_MAX_ML - m.probeMl - m.t[i].pufferMl - m.t[i].indikatorMl);
-    if (ok) { { Sperre s; mes = m; } nvs.putBytes("mes1", &mes, sizeof mes); }
+    if (ok) { { Sperre s; mes = m; zeit = z; } nvs.putBytes("mes1", &mes, sizeof mes); nvs.putBytes("zeit1", &zeit, sizeof zeit); }
   }
   else if (c.startsWith("led")) {
     leds::Cfg x = leds::c;

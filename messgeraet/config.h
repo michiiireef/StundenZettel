@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.14.11"
+#define FW_VERSION      "1.14.12"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -45,7 +45,7 @@ struct PumpeCfg {
   const char *name;
   int8_t   step, dir, en;
   bool     invertieren;     // Startwert; umstellen geht auf der Weboberflaeche
-  uint16_t schritteProSek;  // Startwert, max. 18000; in der App als ml/min einstellbar
+  uint16_t schritteProSek;  // Startwert, max. 36000; in der App als ml/min einstellbar
   bool     reagenz;         // hat eine Vorratsflasche (Fuellstand wird gezaehlt)
 };
 
@@ -69,10 +69,12 @@ static const PumpeCfg PUMPE[PUMPEN] = {         // Mikroschritte der Treiber: 1/
 // --- Messzelle ---------------------------------------------------------------
 #define PROBE_ML          5.0f
 #define ROEHRCHEN_MAX_ML 14.0f   // Ueberlaufschutz (Salifert-Roehrchen ca. 15 ml)
-#define SPUEL_ML         12.0f   // je Spuelgang; hoeher als der hoechste Fuellstand
+#define SPUEL_ML         12.0f   // je Spuelgang; hoeher als der hoechste Fuellstand. Startwert, in der App einstellbar
 #define SPUELEN_VORHER    2
 #define SPUELEN_NACHHER   2
-#define ABPUMP_FAKTOR     1.5f   // laenger abpumpen, damit sicher leer
+#define ABPUMP_FAKTOR     1.5f   // laenger abpumpen, damit sicher leer; Startwert, in der App einstellbar
+#define VORLEER_ML        4.5f   // vor der Messung mindestens so lange abpumpen; Startwert, in der App einstellbar
+#define ENDLEER_ML        5.0f   // nach der Messung zusaetzlich leersaugen; Startwert, in der App einstellbar
 #define FLASCHE_ML      100.0f   // Startwert, je Flasche auf der Weboberflaeche einstellbar
 #define ABFALL_MAX_ML   750.0f   // Startwert, ebenso
 #define TEST_ABFALL_ML   65.0f   // so viel Platz muss vor jedem Test im Abfall frei sein

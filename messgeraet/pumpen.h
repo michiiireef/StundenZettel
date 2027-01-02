@@ -3,9 +3,9 @@
 #include <driver/gpio.h>
 #include "config.h"
 
-// Schrittausgabe per Hardware-Timer (40 kHz) mit Rampe. Es laeuft immer nur eine Pumpe.
+// Schrittausgabe per Hardware-Timer (80 kHz) mit Rampe. Es laeuft immer nur eine Pumpe.
 namespace pumpen {
-static const uint32_t TAKT = 40000;
+static const uint32_t TAKT = 80000;
 static hw_timer_t *timer = nullptr;
 static volatile bool     laeuft = false, high = false;
 static volatile uint32_t rest = 0, rampe = 0, phase = 0, inc = 0, incZiel = 0, incRampe = 0, incMin = 0;
@@ -25,7 +25,7 @@ static bool dran[PUMPEN];                  // angeschlossen? sonst gesperrt
 static uint16_t hz[PUMPEN];                // Schritte/s je Pumpe (App: ml/min), eigener NVS-Eintrag "hz1"
 static bool dc[PUMPEN];                    // DC-Pumpe statt Schrittmotor, NVS "dc1"
 static bool enHigh = false;                // false: EN LOW = Treiber an (A4988, DRV8825, TMC). true: umgekehrt. NVS "enp"
-static const uint32_t HZ_MIN = 300, HZ_MAX = 18000;
+static const uint32_t HZ_MIN = 300, HZ_MAX = 36000;
 
 // Ports der KHfix4U: welche Pumpe an welchem Anschluss haengt, ist in der App waehlbar (NVS "port1").
 // Reihenfolge nicht aendern, der Index ist gespeichert. EN_EXT7 (GPIO 13, Summer) fehlt absichtlich.
@@ -101,10 +101,10 @@ inline bool begin() {
     if (p.dir >= 0) pinMode(p.dir, OUTPUT);
   }
   pinMode(PIN_RST, OUTPUT); digitalWrite(PIN_RST, LOW);    // stromlos, bis ein Auftrag die Treiber braucht
-  timer = timerBegin(1000000);
+  timer = timerBegin(4000000);
   if (!timer) return false;
   timerAttachInterrupt(timer, &isr);
-  timerAlarm(timer, 1000000 / TAKT, true, 0);
+  timerAlarm(timer, 4000000 / TAKT, true, 0);
   return true;
 }
 
@@ -116,7 +116,7 @@ inline void starteSchritte(int8_t en, uint32_t schritte, bool dirHigh, uint32_t 
   pin = (gpio_num_t)PIN_STEP;
   incZiel  = (uint32_t)(((uint64_t)hz << 32) / TAKT);
   incMin   = (uint32_t)(((uint64_t)hzMin << 32) / TAKT);
-  incRampe = sanft ? incZiel / (TAKT / 4) + 1 : 0;   // 0,25 s bis volle Geschwindigkeit
+  incRampe = sanft ? incZiel / (hz > 18000 ? TAKT / 2 : TAKT / 4) + 1 : 0;   // 0,25 s bis volle Geschwindigkeit, schnelle Laeufe 0,5 s
   inc = sanft ? incMin : incZiel; phase = 0; rampe = 0; rest = schritte; high = false;
   laeuft = true;
 }

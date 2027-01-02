@@ -303,6 +303,7 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
  <div class="mgqrow"><div class="mgphv" id="mPhTop" style="display:none" onclick="mgTab('ph')" title="Becken-pH"><small>pH</small><b id="mPhTV">–</b><small id="mPhTS"></small></div>
  <div class="mgq"><button onclick="mgRun('test',0)" aria-label="KH jetzt messen"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>KH</button><button onclick="mgRun('test',1)" aria-label="Ca jetzt messen"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Ca</button><button onclick="mgRun('test',2)" aria-label="Mg jetzt messen"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Mg</button></div></div>
 </div>
+<button class="b mgstop" id="mStop" style="display:none;width:100%;margin:0 0 12px;padding:16px" onclick="mgStop()">■ STOPP – Gerät anhalten</button>
 <div class="mgpt" id="mPT"></div>
 <div class="mgp" data-p="menu">
  <button class="mgstrip" id="mStrip" onclick="mgTab('abl')"><span id="mStT">wird abgefragt …</span><em id="mStP"></em><i>›</i><u><s id="mStB"></s></u></button>
@@ -386,6 +387,15 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="row"><label>Probe</label><div class="in"><input id="mMprobe" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
   <div class="row"><label>Spülgänge vorher</label><div class="in"><input id="mMspuelv" class="mgf" type="number" min="0" max="5"></div></div>
   <div class="row"><label>Spülgänge nachher</label><div class="in"><input id="mMspueln" class="mgf" type="number" min="0" max="5"></div></div>
+  <div id="mMzeit"><h3>Abpumpen und Spülen</h3>
+  <div class="row"><label>Vor der Messung abpumpen<small class="mut" style="display:block">läuft zweimal: ganz am Anfang und nach dem Vorfüllen der Leitung, 0–50</small></label><div class="in"><input id="mMvorleer" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Spülmenge bei KH<small class="mut" style="display:block">je Spülgang, 2–13. Am besten 2,5 ml mehr als die Probe</small></label><div class="in"><input id="mMspuelkh" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Spülmenge bei Ca und Mg<small class="mut" style="display:block">je Spülgang, 2–13. Zu wenig lässt oben einen Rand stehen</small></label><div class="in"><input id="mMspuelcm" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="row"><label>Rühren beim Spülen<small class="mut" style="display:block">je Spülgang, 0–30</small></label><div class="in"><input id="mMspuelr" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
+  <div class="row"><label>Länger abpumpen<small class="mut" style="display:block">Zuschlag auf den Inhalt, damit nichts übrig bleibt, 10–100</small></label><div class="in"><input id="mMnachlauf" class="mgf" inputmode="decimal"><span class="unit">%</span></div></div>
+  <div class="row"><label>Nach der Messung leersaugen<small class="mut" style="display:block">zusätzlich ganz am Ende, 0–50</small></label><div class="in"><input id="mMendleer" class="mgf" inputmode="decimal"><span class="unit">ml</span></div></div>
+  <div class="btns"><button class="b" onclick="mgSpar()">Sparwerte für kleine Pumpen eintragen</button></div></div>
+  <div class="mut" id="mMdau" style="margin:6px 0"></div>
   <div class="row"><label>Mischen nach jeder Dosis</label><div class="in"><input id="mMmisch" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
   <div class="row"><label>Beruhigen vor dem Messen</label><div class="in"><input id="mMruhe" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
   <div class="row"><label>Rühren nach dem Puffer</label><div class="in"><input id="mMpruehr" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
@@ -905,7 +915,11 @@ function mgPhAuto(){const p=M&&M.ph;if(!p||!p.da||p.v==null){toast('Sonde nicht 
  if(confirm(`Offset ${fmtN(o,2)} setzen? Die Anzeige springt von ${fmtN(p.v,2)} auf ${fmtN(r,2)}.`))mgCmd('phoff',0,String(o))}
 // Gerätefehler, dazu die Warnung bei umgekehrter Treiber-Freigabe (EN liegt dann im Stillstand auf 0 V; die EN-Prüfung der Firmware schweigt)
 function mgErr(s){return [s.fehler,s.enHigh?'„EN umgekehrt“ ist eingeschaltet (Karte Motortreiber). Bei DRV8825, A4988 und TMC2209 ausschalten: alle EN-Ausgänge liegen sonst im Stillstand auf 0 V, die Treiber sind an.':''].filter(Boolean).join('\n')}
-function mgStrip(){const s=M;if(!s)return;const on=!!s.laeuft;$$('.mgq button').forEach(b=>b.disabled=on);const f=s.faellig||[],z=s.zeitplan||[];let t;
+// Immer sichtbar, solange das Gerät arbeitet; ohne Rückfrage, damit es im Notfall schnell geht
+let mStopT=0;
+function mgStop(){mStopT=Date.now();mgCmd('stopp');mgStopD()}
+function mgStopD(){const b=$('#mStop');if(!M||!M.laeuft){b.style.display='none';mStopT=0;return}b.style.display='';b.textContent=mStopT&&Date.now()-mStopT<8000?'Wird angehalten …':'■ STOPP – '+((+M.plan||0)>0||+M.schritt>0?'Messung abbrechen':'Gerät anhalten')}
+function mgStrip(){mgStopD();const s=M;if(!s)return;const on=!!s.laeuft;$$('.mgq button').forEach(b=>b.disabled=on);const f=s.faellig||[],z=s.zeitplan||[];let t;
  if(on)t=$('#mAblS').textContent||s.status||'Gerät arbeitet';else if(mgErr(s))t=s.fehler?'Fehler: '+mgErr(s):mgErr(s);else{const n=f.map((x,i)=>z[i]&&x!=null?[x,i]:null).filter(Boolean).sort((a,b)=>a[0]-b[0])[0];t='Bereit'+(n?' · '+N3[n[1]]+(n[0]<=0?' fällig':' in '+mgMin(n[0])):'')}
  $('#mStT').textContent=t;$('#mStP').textContent=on?$('#mPrP').textContent:'';$('#mStB').style.width=on?($('#mPrB').style.width||'0'):'0';$('#mStrip').classList.toggle('err',!!mgErr(s)&&!on)}
 function mgPhKal(i){const p=M&&M.ph;if(!p||!p.da){toast('Sonde nicht bereit');return}if(!p.stabil&&!confirm('Wert ist noch nicht stabil. Trotzdem übernehmen?'))return;
@@ -1065,7 +1079,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  $('#mFwS').textContent=nw?`Firmware ${b} installieren`:'Firmware erneut installieren';$('#mFwS').disabled=!b;{const fi=$('#mFwI');if(fi)fi.textContent=b?'Verfügbar: Firmware '+b+(A.fwSource?' ('+A.fwSource('messgeraet')+')':''):''}
  const y=s.sys,p2=x=>String(x).padStart(2,'0');
  $('#mSys').innerHTML=`<span>Firmware</span><b>${escH(s.fw)}</b>`+(y?`<span>WLAN</span><b>${y.sta?escH(y.ssid)+' ('+y.rssi+' dBm)':'nicht verbunden'}</b><span>IP</span><b>${y.sta?escH(y.ip):'–'}</b><span>Uhrzeit</span><b>${y.zeit?escH(y.zeit):'nicht synchronisiert'}</b><span>Laufzeit</span><b>${Math.floor(y.up/86400)?Math.floor(y.up/86400)+' d ':''}${Math.floor(y.up/3600)%24} h ${p2(Math.floor(y.up/60)%60)} min</b><span>Freier RAM</span><b>${Math.round(y.heap/1024)} kB (Block ${Math.round(y.block/1024)} kB, min. ${Math.round(y.min/1024)} kB)</b><span>Letzter Neustart</span><b style="${/Brownout|Absturz|Watchdog/.test(y.reset)?'color:var(--bad)':''}">${escH(y.reset)}</b><span>MAC</span><b>${escH(y.mac)}</b>`:`<span></span><b class="mut" style="font-weight:400">Mehr Infos ab Firmware 1.12.8</b>`)+`<span>Sensor</span><b>${escH(s.sensor||'–')}</b>`}
-const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Mit Beckenwasser spülen','Der Rührer läuft bei jedem Spülgang mit'],['Probe einfüllen','5 ml Beckenwasser'],['Rühren','Bei Ca und Mg kommt vorher der Puffer dazu'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','Bei KH steckt er in der HCl, danach wird gerührt'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs, nach jeder Dosis wird gerührt'],['Feinschritte bis zum Farbumschlag','Jeder Schritt: dosieren, rühren, beruhigen, messen'],['Leeren, Leitung zurückziehen, spülen','danach ist das Gerät bereit']];
+const MGA=[['Röhrchen leeren, Titrierleitung vorfüllen',''],['Mit Beckenwasser spülen','Der Rührer läuft bei jedem Spülgang mit'],['Probe einfüllen','5 ml Beckenwasser'],['Rühren','Bei Ca und Mg kommt vorher der Puffer dazu'],['Leerwert messen','Licht ohne Indikator'],['Indikator zugeben','Bei KH steckt er in der HCl, danach wird gerührt'],['Zügiger Vorlauf','75–85 % des letzten Verbrauchs, nach jeder Dosis wird gerührt'],['Feinschritte bis zum Farbumschlag','Jeder Schritt: dosieren, rühren, beruhigen, messen'],['Leeren, spülen, Kammer leersaugen','Mengen unter Messeinstellungen → Abpumpen und Spülen']];
 function mgAbl(s){const st=+s.schritt||0,on=s.laeuft&&st>0&&s.schritt!=null,lt=s.laufTest>=0&&s.tests&&s.tests[s.laufTest]?s.tests[s.laufTest].name:'';
  $('#mAblS').textContent=s.schritt==null?'braucht Firmware 1.9.0':on?(lt?lt+': ':'')+'Schritt '+st+' von 9 · '+MGA[st-1][0]:s.laeuft?(s.status||'Gerät arbeitet'):'keine Messung aktiv';
  $('#mAblL').innerHTML=MGA.map((x,i)=>{const k=!on?'':i+1<st?'ok':i+1==st?'now':'';return `<div class="mgs ${k}"><i>${k=='ok'?'✓':i+1}</i><div>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}${k=='now'&&s.status?`<small style="color:var(--acc)">${escH(s.status)}</small>`:''}</div></div>`}).join('')
@@ -1092,12 +1106,19 @@ function mgMe(s){const c=$('#mMeC');if(!s.mess){c.style.display='none';return}c.
  ['smin','smax','vorlauf','umschlag','puffer','indikator'].forEach(k=>mgSet('#mM'+k,mgZ(t[k])));
  $('#mMpR').style.display=t.hatPuffer?'':'none';$('#mMiR').style.display=t.hatIndikator?'':'none';
  $('#mMx').textContent=`Max. Titriermenge ${fmtN(t.mlMax,2)} ml (Optionen → Tests kalibrieren). Sind min. und max. gleich, titriert das Gerät in gleichen Schritten.`;
- ['probe','spuelv','spueln','misch','ruhe','pruehr'].forEach(k=>mgSet('#mM'+k,mgZ(m[k])));
+ ['probe','spuelv','spueln','misch','ruhe','pruehr'].concat(m.spuelkh!=null?MGZ:[]).forEach(k=>mgSet('#mM'+k,mgZ(m[k])));$('#mMzeit').style.display=m.spuelkh!=null?'':'none';
+ $('#mMdau').textContent=mgPumpT(s);
  const sum=m.t.map((x,i)=>N3[i]+' '+fmtN(x.smin,3)+'–'+fmtN(x.smax,3)+' ml').join(' · ');$('#mMv').textContent='Feinschritte: '+sum}
 function mgMeSave(){const x={};['smin','smax','vorlauf','umschlag','puffer','indikator'].forEach(k=>{const e=$('#mM'+k);if(e.closest('.row').style.display!='none')x[k]=String(e.value).replace(',','.')});
  const a=parseFloat(x.smin),b=parseFloat(x.smax);if(!(a>0&&b>0)){toast('Feinschritte eintragen');return}if(a>b){toast('Min. darf nicht größer als max. sein');return}
  mgCmd('mess',mMeT,0,x);mgClean('#mMeC .mgf')}
-function mgMeAll(){const x={};['probe','spuelv','spueln','misch','ruhe','pruehr'].forEach(k=>x[k]=String($('#mM'+k).value).replace(',','.'));mgCmd('mess',9,0,x);mgClean('#mMeC .mgf')}
+// Reine Pumpzeit einer KH-Messung aus Menge und eingestelltem Tempo
+const MGZ=['spuelkh','spuelcm','nachlauf','vorleer','endleer','spuelr'];
+function mgPumpT(s){const P=s.pumpen||[],m=s.mess,a=P[0],b=P[1];if(!a||!b||!a.kal||!b.kal||a.dc||b.dc||!(a.mlmin>0&&b.mlmin>0))return '';
+ const f=1+(m.nachlauf!=null?+m.nachlauf:50)/100,n=(+m.spuelv)+(+m.spueln),sp=n*(m.spuelkh!=null?+m.spuelkh:12),t=(sp+ +m.probe)/a.mlmin+((sp+ +m.probe+1.5)*f+(m.vorleer!=null?2*m.vorleer+ +m.endleer:9*f))/b.mlmin;
+ return 'Pumpzeit je KH-Messung mit den gespeicherten Werten: etwa '+mgMin(t*60)+' (Probe '+mgMm(a.mlmin)+', Abwasser '+mgMm(b.mlmin)+' ml/min).'}
+function mgSpar(){const p=parseFloat(String($('#mMprobe').value).replace(',','.'))||5;[['spuelv',1],['spueln',1],['spuelkh',Math.min(12,Math.max(8,p+2.5))],['nachlauf',20],['vorleer',2],['endleer',3]].forEach(x=>{const e=$('#mM'+x[0]);e.value=mgZ(x[1]);e.dataset.d='1'});toast('Eingetragen, jetzt „Speichern“ drücken')}
+function mgMeAll(){const x={};['probe','spuelv','spueln','misch','ruhe','pruehr'].concat(M&&M.mess&&M.mess.spuelkh!=null?MGZ:[]).forEach(k=>x[k]=String($('#mM'+k).value).replace(',','.'));mgCmd('mess',9,0,x);mgClean('#mMeC .mgf')}
 function mgZpSave(){if(!M||!M.zeitplan)return;N3.forEach((n,i)=>{const v=parseInt($('#mZ'+i).value)||0;if(v!=M.zeitplan[i])mgCmd('plan',i,v)});mgClean('#mZp .mgf');toast('Zeitpläne gesendet')}
 // ---- LED-Panele
 // Bereich senden (bei Änderung von „bis“ oder vor dem Test)

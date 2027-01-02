@@ -98,6 +98,16 @@ static void setText(char *ziel, size_t n, const char *fmt, va_list a) {
 static void status(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(status_, sizeof status_, fmt, a); va_end(a); }
 static bool fehler(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(fehler_, sizeof fehler_, fmt, a); va_end(a); return false; }
 
+// Pump- und Spuelmengen (ml), eigener NVS-Eintrag "zeit1", damit "mes1" gueltig bleibt
+struct ZeitCfg { float spuelKh, spuelCaMg, abpump, vorLeer, endLeer, spuelRuehrS; };
+static const ZeitCfg ZEIT_STANDARD = { SPUEL_ML, SPUEL_ML, ABPUMP_FAKTOR, VORLEER_ML, ENDLEER_ML, 3.0f };
+static ZeitCfg zeit = ZEIT_STANDARD;
+static bool zeitGueltig(const ZeitCfg &z) {
+  return z.spuelKh >= 2 && z.spuelKh <= ROEHRCHEN_MAX_ML - 1 && z.spuelCaMg >= 2 && z.spuelCaMg <= ROEHRCHEN_MAX_ML - 1
+      && z.abpump >= 1.099f && z.abpump <= 2.001f && z.vorLeer >= 0 && z.vorLeer <= 50 && z.endLeer >= 0 && z.endLeer <= 50
+      && z.spuelRuehrS >= 0 && z.spuelRuehrS <= 30;
+}
+
 inline void messStandard() {
   for (int i = 0; i < TESTS; i++) {
     const TestCfg &c = TEST[i];
@@ -187,6 +197,8 @@ static void laden() {
   pumpen::enHigh = nvs.getBool("enp", false);
   messStandard();
   if (nvs.getBytesLength("mes1") == sizeof mes) nvs.getBytes("mes1", &mes, sizeof mes);
+  if (nvs.getBytesLength("zeit1") == sizeof zeit) nvs.getBytes("zeit1", &zeit, sizeof zeit);
+  if (!zeitGueltig(zeit)) zeit = ZEIT_STANDARD;
   if (!messGueltig(mes)) messStandard();
   if (nvs.getBytesLength("plan1") == sizeof zp) nvs.getBytes("plan1", &zp, sizeof zp);
   else for (int i = 0; i < TESTS; i++) { zp.h[i] = cfg.intervallH; zp.letzt[i] = cfg.letzterLauf; }   // alte Einstellung uebernehmen
@@ -245,8 +257,9 @@ static bool dosiere(uint8_t p, float ml) {        // ml < 0 = zurueckziehen
   if (!buche(p, ml)) return false;
   return fahreSchritte(p, lroundf(fabsf(ml) * cfg.schritteProMl[p]), ml < 0);
 }
-static bool leeren() {
-  float ml = max(roehrchenMl, 3.0f) * ABPUMP_FAKTOR;
+// Pumpt immer mindestens den gebuchten Inhalt (+ Zuschlag) ab, sonst stimmt der Ueberlaufschutz nicht
+static bool leeren(float mindestMl = VORLEER_ML) {
+  float ml = max(roehrchenMl * zeit.abpump, mindestMl);
   if (!dosiere(P_ABWASSER, ml)) return false;
   { Sperre s; beh.abfall += roehrchenMl; }
   roehrchenMl = 0;
@@ -269,10 +282,10 @@ static bool schlauchFuellen(uint8_t p) {
   merkeLeer(p, false);
   return true;
 }
-static bool spuelen(int n) {
+static bool spuelen(int n, uint8_t test) {
   for (int i = 0; i < n; i++) {
     status("Spuelen %d/%d", i + 1, n);
-    if (!dosiere(P_PROBE, SPUEL_ML) || !ruehren(3000) || !leeren()) return false;
+    if (!dosiere(P_PROBE, test == T_KH ? zeit.spuelKh : zeit.spuelCaMg) || (zeit.spuelRuehrS > 0 && !ruehren((uint32_t)(zeit.spuelRuehrS * 1000))) || !leeren()) return false;
   }
   return true;
 }
@@ -330,13 +343,14 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   Titration t; t.test = id; t.pumpe = c.titrierPumpe;
   float maxMl = cfg.maxMl[id];
 
-  if (beh.abfall + TEST_ABFALL_ML > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
+  float platz = max(TEST_ABFALL_ML, (mes.spuelVor + mes.spuelNach) * (id == T_KH ? zeit.spuelKh : zeit.spuelCaMg) + ROEHRCHEN_MAX_ML);
+  if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
-  if (!leeren() || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + VORFUELL_EXTRA_ML) || !leeren()) return A_FEHLER;
+  if (!leeren(zeit.vorLeer) || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + VORFUELL_EXTRA_ML) || !leeren(zeit.vorLeer)) return A_FEHLER;
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
-    if (!spuelen(mes.spuelVor)) return A_FEHLER;
+    if (!spuelen(mes.spuelVor, id)) return A_FEHLER;
     status("%s: Probe einfuellen", c.name); ablaufSchritt = 3;
     if (!dosiere(P_PROBE, mes.probeMl)) return A_FEHLER;
     ablaufSchritt = 4;
@@ -393,7 +407,8 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
   sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
-  sauber = sauber && spuelen(mes.spuelNach);
+  sauber = sauber && spuelen(mes.spuelNach, id);
+  if (sauber && zeit.endLeer > 0) { status("%s: Messkammer leersaugen", c.name); sauber = leeren(zeit.endLeer); }
   return sauber ? a : (a == A_OK ? A_OK : A_FEHLER);
 }
 
