@@ -294,6 +294,22 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            // Eigene Fenster für Rückfragen: das von Android schreibt "Auf der Seite file:// steht" darüber
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: android.webkit.JsResult) =
+                frage(message, result, true)
+            override fun onJsAlert(view: WebView, url: String?, message: String?, result: android.webkit.JsResult) =
+                frage(message, result, false)
+            override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?,
+                                    result: android.webkit.JsPromptResult): Boolean {
+                if (isFinishing || isDestroyed) { result.cancel(); return true }
+                val feld = android.widget.EditText(this@MainActivity).apply { setText(defaultValue.orEmpty()); setTextColor(android.graphics.Color.WHITE); selectAll() }
+                dialog().setTitle(message).setView(feld)
+                    .setPositiveButton("OK") { _, _ -> result.confirm(feld.text.toString()) }
+                    .setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }.show()
+                return true
+            }
+
             // Dateiauswahl für Firmware-Update und Import der Einstellungen
             override fun onShowFileChooser(
                 view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams
@@ -1276,6 +1292,17 @@ class MainActivity : Activity() {
             .setNegativeButton("Schließen", null).show()
     }
 
+    private fun frage(message: String?, result: android.webkit.JsResult, mitAbbrechen: Boolean): Boolean {
+        if (isFinishing || isDestroyed) { result.cancel(); return true }
+        val (titel, text) = frageTeile(message.orEmpty())
+        val b = dialog().setMessage(text)
+            .setPositiveButton("OK") { _, _ -> result.confirm() }
+            .setOnCancelListener { result.cancel() }
+        if (titel != null) b.setTitle(titel)
+        if (mitAbbrechen) b.setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+        b.show()
+        return true
+    }
     private fun dialog() = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
 
     /** Neues Aquarium anlegen; danach gleich die Geräte auswählen. */
