@@ -1,7 +1,7 @@
 {
- "code": 20,
- "name": "1.3.13",
- "notes": "Reef Analyser: Kalibrierlauf kann mit STOPP beendet werden, gerechnet wird mit den wirklich gefahrenen Schritten. Warnung bei unplausibler Kalibrierung. Messablauf zeigt das Rühren (Firmware 1.14.10, enthalten).",
+ "code": 21,
+ "name": "1.3.14",
+ "notes": "Reef Analyser: Kalibrierungen mit 1,5 Mio. Schritten pro ml (Mini-Pumpen mit Getriebe) werden nicht mehr gesperrt, Geschwindigkeit mit zwei Nachkommastellen (Firmware 1.14.11, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3976321
+ "size": 3976405
 }

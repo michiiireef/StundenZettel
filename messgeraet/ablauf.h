@@ -412,8 +412,8 @@ static bool bereit(uint8_t id) {
     if (p < 0) continue;
     if (!pumpen::dran[p]) return fehler("%s: Pumpe \"%s\" ist noch nicht angeschlossen", c.name, PUMPE[p].name);
     if (!cfg.pumpeKal[p]) return fehler("Pumpe \"%s\" erst kalibrieren", PUMPE[p].name);
-    // weit ausserhalb jeder Schlauchpumpe: die Mengen waeren falsch, das Roehrchen liefe ueber
-    if (!pumpen::dc[p] && (cfg.schritteProMl[p] > 300000 || cfg.schritteProMl[p] < 100)) return fehler("Kalibrierung von \"%s\" unplausibel, bitte neu kalibrieren", PUMPE[p].name);
+    // Mini-Pumpen mit Getriebe brauchen 1,3 bis 1,5 Mio. Schritte/ml, erst weit darueber ist es ein Eingabefehler
+    if (!pumpen::dc[p] && (cfg.schritteProMl[p] > 5000000 || cfg.schritteProMl[p] < 100)) return fehler("Kalibrierung von \"%s\" unplausibel, bitte neu kalibrieren", PUMPE[p].name);
     if (PUMPE[p].reagenz && cfg.rest[p] < FLASCHE_WARN_ML) return fehler("%s fast leer", PUMPE[p].name);
     if (PUMPE[p].reagenz && beh.leer[p]) return fehler("Schlauch von \"%s\" ist leer, erst befuellen", PUMPE[p].name);
   }

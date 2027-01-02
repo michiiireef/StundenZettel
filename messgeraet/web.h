@@ -350,6 +350,7 @@ static void befehl() {
   else if (c == "tempo") {                // w = ml/min (Pumpe muss kalibriert sein)
     float spm = pOk ? cfg.schritteProMl[id] : 0;
     float h = w * spm / 60.0f;
+    if (h > pumpen::HZ_MAX && h < pumpen::HZ_MAX * 1.1f) h = pumpen::HZ_MAX;   // gerundeter Hoechstwert aus der App
     ok = pOk && cfg.pumpeKal[id] && h >= pumpen::HZ_MIN && h <= pumpen::HZ_MAX;
     if (ok) { pumpen::hz[id] = (uint16_t)lroundf(h); nvs.putBytes("hz1", pumpen::hz, sizeof pumpen::hz); }
   }
