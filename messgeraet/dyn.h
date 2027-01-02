@@ -37,7 +37,7 @@ static const Def D[FELDER] = {
   { "offmg",  -500,   500,   0      },
   { "erinn",  0,      365,   7      },
   { "rueck",  0,      3,     RUECKZUG_ML },  // ml, Titrierleitung nach dem Test zurueckziehen; 0 = bleibt voll
-  { "durch",  0,      1,     1      },   // Ruehrer und Lampe laufen vom Leerwert bis zum Farbumschlag durch
+  { "durch",  0,      1,     1      },   // Lampe ab Start der Messung, Ruehrer ab dem Mischen, beide bis zum Farbumschlag
 };
 static float v[FELDER];
 static uint32_t kalZeit[TESTS] = {};       // letzte Kalibrierung je Test, NVS "dynk"

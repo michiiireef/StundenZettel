@@ -437,6 +437,8 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   float platz = max(TEST_ABFALL_ML, max(dyn::v[dyn::LEITUNG], mes.spuelVor * spuelMl) + mes.spuelNach * spuelMl + 2 * ROEHRCHEN_MAX_ML);
   if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
+  const bool durch = dyn::an(dyn::DURCH);
+  if (durch) sensor.dauer(true);                   // Lampe ab Start; so ist sie beim Leerwert auch schon warm
   float vorfuellen = zurueck[c.titrierPumpe] + dyn::v[dyn::VORF];      // 0 = Leitung ist noch voll
   if (!leeren(zeit.vorLeer)) return A_FEHLER;
   if (vorfuellen > 0 && (!dosiere(c.titrierPumpe, vorfuellen) || !leeren(zeit.vorLeer))) return A_FEHLER;
@@ -456,7 +458,6 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     if (!dosiere(P_PROBE, mes.probeMl)) return A_FEHLER;
     ablaufSchritt = 4;
     if (!schnell && !stabil(id, "Probe ruht", dyn::v[dyn::A_S], dyn::v[dyn::A_SW], dyn::an(dyn::A_DYN), false)) return A_FEHLER;
-    const bool durch = dyn::an(dyn::DURCH);
     if (durch) { ruehrDurch = true; ruehrer(true); }   // ab hier laeuft er bis zum Ende von lauf()
     if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, mes.t[id].pufferMl)) return A_FEHLER;
     if (!ruehren(c.pufferPumpe >= 0 ? mes.pufferRuehrMs : mes.mischMs)) return A_FEHLER;
@@ -466,8 +467,6 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     // Leerwert NACH dem Puffer: Mg(OH)2-Truebung beim Ca-Test ist damit enthalten
     Licht leer; ablaufSchritt = 5;
     if (!sensor.autoGain(id)) { fehler("%s: zu wenig Licht am Sensor (LED/Position/Truebung?)", c.name); return A_FEHLER; }
-    // Lampe an lassen: erst warm werden lassen, damit Leerwert und Farbwerte gleich entstehen
-    if (durch) { sensor.dauer(true); if (!warte(3000)) return A_FEHLER; }
     if (!sensor.messe(leer, id)) { fehler("%s: Leerwert fehlgeschlagen", c.name); return A_FEHLER; }
 
     { Sperre s; kurven[id].start(sensor.typ(), jetzt()); }
