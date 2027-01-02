@@ -1,7 +1,7 @@
 {
- "code": 31,
- "name": "1.3.24",
- "notes": "Reef Analyser: Einstellungen lassen sich auch speichern, während eine Pumpe oder Messung läuft (Firmware 1.14.21, enthalten). Lampe leuchtet ab Start der Messung.",
+ "code": 32,
+ "name": "1.3.25",
+ "notes": "Reef Analyser: Klappt eine Messung nicht, steht der Grund sofort oben im Messablauf.",
  "apk": "Frostfutter-App.apk",
- "size": 3992985
+ "size": 3993089
 }
