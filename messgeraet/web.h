@@ -6,8 +6,22 @@
 #include "leds.h"
 #include "ph.h"
 #include "waechter.h"
+#include <lwip/sockets.h>
 
 static WebServer web(80);
+
+// Ein Stueck der Antwort senden. Ist das Handy mitten im Abruf weg (Display aus, Funkloch), wartet der WebServer sonst
+// bei JEDEM Stueck bis zu 30 s und loop() steht minutenlang: Geraet nicht erreichbar. Deshalb hoechstens 3 s, dann trennen.
+static void stueck(String &j) {
+  auto &k = web.client();
+  int fd = k.fd();
+  if (fd >= 0) {
+    fd_set w; FD_ZERO(&w); FD_SET(fd, &w);
+    struct timeval t = { 3, 0 };
+    if (select(fd + 1, nullptr, &w, nullptr, &t) <= 0) k.stop();      // danach kehrt jedes Senden sofort zurueck
+  }
+  web.sendContent(j); j = "";
+}
 
 static const char SEITE[] PROGMEM = R"HTML(<!doctype html><html lang=de><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#020d16"><title>KH Ca Mg</title><style>
@@ -165,7 +179,7 @@ static void sendeStatus() {
   web.setContentLength(CONTENT_LENGTH_UNKNOWN);
   web.send(200, "application/json", "");
   // Zum Senden die Sperre kurz freigeben: haengt das WLAN, wuerde sonst die laufende Messung mit warten
-  auto fl = [&] { if (j.length() > 1300) { xSemaphoreGive(mtx); web.sendContent(j); j = ""; xSemaphoreTake(mtx, portMAX_DELAY); } };
+  auto fl = [&] { if (j.length() > 1300) { xSemaphoreGive(mtx); stueck(j); xSemaphoreTake(mtx, portMAX_DELAY); } };
   char b[400];
   { Sperre s;                              // nur beim Zusammenbauen sperren
   // status_/fehler_ enthalten nur eigene Texte; Anfuehrungszeichen trotzdem maskieren
@@ -264,7 +278,7 @@ static void sendeStatus() {
   }
   j += "]}";
   }
-  web.sendContent(j);
+  stueck(j);
   web.sendContent("");
 }
 
@@ -606,10 +620,10 @@ static void sendeKurve() {
     int m = snprintf(b, sizeof b, "%s[%.1f,%.3f,%.4f", i ? "," : "", x.zeit / 10.0f, x.ml / 1000.0f, x.r / 10000.0f);
     for (int c = 0; c < nk; c++) m += snprintf(b + m, sizeof b - m, ",%u", x.k[c]);
     j += b; j += ']';
-    if (j.length() > 1200) { web.sendContent(j); j = ""; }
+    if (j.length() > 1200) { stueck(j); if (!web.client().connected()) return; }
   }
   j += "]}";
-  web.sendContent(j);
+  stueck(j);
   web.sendContent("");
 }
 
