@@ -306,8 +306,8 @@ static void befehl() {
   }
   if (beschaeftigt) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
 
-  if (pOk && (c == "kallauf" || c == "mansek" || c == "manuell" || c == "testml" || c == "entlueften" || c == "wechsel" || c == "schlauch" || c == "einmessen")) {
-    bool ohneKal = c == "kallauf" || c == "mansek";  // gleich sagen, was fehlt, statt "ok"
+  if (pOk && (c == "kallauf" || c == "mansek" || c == "dauer" || c == "manuell" || c == "testml" || c == "entlueften" || c == "wechsel" || c == "schlauch" || c == "einmessen")) {
+    bool ohneKal = c == "kallauf" || c == "mansek" || c == "dauer";  // gleich sagen, was fehlt, statt "ok"
     const char *t = !pumpen::dran[id] ? "Diese Pumpe ist ausgeschaltet. Erst bei ihr \"Pumpe angeschlossen\" einschalten."
       : pumpen::enPin(id) < 0 ? "Diese Pumpe hat keinen Port. Erst einen waehlen."
       : !ohneKal && !cfg.pumpeKal[id] ? "Diese Pumpe ist noch nicht kalibriert. Zum Testen geht die manuelle Steuerung nach Sekunden." : nullptr;
@@ -323,10 +323,10 @@ static void befehl() {
   else if (c == "leeren")     ok = beauftrage(B_LEEREN);
   else if (c == "sensor")     ok = beauftrage(B_SENSOR);
   else if (c == "entlueften") ok = pOk && id != P_ABWASSER && beauftrage(B_ENTLUEFTEN, id);
-  else if (c == "kallauf")    ok = pOk && w >= 100 && w <= 500000 && beauftrage(B_PUMPE_KAL, id, (uint32_t)w);
+  else if (c == "kallauf")    ok = pOk && w >= 100 && w <= (pumpen::dc[id] ? 600000 : 5000000) && beauftrage(B_PUMPE_KAL, id, (uint32_t)w);
   else if (c == "kalwert") {
     float n = web.arg("n").toFloat();
-    ok = pOk && w > 0.05f && w < 500 && n >= 100;
+    ok = pOk && w > 0.05f && w < 5000 && n >= 100;
     if (ok) { Sperre s; cfg.schritteProMl[id] = n / w; cfg.pumpeKal[id] = true; }
   }
   else if (c == "umkehr" || c == "sanft") {
@@ -366,6 +366,7 @@ static void befehl() {
     int sek = abs((int)w);
     ok = pOk && sek >= 1 && sek <= 120 && beauftrage(B_HANDSEK, id, (uint32_t)sek << 1 | (w < 0));
   }
+  else if (c == "dauer")    ok = pOk && (w == 1 || w == -1) && beauftrage(B_HANDSEK, id, DAUER_MAX_S << 1 | (w < 0));   // bis STOPP
   else if (c == "porttest") ok = id >= 0 && id < pumpen::PORTS && (w == 0 || w == 1) && beauftrage(B_PORT, id, (uint32_t)w);
   else if (c == "rpin") {
     ok = ruehrPinFrei((int)w) && (int)w != leds::c.pin;

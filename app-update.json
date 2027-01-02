@@ -1,7 +1,7 @@
 {
- "code": 17,
- "name": "1.3.10",
- "notes": "Reef Analyser: Fehlermeldungen vollständig lesbar, Warnung wenn „EN umgekehrt“ eingeschaltet ist. Firmware 1.14.7 enthalten: prüft die Motor-Ausgänge selbst.",
+ "code": 18,
+ "name": "1.3.11",
+ "notes": "Reef Analyser, Portverwaltung: Pumpen umbenennen, auswählen welche Pumpe an welchem Ausgang hängt, Dauerlauf bis STOPP, Kalibrieren mit bis zu 5 Mio. Schritten (Firmware 1.14.8, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3971981
+ "size": 3973741
 }

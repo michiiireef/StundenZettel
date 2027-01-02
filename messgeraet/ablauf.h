@@ -527,8 +527,11 @@ static bool einmessen(uint8_t p) {
 }
 
 // Pumpe von Hand laufen lassen, auch unkalibriert
+static const uint32_t DAUER_MAX_S = 1800;     // Dauerlauf: spaetestens nach 30 min ist Schluss
 static void handSekunden(uint8_t id, uint32_t sek, bool rueck) {
-  status("Hand: %s %s, %lu s", PUMPE[id].name, rueck ? "zurueck" : "vor", (unsigned long)sek);
+  bool dauer = sek == DAUER_MAX_S;
+  if (dauer) status("Dauerlauf: %s %s, bis STOPP (hoechstens 30 min)", PUMPE[id].name, rueck ? "zurueck" : "vor");
+  else status("Hand: %s %s, %lu s", PUMPE[id].name, rueck ? "zurueck" : "vor", (unsigned long)sek);
   uint32_t n = sek * pumpen::hzVon(id), gefahren = 0;     // DC-Pumpe: 1 Schritt = 1 ms
   weiter = false;
   // Danach ist unbekannt, wie voll das Roehrchen ist und wo die Fluessigkeit im Schlauch steht
@@ -538,7 +541,8 @@ static void handSekunden(uint8_t id, uint32_t sek, bool rueck) {
   if (PUMPE[id].reagenz && cfg.pumpeKal[id] && !rueck) {
     Sperre s; cfg.rest[id] = max(0.0f, cfg.rest[id] - gefahren / cfg.schritteProMl[id]);
   }
-  if (ok) status("Hand: %s fertig", PUMPE[id].name);
+  if (dauer && abbruch) { { Sperre s; fehler_[0] = 0; } ok = true; }      // STOPP ist hier das normale Ende
+  if (ok) status("%s: %s fertig", dauer ? "Dauerlauf" : "Hand", PUMPE[id].name);
 }
 
 // Ausgang pruefen: 5 s drehen und die Pins zuruecklesen. Ist eine Pumpe zugeordnet, laeuft sie wie bei der
