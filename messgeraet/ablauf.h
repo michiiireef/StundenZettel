@@ -645,11 +645,11 @@ static bool kalibriereTest(uint8_t id, float ref) {
   merkeKal(id);
   return true;
 }
-// KH mit Referenz vergleichen: bis 1,5 dKH Abweichung ueber den Offset, darueber ueber die Saeurekonzentration
+// KH mit Referenz vergleichen: bis 2,5 dKH Abweichung ueber den Offset, darueber ueber die Saeurekonzentration
 static bool smartKal(float wahr, float gemessen) {
   if (!(wahr >= 1 && wahr <= 30) || !(gemessen >= 1 && gemessen <= 30)) return false;
   float neu[dyn::FELDER]; memcpy(neu, dyn::v, sizeof neu);
-  if (fabsf(wahr - gemessen) <= 1.5f) neu[dyn::OFF_KH] += wahr - gemessen;
+  if (fabsf(wahr - gemessen) <= 2.5f) neu[dyn::OFF_KH] += wahr - gemessen;
   else {
     float a = gemessen - neu[dyn::OFF_KH], b = wahr - neu[dyn::OFF_KH];
     if (!(a > 0.1f && b > 0.1f) || b / a < 0.4f || b / a > 2.5f) return false;
