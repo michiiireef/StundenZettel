@@ -20,6 +20,13 @@ inline float farbverhaeltnis(const Licht &leer, const Licht &jetzt) {
   return summe < 0.02f ? NAN : aLang / summe;
 }
 
+// Vorlauf: Die Farbe wandert beim Dosieren langsam mit (mehr Farbstoff, sinkender pH). Ein Umschlag ist es erst,
+// wenn sie sich innerhalb EINER Portion deutlich aendert. 0 = weiter, 1 = Umschlag beginnt, 2 = schon zu weit
+inline int vorlaufUrteil(float r, float vorher, float r0) {
+  float d = fabsf(r - vorher);
+  return d > 0.12f ? 2 : d > 0.06f || fabsf(r - r0) > 0.25f ? 1 : 0;
+}
+
 class Endpunkt {
 public:
   static const int MAXP = 250;

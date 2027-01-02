@@ -480,21 +480,21 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
     if (!verhaeltnis(id, leer, t.ml, r0)) return A_FEHLER;
     if (isnan(r0)) { fehler("%s: keine Indikatorfarbe erkannt", c.name); return A_FEHLER; }
 
-    { Sperre s; kurve.start(r0, mes.t[id].minAenderung); }
     status("%s: Vorlauf %.2f ml", c.name, vorlaufMl); ablaufSchritt = 7;
-    float r = r0, portion = max(vorlaufMl / 6, 0.15f);
+    float r = r0, basis = r0, portion = max(vorlaufMl / 6, 0.15f);
     vorlaufGut = t.ml;
     while (t.ml < vorlaufMl - 0.001f) {           // Portionen, je ein Kurvenpunkt
       if (!titriere(t, min(vorlaufMl, t.ml + portion))) return A_FEHLER;
       if (t.blasen >= BLASEN_MAX) return A_BLASEN;
       if (!verhaeltnis(id, leer, t.ml, r)) return A_FEHLER;
       if (isnan(r)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
-      float d = fabsf(r - r0);
-      if (d > 0.10f) return A_UEBERFAHREN;         // zwischen zwei Portionen umgeschlagen: zu grob fuer ein Ergebnis
-      if (d > 0.04f) break;                        // Umschlag beginnt frueher als erwartet: gleich mit Feinschritten weiter
-      vorlaufGut = t.ml;
+      int u = vorlaufUrteil(r, basis, r0);
+      if (u == 2) return A_UEBERFAHREN;         // zwischen zwei Portionen umgeschlagen: zu grob fuer ein Ergebnis
+      if (u == 1) break;                           // Umschlag beginnt frueher als erwartet: gleich mit Feinschritten weiter
+      vorlaufGut = t.ml; basis = r;
     }
-    { Sperre s; kurve.punkt(t.ml, r); }
+    r0 = basis;                                    // der Umschlag zaehlt ab hier, langsames Wandern davor nicht
+    { Sperre s; kurve.start(r0, mes.t[id].minAenderung); kurve.punkt(t.ml, r); }
     ablaufSchritt = 8; int pruefungen = 0;
     while (true) {
       // grosse Schritte bis der Umschlag beginnt, dann kleine

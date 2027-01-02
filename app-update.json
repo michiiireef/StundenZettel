@@ -1,7 +1,7 @@
 {
- "code": 33,
- "name": "1.3.26",
- "notes": "Reef Analyser: Schlägt die Farbe früher um als erwartet, misst das Gerät jetzt fein weiter, statt abzubrechen. Der Grund für eine fehlgeschlagene Messung steht sofort im Messablauf (Firmware 1.14.22, enthalten).",
+ "code": 34,
+ "name": "1.3.27",
+ "notes": "Reef Analyser: KH-Messung bricht nicht mehr ab, wenn sich die Farbe beim Dosieren langsam verändert (Firmware 1.14.23, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3993165
+ "size": 3993161
 }
