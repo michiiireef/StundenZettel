@@ -6,7 +6,7 @@
 
 // --- Name, App und WLAN-Einrichtung ------------------------------------------
 //     Einrichten: Frostfutter-App (Bluetooth) oder das Setup-WLAN des Geraets.
-#define FW_VERSION      "1.14.12"
+#define FW_VERSION      "1.14.13"
 #define GERAET_NAME     "KH-Tester"       // + 4 Zeichen, z.B. KH-Tester-1A2B
 #define GERAET_TYP      "messgeraet"      // nur a-z; wird beim WLAN-Update geprueft
 #define HOSTNAME        "messgeraet"      // -> http://messgeraet.local
@@ -80,6 +80,7 @@ static const PumpeCfg PUMPE[PUMPEN] = {         // Mikroschritte der Treiber: 1/
 #define TEST_ABFALL_ML   65.0f   // so viel Platz muss vor jedem Test im Abfall frei sein
 #define SCHLAUCH_ML      0.25f   // Flasche bis Schlauchende, solange nicht eingemessen
 #define EINMESS_MAX_ML   5.0f
+#define EINMESS_LEITUNG_ML 50.0f  // Probenleitung vom Becken
 #define FLASCHE_WARN_ML  12.0f   // darunter wird keine Messung mehr gestartet
 
 // --- Titrierleitung ----------------------------------------------------------

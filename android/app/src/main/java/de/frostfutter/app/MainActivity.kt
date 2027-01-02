@@ -789,13 +789,15 @@ class MainActivity : Activity() {
             fun meterCmd(url: String, cmd: String, id: Int, w: String, extra: String) {
                 val ok = setOf("alle", "test", "stopp", "weiter", "leeren", "abfallleer", "beckennull", "wechsel", "einmessen", "schlauch",
                     "dran", "umkehr", "sanft", "kallauf", "kalwert", "entlueften", "ref", "max", "intervall", "warn", "abfallmax",
-                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "tausch", "testml", "manuell", "mess", "messreset", "plan",
+                    "sensor", "wlan", "voll", "groesse", "tempo", "enpol", "port", "tausch", "testml", "manuell", "mess", "messreset", "plan", "dyn", "smartkal", "rezept",
                     "ledpin", "ledn", "ledhell", "ledan", "ledpanel", "ledfarbe", "ledtest", "ledbereich",
                     "ruehrer", "rtempo", "rpin", "rfreq", "mansek", "dauer", "porttest")
                 if (!url.startsWith("http") || cmd !in ok) return
                 meterIo.execute {
                     val form = linkedMapOf("cmd" to cmd, "id" to id.toString(), "w" to w)
-                    runCatching { val e = org.json.JSONObject(extra); for (k in listOf("ssid", "pass", "n", "smin", "smax", "vorlauf", "umschlag", "puffer", "indikator", "probe", "spuelv", "spueln", "spuelkh", "spuelcm", "nachlauf", "vorleer", "endleer", "spuelr", "misch", "ruhe", "pruehr")) if (e.has(k)) form[k] = e.optString(k) }
+                    runCatching { val e = org.json.JSONObject(extra); for (k in listOf("ssid", "pass", "n", "smin", "smax", "vorlauf", "umschlag", "puffer", "indikator", "probe", "spuelv", "spueln", "spuelkh", "spuelcm", "nachlauf", "vorleer", "endleer", "spuelr", "misch", "ruhe", "pruehr", "text",
+                        "wmax", "expo", "adan", "adsw", "adf", "as", "asw", "adyn", "bs", "bsw", "bdyn", "pruef", "tol", "vorf", "rest", "schnell",
+                        "schutz", "schutzml", "schutzab", "leitung", "molkh", "moledta", "offkh", "offca", "offmg", "erinn")) if (e.has(k)) form[k] = e.optString(k) }
                     val (code, txt) = Net.postForm(url, "/api/befehl", form, 8000)
                     jsCall("meterCmdDone", org.json.JSONObject().put("url", url).put("cmd", cmd).put("ok", code == 200).put("msg", txt.take(200)).toString())
                     val s = Net.meter(url, 5000)

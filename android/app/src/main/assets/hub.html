@@ -321,6 +321,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .mwf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:2px 0 10px}.mwf label{display:block;font-size:13px;min-width:0}.mwf .e{display:flex;align-items:center;gap:6px;margin-top:4px}.mwf .e input,.mwf .e select{min-width:0}.mwf .e input{flex:1;width:60px}.mwf .e select{flex:none;width:auto;max-width:92px;padding-left:6px;padding-right:4px;font-size:13px}.mwf .e span{font-size:13px;opacity:.8;white-space:nowrap}
 .mwt label{flex:none}.mwt input{flex:1;min-width:0;width:auto}.mwl{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}.mwl:first-child{border-top:0}.mwl small{opacity:.75;display:block}.mwl b{white-space:nowrap}
 .mwi{border-top:1px solid rgba(255,255,255,.12);padding:9px 0}.mwi.q{border-left:3px solid #ffb340;padding-left:9px}.mwi.off{opacity:.4}.mwi .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}.mwi .e{display:flex;gap:6px;margin-top:5px}.mwi .e input{flex:1;min-width:0;width:60px}.mwi .e select{width:auto;flex:none}.mwi button{flex:none}
+.mgdet summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between}
+.mgdet summary::-webkit-details-marker{display:none}
+.mgdet summary::after{content:'⌄';color:var(--mut)}
+.mgdet[open] summary::after{transform:rotate(180deg)}
 </style></head><body>
 <div id="bgimg" style="display:none"><div></div><div></div></div>
 <div id="sea"><i class="bub" style="left:6%;width:8px;height:8px;animation-duration:14s;animation-delay:0s"></i><i class="bub" style="left:14%;width:5px;height:5px;animation-duration:11s;animation-delay:4s"></i><i class="bub" style="left:27%;width:10px;height:10px;animation-duration:17s;animation-delay:2s"></i><i class="bub" style="left:41%;width:6px;height:6px;animation-duration:13s;animation-delay:7s"></i><i class="bub" style="left:58%;width:12px;height:12px;animation-duration:19s;animation-delay:1s"></i><i class="bub" style="left:66%;width:5px;height:5px;animation-duration:12s;animation-delay:9s"></i><i class="bub" style="left:78%;width:9px;height:9px;animation-duration:16s;animation-delay:3s"></i><i class="bub" style="left:88%;width:6px;height:6px;animation-duration:14s;animation-delay:6s"></i><i class="bub" style="left:94%;width:11px;height:11px;animation-duration:20s;animation-delay:10s"></i></div>
@@ -575,9 +579,10 @@ main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   <div class="row"><label>Mischen nach jeder Dosis</label><div class="in"><input id="mMmisch" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
   <div class="row"><label>Beruhigen vor dem Messen</label><div class="in"><input id="mMruhe" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
   <div class="row"><label>Rühren nach dem Puffer</label><div class="in"><input id="mMpruehr" class="mgf" inputmode="decimal"><span class="unit">s</span></div></div>
-  <div class="btns"><button class="b p" onclick="mgMeAll()">Speichern</button><button class="b" onclick="confirm('Alle Messeinstellungen auf Standard zurücksetzen? Zeitpläne bleiben.')&&mgCmd('messreset')">Standardwerte</button></div>
+  <div class="btns"><button class="b p" onclick="mgMeAll()">Speichern</button><button class="b" onclick="confirm('Alle Messeinstellungen auf Standard zurücksetzen? Zeitpläne, Probenleitung, Konzentrationen und Offsets bleiben.')&&mgCmd('messreset')">Standardwerte</button></div>
   <div class="mut" id="mMv" style="margin-top:8px"></div>
  </div>
+ <div id="mDy"></div>
 </div>
 <div class="mgp" data-p="man">
 <div class="card">
@@ -1231,7 +1236,7 @@ function mgDraw(){const d=dev(mU)||{},s=M,nm=d.name||'Messgerät';$('#mTitle').t
  if(mTab!='beh'||!document.activeElement||!document.activeElement.id.startsWith('mG'))$('#mCont').innerHTML=ch||'<div class="mut">Keine Reagenzpumpe angeschlossen.</div>';
  if(s.abfallMax>0){const a=s.abfall/s.abfallMax*100,v=s.abfall+(+s.testAbfall||0)>s.abfallMax,w=100-a<warn;if(v||w)W.push('Abfall '+(v?'voll':'fast voll'));
   $('#mAbf').innerHTML=mgBar('Abfall',`${fmtN(s.abfall,0)} von ${fmtN(s.abfallMax,0)} ml`,a,v?'x':w?'w':'')}
- $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.join(' · ');
+ $('#mBw').textContent=fmtN((+s.becken||0)/1000,2)+' Liter';$('#mWarn').textContent=W.concat(mgDyW(s)).join(' · ');
  // Pumpen
  $('#mPl').innerHTML=P.map((p,i)=>`<button class="mgpl${i==mPI?' on':''}" onclick="mPI=${i};mgDraw()"><b>${escH(p.name)}${PO.length?`<small class="mut" style="display:block;font-weight:400">${escH(pn(p))}</small>`:''}</b><span>${!p.da?'nicht angeschlossen':(p.kal?(p.mlmin!=null?mgMm(p.mlmin)+' ml/min':'kalibriert'):'<em>nicht kalibriert</em>')+(p.dc?' · DC-Pumpe':'')+(p.inv?' · invertiert':'')}</span></button>`).join('');
  {const kf=mgKonf(),e=$('#mPkf');e.style.display=kf.length?'':'none';const h=kf.length?'<h2>Namen und Zuordnung passen nicht zusammen</h2>'+(mgT9()?'':'<div style="color:var(--warn)">Installiere zuerst die Firmware 1.14.9, dann bleibt die Kalibrierung beim Ändern erhalten.</div>')+kf.map(x=>`<div style="margin:10px 0"><div class="mut">Die Pumpe an <b>${escH(mgPortN(x[0]))}</b> heißt „${escH(P[x[0]].name)}“, beim Messen wird sie aber als „${escH(mgOrig(x[0]))}“ benutzt.</div><div class="btns"><button class="b p" onclick="mgAufgabe(${x[0]},${x[1]})">An ${escH(mgPortN(x[0]))} hängt wirklich: ${escH(mgOrig(x[1]))}</button></div><div class="btns"><button class="b" onclick="mgPnWeg(${x[0]})">Nein, Namen zurücksetzen</button></div></div>`).join(''):'';if(e.dataset.o!=h){e.dataset.o=h;e.innerHTML=h}
@@ -1283,15 +1288,54 @@ function mgMe(s){const c=$('#mMeC');if(!s.mess){c.style.display='none';return}c.
  $('#mMpR').style.display=t.hatPuffer?'':'none';$('#mMiR').style.display=t.hatIndikator?'':'none';
  $('#mMx').textContent=`Max. Titriermenge ${fmtN(t.mlMax,2)} ml (Optionen → Tests kalibrieren). Sind min. und max. gleich, titriert das Gerät in gleichen Schritten.`;
  ['probe','spuelv','spueln','misch','ruhe','pruehr'].concat(m.spuelkh!=null?MGZ:[]).forEach(k=>mgSet('#mM'+k,mgZ(m[k])));$('#mMzeit').style.display=m.spuelkh!=null?'':'none';
- $('#mMdau').textContent=mgPumpT(s);
+ $('#mMdau').textContent=mgPumpT(s);mgDy(s);
  const sum=m.t.map((x,i)=>N3[i]+' '+fmtN(x.smin,3)+'–'+fmtN(x.smax,3)+' ml').join(' · ');$('#mMv').textContent='Feinschritte: '+sum}
 function mgMeSave(){const x={};['smin','smax','vorlauf','umschlag','puffer','indikator'].forEach(k=>{const e=$('#mM'+k);if(e.closest('.row').style.display!='none')x[k]=String(e.value).replace(',','.')});
  const a=parseFloat(x.smin),b=parseFloat(x.smax);if(!(a>0&&b>0)){toast('Feinschritte eintragen');return}if(a>b){toast('Min. darf nicht größer als max. sein');return}
  mgCmd('mess',mMeT,0,x);mgClean('#mMeC .mgf')}
 // Reine Pumpzeit einer KH-Messung aus Menge und eingestelltem Tempo
+// ---- Erweiterte Messeinstellungen (ab Firmware 1.14.13). Zeile: [Schlüssel, Name, Hinweis, Einheit]; 'x' = Schalter
+const MDY=[
+['tit','Dynamische Titration','Die Dosis geht von „Feinschritt max.“ auf „min.“ zurück, je näher der Farbumschlag kommt. Genauso steigt die Wartezeit von min. auf max. Beide Feinschritte und die Wartezeit min. („Beruhigen vor dem Messen“) stehen oben.',
+ [['wmax','Wartezeit max.','nahe am Umschlag, 0 = immer wie min.','s'],['expo','Intensität (Exponent)','höher = früher vorsichtig, 0,5–6',''],['adan','Adaptive Schritt-Stabilisierung','wartet nach jeder Dosis, bis der Farbwert ruhig ist','x'],['adsw','Schwelle','Änderung des Farbwerts pro Sekunde','Δ/s'],['adf','Faktor','höchstens das x-Fache der Wartezeit','×']]],
+['abl','Messablauf-Parameter','Die 2-Phasen-Stabilisierung läuft vor der Titration: erst ruhen (3a), dann mischen (3b). Mit „Dyn“ geht es früher weiter, sobald das Licht am Sensor ruhig ist. Bei 0 s ist die Phase aus.',
+ [['as','3a Ruhezeit','0–600','s'],['asw','3a Schwelle','Lichtänderung pro Sekunde',''],['adyn','3a Dyn','','x'],['bs','3b Mischzeit','0–600','s'],['bsw','3b Schwelle','Lichtänderung pro Sekunde',''],['bdyn','3b Dyn','','x'],
+  ['pruef','Endpunkt-Prüfzeit','rührt nach und misst noch einmal, 0 = aus','s'],['tol','Endpunkt-Toleranz','kippt die Farbe weiter zurück, wird weiter titriert',''],['vorf','Spülung Säure / EDTA','drückt vor der Messung Luft aus der Leitung, 0–3','ml'],['rest','Restwasser im Röhrchen','bleibt nach dem Abpumpen stehen und wird zur Probe gerechnet, 0–3. Danach KH neu kalibrieren','ml'],
+  ['schnell','Schnell-Messmodus (Debug)','ohne Spülen, Stabilisierung und Endpunkt-Prüfung. Nur zum Testen, Werte sind ungenau','x'],
+  ['schutz','Schutzbefüllung','füllt das Röhrchen nach der Messung mit Beckenwasser. Dann ist es nicht leer','x'],['schutzml','Volumen Schutzbefüllung','2–13','ml'],['schutzab','Danach abpumpen','','x']]],
+['lei','Schlauch-Konfiguration','Volumen der Probenleitung vom Becken zum Röhrchen. So viel altes Wasser läuft vor der Probe durch. Die Spülgänge vorher zählen mit. 0 = nur die Spülgänge.',
+ [['leitung','Spül-Volumen','Becken → Röhrchen, 0–100','ml']]],
+['kor','Kalibrierung und Korrektur','Der Offset wird zum fertigen Messwert addiert. Die Konzentration steht auf der Flasche oder kommt aus der Kalibrierung.',
+ [['molkh','Säure-Konzentration (KH)','z.B. 0,01','mol/l'],['moledta','EDTA-Konzentration (Ca, Mg)','z.B. 0,05','mol/l'],['offkh','KH-Offset','','dKH'],['offca','Ca-Offset','','mg/l'],['offmg','Mg-Offset','','mg/l'],['erinn','Ans Kalibrieren erinnern','alle x Tage, 0 = aus','Tage']]]];
+const mDv=v=>String(v).replace('.',',');
+function mgDyB(){const box=$('#mDy');if(box.children.length)return;
+ const f=x=>x[3]=='x'?`<div class="row"><label for="mD${x[0]}">${x[1]}${x[2]?`<small class="mut" style="display:block">${x[2]}</small>`:''}</label><input type="checkbox" id="mD${x[0]}" onchange="mgCmd('dyn',0,0,{${x[0]}:+this.checked})"></div>`
+  :`<div class="row"><label for="mD${x[0]}">${x[1]}${x[2]?`<small class="mut" style="display:block">${x[2]}</small>`:''}<small id="mDs${x[0]}" style="display:block"></small></label><div class="in"><input id="mD${x[0]}" class="mgf" inputmode="${x[0].startsWith('off')?'text':'decimal'}"><span class="unit">${x[3]}</span></div></div>`;
+ const ex={lei:`<h3>Schlauch-Einmess-Assistent</h3><div class="mut">Die Probenpumpe drückt die Leitung zuerst leer (ins Becken). Danach pumpt sie, bis du siehst, dass Wasser im Röhrchen ankommt. Tippe jeweils sofort auf den Knopf und bleib die ganze Zeit dabei.</div><div class="btns"><button class="b" id="mDyE" onclick="mgEinL()">Einmessen starten</button></div><button class="b p" id="mDyW" style="display:none;width:100%;margin-top:10px" onclick="mgCmd('weiter',M&&M.warteNr)"></button><div class="mut" id="mDyS"></div>`,
+ kor:`<h3>KH-Kalibrierung (Referenz-Vergleich)</h3><div class="mut">Kleine Abweichungen bis 1,5 dKH korrigieren den Offset, größere die Säure-Konzentration.</div><div class="row"><label for="mDw">Wahrer KH (Referenz)</label><div class="in"><input id="mDw" inputmode="decimal"><span class="unit">dKH</span></div></div><div class="row"><label for="mDg">Gemessener KH</label><div class="in"><input id="mDg" class="mgf" inputmode="decimal"><span class="unit">dKH</span></div></div><div class="btns"><button class="b p" onclick="mgSmart()">Berechnen und speichern</button></div><div class="mut" id="mDk"></div>
+ <h3>Meine Rezeptur (Notiz)</h3><textarea id="mDr" class="mgf" rows="3" maxlength="200" placeholder="z.B. Hersteller, Konzentration, angesetzt am …" style="width:100%;box-sizing:border-box;background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;font:inherit"></textarea><div class="btns"><button class="b" onclick="mgCmd('rezept',0,0,{text:$('#mDr').value});mgClean('#mDr')">Rezeptur merken</button></div>
+ <h3>Säure-Mischrechner</h3><div class="row"><label for="mX1">Vorhandene Lösung</label><div class="in"><input id="mX1" inputmode="decimal" oninput="mgMix()"><span class="unit">mol/l</span></div></div><div class="row"><label for="mX2">Gewünscht</label><div class="in"><input id="mX2" inputmode="decimal" value="0,01" oninput="mgMix()"><span class="unit">mol/l</span></div></div><div class="row"><label for="mX3">Fertige Menge</label><div class="in"><input id="mX3" inputmode="decimal" value="1000" oninput="mgMix()"><span class="unit">ml</span></div></div><div class="mut" id="mXo">Konzentration der vorhandenen Lösung eintragen. Salzsäure 30 % hat etwa 9,5 mol/l, 37 % etwa 12 mol/l.</div>`};
+ box.innerHTML=MDY.map(g=>`<details class="card mgdet"><summary>${g[1]}</summary><div class="mut" style="margin:8px 0">${g[2]}</div>${g[3].map(f).join('')}<div class="btns"><button class="b p" onclick="mgDyS('${g[0]}')">Speichern</button></div>${ex[g[0]]||''}</details>`).join('');}
+function mgDy(s){const box=$('#mDy');box.style.display=s.dyn?'':'none';if(!s.dyn)return;mgDyB();
+ MDY.forEach(g=>g[3].forEach(x=>{const d=s.dyn[x[0]],e=$('#mD'+x[0]);if(!d)return;if(x[3]=='x'){if(document.activeElement!==e)e.checked=!!d[0];return}mgSet('#mD'+x[0],mDv(d[0]));
+  const a=Math.abs(d[0]-d[1])>1e-6,t=$('#mDs'+x[0]);t.textContent='Standard: '+mDv(d[1])+(x[3]?' '+x[3]:'')+(a?' · angepasst':'');t.style.color=a?'var(--warn)':'var(--mut)'}));
+ const k=s.tests&&s.tests[0];if(k&&k.ok)mgSet('#mDg',mDv((+k.wert).toFixed(2)));mgSet('#mDr',s.rezept||'');
+ $('#mDk').textContent='Zuletzt kalibriert: '+['KH','Ca','Mg'].map((n,i)=>n+' '+(s.kalZeit&&s.kalZeit[i]?agoTxt(s.kalZeit[i]):'noch nie')).join(' · ');
+ const w=$('#mDyW');w.style.display=s.warten?'':'none';w.textContent=s.warten||'';$('#mDyE').disabled=!!s.laeuft;$('#mDyS').textContent=s.laeuft?s.status||'':(s.fehler?'Fehler: '+s.fehler:'')}
+function mgDyS(g){const x={};for(const f of MDY.find(q=>q[0]==g)[3]){if(f[3]=='x')continue;const v=mgNum('#mD'+f[0]).trim();if(!/^-?\d+(\.\d+)?$/.test(v)){toast(f[1]+': Zahl eintragen');return}x[f[0]]=v}
+ mgCmd('dyn',0,0,x);MDY.find(q=>q[0]==g)[3].forEach(f=>mgClean('#mD'+f[0]))}
+function mgEinL(){if(confirm('Probenleitung einmessen?\n\nDie Abwasserpumpe leert zuerst das Röhrchen, dann läuft die Probenpumpe rückwärts und danach vorwärts. Das Gerät erkennt nicht selbst, wann Wasser ankommt: Bleib dabei und tippe sofort.'))mgCmd('einmessen',0,0)}
+function mgSmart(){const a=parseFloat(mgNum('#mDw')),b=parseFloat(mgNum('#mDg'));if(!(a>=1&&b>=1)){toast('Wahren und gemessenen KH eintragen');return}
+ if(!confirm('Wahrer KH '+fmtN(a,2)+', gemessen '+fmtN(b,2)+'.\n\n'+(Math.abs(a-b)<=1.5?'Der KH-Offset ändert sich um '+fmtN(a-b,2)+' dKH.':'Die Abweichung ist groß: Die Säure-Konzentration wird angepasst.')+'\n\nSpeichern?'))return;mgCmd('smartkal',0,a,{n:b});$('#mDw').value='';mgClean('#mDg')}
+function mgMix(){const c=parseFloat(mgNum('#mX1')),z=parseFloat(mgNum('#mX2')),v=parseFloat(mgNum('#mX3')),o=$('#mXo');
+ if(!(c>0&&z>0&&v>0)){o.textContent='Alle drei Werte eintragen. Salzsäure 30 % hat etwa 9,5 mol/l, 37 % etwa 12 mol/l.';return}if(z>c){o.textContent='Geht nicht: Die vorhandene Lösung ist schwächer als gewünscht.';return}
+ const a=v*z/c;o.innerHTML='<b>'+fmtN(a,2)+' ml</b> vorhandene Lösung + <b>'+fmtN(v-a,1)+' ml</b> Osmosewasser.<br>Immer zuerst das Wasser, dann die Säure hinein. Handschuhe und Schutzbrille tragen. Beim Verdünnen wird auch der Farbstoff schwächer: den Indikator dann nachdosieren.'}
+// Hinweise für die Messung: Debug-Modus an, Kalibrierung überfällig
+function mgDyW(s){const W=[];if(!s.dyn)return W;if(s.dyn.schnell&&s.dyn.schnell[0]>.5)W.push('Schnell-Messmodus (Debug) ist an: Werte sind ungenau');
+ const t=s.dyn.erinn?s.dyn.erinn[0]:0;if(t>0&&s.kalZeit)[0,1,2].forEach(i=>{const k=s.kalZeit[i];if(k&&Date.now()/1000-k>t*86400)W.push(N3[i]+'-Kalibrierung fällig ('+agoTxt(k)+')')});return W}
 const MGZ=['spuelkh','spuelcm','nachlauf','vorleer','endleer','spuelr'];
 function mgPumpT(s){const P=s.pumpen||[],m=s.mess,a=P[0],b=P[1];if(!a||!b||!a.kal||!b.kal||a.dc||b.dc||!(a.mlmin>0&&b.mlmin>0))return '';
- const f=1+(m.nachlauf!=null?+m.nachlauf:50)/100,n=(+m.spuelv)+(+m.spueln),sp=n*(m.spuelkh!=null?+m.spuelkh:12),t=(sp+ +m.probe)/a.mlmin+((sp+ +m.probe+1.5)*f+(m.vorleer!=null?2*m.vorleer+ +m.endleer:9*f))/b.mlmin;
+ const f=1+(m.nachlauf!=null?+m.nachlauf:50)/100,n=(+m.spuelv)+(+m.spueln),q=m.spuelkh!=null?+m.spuelkh:12,D=s.dyn||{},sp=n*q+Math.max(0,(D.leitung?D.leitung[0]:0)-m.spuelv*q),t=(sp+ +m.probe)/a.mlmin+((sp+ +m.probe+1.5)*f+(m.vorleer!=null?2*m.vorleer+ +m.endleer:9*f))/b.mlmin;
  return 'Pumpzeit je KH-Messung mit den gespeicherten Werten: etwa '+mgMin(t*60)+' (Probe '+mgMm(a.mlmin)+', Abwasser '+mgMm(b.mlmin)+' ml/min).'}
 function mgSpar(){const p=parseFloat(String($('#mMprobe').value).replace(',','.'))||5;[['spuelv',1],['spueln',1],['spuelkh',Math.min(12,Math.max(8,p+2.5))],['nachlauf',20],['vorleer',2],['endleer',3]].forEach(x=>{const e=$('#mM'+x[0]);e.value=mgZ(x[1]);e.dataset.d='1'});toast('Eingetragen, jetzt „Speichern“ drücken')}
 function mgMeAll(){const x={};['probe','spuelv','spueln','misch','ruhe','pruehr'].concat(M&&M.mess&&M.mess.spuelkh!=null?MGZ:[]).forEach(k=>x[k]=String($('#mM'+k).value).replace(',','.'));mgCmd('mess',9,0,x);mgClean('#mMeC .mgf')}

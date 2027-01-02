@@ -1,7 +1,7 @@
 {
- "code": 22,
- "name": "1.3.15",
- "notes": "Reef Analyser: großer STOPP-Knopf auf jeder Seite, Pumpen bis doppelt so schnell, alle Abpump- und Spülmengen einstellbar, Messkammer wird nach der Messung leergesaugt (Firmware 1.14.12, enthalten).",
+ "code": 23,
+ "name": "1.3.16",
+ "notes": "Reef Analyser: neue Messeinstellungen wie beim ReefManager – dynamische Titration, Stabilisierung, Endpunkt-Prüfung, Schlauch-Konfiguration mit Einmess-Assistent, KH-Kalibrierung, Offsets, Rezeptur und Säure-Mischrechner (Firmware 1.14.13, enthalten).",
  "apk": "Frostfutter-App.apk",
- "size": 3978269
+ "size": 3986813
 }

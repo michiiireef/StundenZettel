@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <time.h>
+#include "dyn.h"
 #include "config.h"
 #include "endpunkt.h"
 #include "kurven.h"
@@ -105,7 +106,8 @@ static ZeitCfg zeit = ZEIT_STANDARD;
 static bool zeitGueltig(const ZeitCfg &z) {
   return z.spuelKh >= 2 && z.spuelKh <= ROEHRCHEN_MAX_ML - 1 && z.spuelCaMg >= 2 && z.spuelCaMg <= ROEHRCHEN_MAX_ML - 1
       && z.abpump >= 1.099f && z.abpump <= 2.001f && z.vorLeer >= 0 && z.vorLeer <= 50 && z.endLeer >= 0 && z.endLeer <= 50
-      && z.spuelRuehrS >= 0 && z.spuelRuehrS <= 30;
+      && z.spuelRuehrS >= 0 && z.spuelRuehrS <= 30
+      && dyn::v[dyn::REST] + max(z.spuelKh, z.spuelCaMg) <= ROEHRCHEN_MAX_ML && dyn::v[dyn::REST] + dyn::v[dyn::SCHUTZ_ML] <= ROEHRCHEN_MAX_ML;
 }
 
 inline void messStandard() {
@@ -116,6 +118,8 @@ inline void messStandard() {
   mes.probeMl = PROBE_ML; mes.spuelVor = SPUELEN_VORHER; mes.spuelNach = SPUELEN_NACHHER;
   mes.mischMs = MISCH_MS; mes.beruhigMs = BERUHIG_MS; mes.pufferRuehrMs = 8000;
 }
+// Platz zum Titrieren: Roehrchen minus Restwasser, Probe, Puffer und Indikator
+static float platzMl(const MessCfg &m, uint8_t i) { return ROEHRCHEN_MAX_ML - dyn::v[dyn::REST] - m.probeMl - m.t[i].pufferMl - m.t[i].indikatorMl; }
 inline bool messGueltig(const MessCfg &m) {
   if (!(m.probeMl >= 2 && m.probeMl <= 8) || m.spuelVor > 5 || m.spuelNach > 5) return false;
   if (m.mischMs < 300 || m.mischMs > 20000 || m.beruhigMs > 10000 || m.pufferRuehrMs < 1000 || m.pufferRuehrMs > 30000) return false;
@@ -124,7 +128,7 @@ inline bool messGueltig(const MessCfg &m) {
     if (!(t.schrittMin >= 0.002f && t.schrittMin <= t.schrittMax && t.schrittMax <= 0.5f)) return false;
     if (!(t.vorlauf >= 0 && t.vorlauf <= 0.95f) || !(t.minAenderung >= 0.03f && t.minAenderung <= 0.6f)) return false;
     if (!(t.pufferMl >= 0 && t.pufferMl <= 2) || !(t.indikatorMl >= 0 && t.indikatorMl <= 1)) return false;
-    if (m.probeMl + t.pufferMl + t.indikatorMl + 0.5f > ROEHRCHEN_MAX_ML) return false;   // Platz zum Titrieren
+    if (platzMl(m, i) < 0.5f) return false;   // Platz zum Titrieren
   }
   return true;
 }
@@ -196,6 +200,11 @@ static void laden() {
   if (nvs.getBytesLength("dc1") == sizeof pumpen::dc) nvs.getBytes("dc1", pumpen::dc, sizeof pumpen::dc);
   pumpen::enHigh = nvs.getBool("enp", false);
   messStandard();
+  dyn::standard(dyn::v);
+  { size_t n = nvs.getBytesLength("dyn1"); if (n && n <= sizeof dyn::v) nvs.getBytes("dyn1", dyn::v, n); }
+  if (!dyn::gueltig(dyn::v)) dyn::standard(dyn::v);
+  if (nvs.getBytesLength("dynk") == sizeof dyn::kalZeit) nvs.getBytes("dynk", dyn::kalZeit, sizeof dyn::kalZeit);
+  nvs.getString("rezept", dyn::rezept, sizeof dyn::rezept);
   if (nvs.getBytesLength("mes1") == sizeof mes) nvs.getBytes("mes1", &mes, sizeof mes);
   if (nvs.getBytesLength("zeit1") == sizeof zeit) nvs.getBytes("zeit1", &zeit, sizeof zeit);
   if (!zeitGueltig(zeit)) zeit = ZEIT_STANDARD;
@@ -261,8 +270,8 @@ static bool dosiere(uint8_t p, float ml) {        // ml < 0 = zurueckziehen
 static bool leeren(float mindestMl = VORLEER_ML) {
   float ml = max(roehrchenMl * zeit.abpump, mindestMl);
   if (!dosiere(P_ABWASSER, ml)) return false;
-  { Sperre s; beh.abfall += roehrchenMl; }
-  roehrchenMl = 0;
+  { Sperre s; beh.abfall += max(0.0f, roehrchenMl - dyn::v[dyn::REST]); }
+  roehrchenMl = dyn::v[dyn::REST];
   return true;
 }
 static bool titrierLeitung(uint8_t p) { return p == P_HCL || p == P_EDTA; }
@@ -325,14 +334,49 @@ static bool titriere(Titration &t, float zielMl) {
   }
   return true;
 }
-// Mischen, beruhigen, messen; der Punkt landet auch in der angezeigten Kurve
-static bool verhaeltnis(uint8_t test, const Licht &leer, float ml, float &r) {
-  if (!ruehren(mes.mischMs) || !warte(mes.beruhigMs)) return false;
+// Mischen, beruhigen, messen; der Punkt landet auch in der angezeigten Kurve. fern = 1 weit vor dem Umschlag, 0 nahe dran
+static bool verhaeltnis(uint8_t test, const Licht &leer, float ml, float &r, float fern = 1) {
+  uint32_t nah = max((uint32_t)mes.beruhigMs, (uint32_t)(dyn::v[dyn::WMAX] * 1000));
+  uint32_t ruhe = nah - (uint32_t)((nah - mes.beruhigMs) * fern);
+  if (!ruehren(mes.mischMs) || !warte(ruhe)) return false;
   Licht l;
   if (!sensor.messe(l, test)) return fehler("Sensorfehler oder Uebersteuerung");
   r = farbverhaeltnis(leer, l);
+  if (dyn::an(dyn::AD_AN) && !isnan(r)) {          // weiter warten, solange der Farbwert noch wandert
+    uint32_t t0 = millis(), tv = t0, mehr = (uint32_t)(max(ruhe, (uint32_t)1000) * (dyn::v[dyn::AD_F] - 1));
+    while (millis() - t0 < mehr) {
+      if (!warte(1000)) return false;
+      float alt = r;
+      if (!sensor.messe(l, test)) return fehler("Sensorfehler oder Uebersteuerung");
+      r = farbverhaeltnis(leer, l);
+      uint32_t n = millis(); float s = (n - tv) / 1000.0f; tv = n;
+      if (isnan(r) || fabsf(r - alt) / s < dyn::v[dyn::AD_SW]) break;
+    }
+  }
   if (!isnan(r)) { Sperre s; kurven[test].punkt(ml, r, sensor.roh); }
   return true;
+}
+
+// Start-Stabilisierung: ruhen (3a) oder ruehren (3b). Mit "Dyn" frueher fertig, sobald das Licht dreimal ruhig war
+static bool stabil(uint8_t test, const char *was, float sek, float schwelle, bool dynamisch, bool mitRuehrer) {
+  if (sek <= 0) return true;
+  status("%s: %s, hoechstens %.0f s", TEST[test].name, was, sek);
+  if (dynamisch && !sensor.autoGain(test)) dynamisch = false;       // dann einfach die volle Zeit
+  if (mitRuehrer) ruehrer(true);
+  uint32_t t0 = millis(), tv = 0, ms = (uint32_t)(sek * 1000); int ruhig = 0; float alt = 0; bool ok = true;
+  while (ok && millis() - t0 < ms) {
+    uint32_t rest = ms - (millis() - t0);
+    ok = warte(min(rest, (uint32_t)2000));
+    Licht l;
+    if (!ok || !dynamisch) continue;
+    if (!sensor.messe(l, test) || l.kurz <= 0) { ruhig = 0; alt = 0; continue; }
+    uint32_t n = millis();
+    if (alt > 0) ruhig = fabsf(l.kurz - alt) / alt / ((n - tv) / 1000.0f) < schwelle ? ruhig + 1 : 0;
+    alt = l.kurz; tv = n;
+    if (ruhig >= 3) break;
+  }
+  if (mitRuehrer) ruehrer(false);
+  return ok;
 }
 
 // ----------------------------------------------------------------- Ein Test ----
@@ -343,19 +387,31 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   Titration t; t.test = id; t.pumpe = c.titrierPumpe;
   float maxMl = cfg.maxMl[id];
 
-  float platz = max(TEST_ABFALL_ML, (mes.spuelVor + mes.spuelNach) * (id == T_KH ? zeit.spuelKh : zeit.spuelCaMg) + ROEHRCHEN_MAX_ML);
+  const bool schnell = dyn::an(dyn::SCHNELL);
+  const float spuelMl = id == T_KH ? zeit.spuelKh : zeit.spuelCaMg;
+  float platz = max(TEST_ABFALL_ML, max(dyn::v[dyn::LEITUNG], mes.spuelVor * spuelMl) + mes.spuelNach * spuelMl + 2 * ROEHRCHEN_MAX_ML);
   if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
-  if (!leeren(zeit.vorLeer) || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + VORFUELL_EXTRA_ML) || !leeren(zeit.vorLeer)) return A_FEHLER;
+  if (!leeren(zeit.vorLeer) || !dosiere(c.titrierPumpe, rueckzug(c.titrierPumpe) + dyn::v[dyn::VORF]) || !leeren(zeit.vorLeer)) return A_FEHLER;
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
-    if (!spuelen(mes.spuelVor, id)) return A_FEHLER;
+    // Altes Wasser aus der Probenleitung holen; was die Spuelgaenge ohnehin foerdern, zaehlt mit
+    for (float alt = schnell ? 0 : dyn::v[dyn::LEITUNG] - mes.spuelVor * spuelMl; alt > 0.05f; ) {
+      float ml = min(alt, spuelMl);
+      status("%s: Probenleitung spuelen, noch %.1f ml", c.name, alt);
+      if (!dosiere(P_PROBE, ml) || !leeren()) return A_FEHLER;
+      alt -= ml;
+    }
+    if (!schnell && !spuelen(mes.spuelVor, id)) return A_FEHLER;
     status("%s: Probe einfuellen", c.name); ablaufSchritt = 3;
     if (!dosiere(P_PROBE, mes.probeMl)) return A_FEHLER;
     ablaufSchritt = 4;
+    if (!schnell && !stabil(id, "Probe ruht", dyn::v[dyn::A_S], dyn::v[dyn::A_SW], dyn::an(dyn::A_DYN), false)) return A_FEHLER;
     if (c.pufferPumpe >= 0 && !dosiere(c.pufferPumpe, mes.t[id].pufferMl)) return A_FEHLER;
-    if (!ruehren(c.pufferPumpe >= 0 ? mes.pufferRuehrMs : mes.mischMs) || !warte(mes.beruhigMs)) return A_FEHLER;
+    if (!ruehren(c.pufferPumpe >= 0 ? mes.pufferRuehrMs : mes.mischMs)) return A_FEHLER;
+    if (!schnell && !stabil(id, "Probe mischen", dyn::v[dyn::B_S], dyn::v[dyn::B_SW], dyn::an(dyn::B_DYN), true)) return A_FEHLER;
+    if (!warte(mes.beruhigMs)) return A_FEHLER;
 
     // Leerwert NACH dem Puffer: Mg(OH)2-Truebung beim Ca-Test ist damit enthalten
     Licht leer; ablaufSchritt = 5;
@@ -380,21 +436,33 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
       if (fabsf(r - r0) > 0.10f) return A_UEBERFAHREN;
     }
     { Sperre s; kurve.punkt(t.ml, r); }
-    ablaufSchritt = 8;
+    ablaufSchritt = 8; int pruefungen = 0;
     while (true) {
       // grosse Schritte bis der Umschlag beginnt, dann kleine
       const MessTest &m = mes.t[id];
-      float ziel = t.ml + (fabsf(r - r0) < m.minAenderung * 0.3f ? m.schrittMax : m.schrittMin);
+      float fern = dyn::fern(fabsf(r - r0) / (m.minAenderung * 0.3f));
+      float ziel = t.ml + m.schrittMin + (m.schrittMax - m.schrittMin) * fern;
       if (ziel > maxMl + 0.001f || kurve.voll()) {
         fehler("%s: kein Farbumschlag bis %.2f ml", c.name, t.ml); return A_FEHLER;
       }
       if (!titriere(t, ziel)) return A_FEHLER;
       if (t.blasen >= BLASEN_MAX) return A_BLASEN;
-      if (!verhaeltnis(id, leer, t.ml, r)) return A_FEHLER;
+      if (!verhaeltnis(id, leer, t.ml, r, fern)) return A_FEHLER;
       if (isnan(r)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
       status("%s: %.2f ml, Farbwert %.3f", c.name, t.ml, r);
       bool fertig;
       { Sperre s; fertig = kurve.punkt(t.ml, r); if (fertig) endMl = kurve.ergebnis(); }
+      // Endpunkt pruefen: kippt die Farbe beim Nachruehren zurueck, war es noch nicht der Endpunkt
+      if (fertig && !schnell && dyn::v[dyn::PRUEF] > 0 && pruefungen < 5) {
+        float r2; pruefungen++;
+        status("%s: Endpunkt pruefen, %.0f s", c.name, dyn::v[dyn::PRUEF]);
+        if (!ruehren((uint32_t)(dyn::v[dyn::PRUEF] * 1000)) || !verhaeltnis(id, leer, t.ml, r2, 0)) return A_FEHLER;
+        if (isnan(r2)) { fehler("%s: Farbsignal verloren", c.name); return A_FEHLER; }
+        if (fabsf(r - r0) - fabsf(r2 - r0) > dyn::v[dyn::TOL]) {
+          fertig = false; r = r2;
+          Sperre s; kurve.r[kurve.n - 1] = r2;
+        }
+      }
       if (fertig) return isnan(endMl) ? A_FEHLER : A_OK;
     }
   };
@@ -407,8 +475,12 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
   sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
-  sauber = sauber && spuelen(mes.spuelNach, id);
-  if (sauber && zeit.endLeer > 0) { status("%s: Messkammer leersaugen", c.name); sauber = leeren(zeit.endLeer); }
+  sauber = sauber && (schnell || spuelen(mes.spuelNach, id));
+  if (sauber && zeit.endLeer > 0 && !schnell) { status("%s: Messkammer leersaugen", c.name); sauber = leeren(zeit.endLeer); }
+  if (sauber && dyn::an(dyn::SCHUTZ)) {
+    status("%s: Schutzbefuellung", c.name);
+    sauber = dosiere(P_PROBE, dyn::v[dyn::SCHUTZ_ML]) && (!dyn::an(dyn::SCHUTZ_AB) || leeren(zeit.endLeer));
+  }
   return sauber ? a : (a == A_OK ? A_OK : A_FEHLER);
 }
 
@@ -462,11 +534,12 @@ static bool messungLauf(uint8_t id) {
   }
   if (a != A_OK) { speichern(); return false; }     // Fehlertext steht schon
 
-  float mmol = mmolProLiter(ml, c.mol, mes.probeMl), wert;
+  float mmol = mmolProLiter(ml, dyn::mol(id), mes.probeMl + dyn::v[dyn::REST]), wert;
   float korr = mmol * cfg.faktor[id];
   if (id == T_KH)      wert = korr * DKH_PRO_MEQ;
   else if (id == T_CA) wert = korr * MG_CA;
   else                 wert = (korr - letzte[T_CA].wert / MG_CA) * MG_MG;
+  wert += dyn::offset(id);
   {
     Sperre s;
     letzte[id] = { wert, ml, mmol, jetzt(), true };
@@ -481,16 +554,44 @@ static bool messungLauf(uint8_t id) {
   return true;
 }
 
+static void merkeKal(uint8_t id) { if (jetzt()) { dyn::kalZeit[id] = jetzt(); nvs.putBytes("dynk", dyn::kalZeit, sizeof dyn::kalZeit); } }
 // Referenzwert (Tropfentest/Referenzloesung) -> Faktor; wirkt auch auf den letzten Wert
 static bool kalibriereTest(uint8_t id, float ref) {
   if (id >= TESTS || !letzte[id].ok || !(ref > 0) || !(letzte[id].mmolRoh > 0)) return false;
+  float ziel = ref; ref -= dyn::offset(id);
+  if (!(ref > 0)) return false;
   Sperre s;
   float soll = id == T_KH ? ref / DKH_PRO_MEQ : id == T_CA ? ref / MG_CA
              : ref / MG_MG + letzte[T_CA].wert / MG_CA;
   float f = soll / letzte[id].mmolRoh;
   if (f < 0.5f || f > 2.0f) return false;           // unplausibel -> erst Fehler suchen
   cfg.faktor[id] = f;
-  letzte[id].wert = ref;
+  letzte[id].wert = ziel;
+  merkeKal(id);
+  return true;
+}
+// KH mit Referenz vergleichen: bis 1,5 dKH Abweichung ueber den Offset, darueber ueber die Saeurekonzentration
+static bool smartKal(float wahr, float gemessen) {
+  if (!(wahr >= 1 && wahr <= 30) || !(gemessen >= 1 && gemessen <= 30)) return false;
+  float neu[dyn::FELDER]; memcpy(neu, dyn::v, sizeof neu);
+  if (fabsf(wahr - gemessen) <= 1.5f) neu[dyn::OFF_KH] += wahr - gemessen;
+  else {
+    float a = gemessen - neu[dyn::OFF_KH], b = wahr - neu[dyn::OFF_KH];
+    if (!(a > 0.1f && b > 0.1f) || b / a < 0.4f || b / a > 2.5f) return false;
+    neu[dyn::MOL_KH] *= b / a;
+  }
+  if (!dyn::gueltig(neu)) return false;
+  {
+    Sperre s;
+    if (letzte[T_KH].ok && fabsf(letzte[T_KH].wert - gemessen) < 0.006f) {   // Messwert von eben mitziehen
+      letzte[T_KH].mmolRoh *= neu[dyn::MOL_KH] / dyn::v[dyn::MOL_KH];
+      letzte[T_KH].wert = wahr;
+    }
+    memcpy(dyn::v, neu, sizeof neu);
+  }
+  nvs.putBytes("dyn1", dyn::v, sizeof dyn::v);
+  nvs.putBytes("erg1", letzte, sizeof letzte);
+  merkeKal(T_KH);
   return true;
 }
 
@@ -542,6 +643,30 @@ static bool einmessen(uint8_t p) {
   if (!leeren() || (titrierLeitung(p) && !dosiere(p, -rueckzug(p)))) return false;
   merkeLeer(p, false);
   status("%s: Schlauch hat %.3f ml", PUMPE[p].name, ml);
+  return true;
+}
+
+// Probenleitung Becken -> Roehrchen messen: leer druecken, dann foerdern, bis Wasser am Roehrchen ankommt
+static bool einmessenLeitung() {
+  uint32_t n = lroundf(EINMESS_LEITUNG_ML * cfg.schritteProMl[P_PROBE]), zurueck = 0, vor = 0;
+  if (!leeren()) return false;
+  status("Probenleitung 1/2: wird ins Becken zurueckgedrueckt");
+  { Frage f("Leitung ist leer"); if (!fahreSchritte(P_PROBE, n, true, &zurueck)) return false; }
+  if (!warte(500)) return false;
+  status("Probenleitung 2/2: beobachten, wann Wasser im Roehrchen ankommt");
+  // Ohne Antippen hoechstens 5 ml mehr als zurueckgedrueckt wurde, damit nichts ueberlaeuft
+  uint32_t grenze = min(n, zurueck + (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE]));
+  roehrchenMl = ROEHRCHEN_MAX_ML;                   // bis zum Leeren unbekannt
+  bool ok;
+  { Frage f("Wasser ist im Roehrchen"); ok = fahreSchritte(P_PROBE, grenze, false, &vor); }
+  if (!ok) return false;
+  if (vor >= grenze) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  float ml = vor / cfg.schritteProMl[P_PROBE];
+  if (ml < 0.1f) return fehler("Probenleitung nicht eingemessen: zu frueh getippt");
+  { Sperre s; dyn::v[dyn::LEITUNG] = ml; }
+  nvs.putBytes("dyn1", dyn::v, sizeof dyn::v);
+  if (!leeren()) return false;
+  status("Probenleitung hat %.1f ml", ml);
   return true;
 }
 
@@ -671,7 +796,7 @@ static void ausfuehren(const Auftrag &a) {
     case B_HANDSEK:   handSekunden(a.id, a.wert >> 1, a.wert & 1); break;
     case B_PORT:      portTest(a.id, a.wert); break;
     case B_WECHSEL:   if (pumpeKlar(a.id)) wechsel(a.id, a.wert); break;
-    case B_EINMESSEN: if (pumpeKlar(a.id)) einmessen(a.id); break;
+    case B_EINMESSEN: if (pumpeKlar(a.id)) { if (a.id == P_PROBE) einmessenLeitung(); else einmessen(a.id); } break;
     case B_MANUELL: {                                 // Handbetrieb, wert = Mikroliter (negativ = rueckwaerts)
       if (!cfg.pumpeKal[a.id]) { fehler("Erst %s kalibrieren", PUMPE[a.id].name); break; }
       float ml = (int32_t)a.wert / 1000.0f;
