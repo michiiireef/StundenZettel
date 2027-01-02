@@ -59,6 +59,7 @@ static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
 static struct { uint16_t ms, prozent; } anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };   // Anlaufstoss, NVS "ranlauf"
 static uint16_t ruehrHz = RUEHR_HZ;          // PWM-Frequenz, eigener NVS-Schluessel "ruehrhz"
 static bool ruehrAn = false;                 // laeuft gerade (kein zweiter Anlaufstoss)
+static float zurueck[PUMPEN];                // so weit sind die Titrierleitungen zurueckgezogen (ml), NVS "rzug"
 static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: aus NVS "rohr", sonst unbekannt = voll
 static volatile bool leert = false, leerOk = false;   // leeren() laeuft; Nutzer meldet "Roehrchen ist schon leer"
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
@@ -221,6 +222,8 @@ static void laden() {
   // "Vor der Messung abpumpen" = 0 heisst: der Nutzer haelt das Roehrchen fuer leer. Nur solange kein Stand gespeichert ist
   if (rohrNeu && zeit.vorLeer <= 0) roehrchenMl = dyn::v[dyn::REST];
   if (!messGueltig(mes)) messStandard();
+  if (nvs.getBytesLength("rzug") == sizeof zurueck) nvs.getBytes("rzug", zurueck, sizeof zurueck);
+  else for (float &z : zurueck) z = max(RUECKZUG_ML, dyn::v[dyn::RUECK]);      // Update von alter Version: hoechstens so weit
   if (nvs.getBytesLength("plan1") == sizeof zp) nvs.getBytes("plan1", &zp, sizeof zp);
   else for (int i = 0; i < TESTS; i++) { zp.h[i] = cfg.intervallH; zp.letzt[i] = cfg.letzterLauf; }   // alte Einstellung uebernehmen
   if (nvs.getBytesLength("his1") == sizeof hist) { nvs.getBytes("his1", hist, sizeof hist); histN = max(0, (int)nvs.getInt("hisN", 0)); }
@@ -230,7 +233,7 @@ static void laden() {
   if (!pumpen::portsGueltig()) pumpen::portsStandard();
   if (nvs.getBytesLength("ruehr1") == sizeof ruehr) nvs.getBytes("ruehr1", &ruehr, sizeof ruehr);
   if (!ruehrPinFrei(ruehr.pin)) ruehr.pin = PIN_RUEHRER;
-  if (ruehr.prozent < 5 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
+  if (ruehr.prozent < 1 || ruehr.prozent > 100) ruehr.prozent = RUEHR_PROZENT;
   if (nvs.getBytesLength("ranlauf") == sizeof anlauf) nvs.getBytes("ranlauf", &anlauf, sizeof anlauf);
   if (anlauf.ms > RUEHR_ANLAUF_MAX_MS || anlauf.prozent < 1 || anlauf.prozent > 100) anlauf = { RUEHR_ANLAUF_MS, RUEHR_ANLAUF_PROZENT };
   ruehrHz = nvs.getUShort("ruehrhz", RUEHR_HZ); if (ruehrHz < RUEHR_HZ_MIN || ruehrHz > RUEHR_HZ_MAX) ruehrHz = RUEHR_HZ;
@@ -301,6 +304,14 @@ static bool titrierLeitung(uint8_t p) { return p == P_HCL || p == P_EDTA; }
 static float schlauchMl(uint8_t p) { return beh.schlauch[p] > 0 ? beh.schlauch[p] : SCHLAUCH_ML; }
 // Rueckzug im Ruhezustand; nie bis in die Flasche, sonst stimmt der Fuellstand nicht
 static float rueckzug(uint8_t p) { return beh.schlauch[p] > 0 ? min(dyn::v[dyn::RUECK], 0.8f * beh.schlauch[p]) : dyn::v[dyn::RUECK]; }
+// So weit ist jede Titrierleitung wirklich zurueckgezogen. Wird der Rueckzug verstellt, fuellt der naechste Test trotzdem
+// die richtige Menge vor; sonst titriert er Luft und zeigt zu hohe Werte. Im Zweifel zu gross: dann fliesst nur etwas mehr durch.
+static void merkeZurueck(uint8_t p, float ml) { zurueck[p] = ml; nvs.putBytes("rzug", zurueck, sizeof zurueck); }
+static bool zieheZurueck(uint8_t p) {        // nur bei voller Leitung aufrufen
+  float ml = rueckzug(p);
+  merkeZurueck(p, ml);
+  return dosiere(p, -ml);
+}
 static void merkeLeer(uint8_t p, bool leer) { { Sperre s; beh.leer[p] = leer; } speichern(); }
 
 static bool schlauchLeeren(uint8_t p) {
@@ -310,7 +321,7 @@ static bool schlauchLeeren(uint8_t p) {
 }
 static bool schlauchFuellen(uint8_t p) {
   if (!leeren() || !dosiere(p, schlauchMl(p) * 1.2f) || !leeren()) return false;
-  if (titrierLeitung(p) && !dosiere(p, -rueckzug(p))) return false;
+  if (titrierLeitung(p) && !zieheZurueck(p)) return false;
   merkeLeer(p, false);
   return true;
 }
@@ -415,10 +426,11 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   float platz = max(TEST_ABFALL_ML, max(dyn::v[dyn::LEITUNG], mes.spuelVor * spuelMl) + mes.spuelNach * spuelMl + 2 * ROEHRCHEN_MAX_ML);
   if (beh.abfall + platz > beh.abfallMax) { fehler("Abfallbehaelter fast voll (%.0f von %.0f ml), bitte leeren", beh.abfall, beh.abfallMax); return A_FEHLER; }
   status("%s: leeren und Leitung vorfuellen", c.name); ablaufSchritt = 1;
-  float vorfuellen = rueckzug(c.titrierPumpe) + dyn::v[dyn::VORF];     // 0 = Leitung ist immer voll
+  float vorfuellen = zurueck[c.titrierPumpe] + dyn::v[dyn::VORF];      // 0 = Leitung ist noch voll
   if (!leeren(zeit.vorLeer)) return A_FEHLER;
   if (vorfuellen > 0 && (!dosiere(c.titrierPumpe, vorfuellen) || !leeren(zeit.vorLeer))) return A_FEHLER;
   // Ab hier ist die Leitung voll: bei jedem Ausgang wieder zurueckziehen
+  merkeZurueck(c.titrierPumpe, 0);
   auto lauf = [&]() -> Ausgang {
     ablaufSchritt = 2;
     // Altes Wasser aus der Probenleitung holen; was die Spuelgaenge ohnehin foerdern, zaehlt mit
@@ -499,7 +511,7 @@ static Ausgang versuch(uint8_t id, float vorlaufMl, float &endMl) {
   if (abbruch) return A_FEHLER;                    // Sofortstopp: nichts mehr bewegen
   status("%s: leeren, Leitung zurueckziehen", c.name); ablaufSchritt = 9;
   bool sauber = leeren();
-  sauber = dosiere(c.titrierPumpe, -rueckzug(c.titrierPumpe)) && sauber;
+  sauber = zieheZurueck(c.titrierPumpe) && sauber;
   sauber = sauber && (schnell || spuelen(mes.spuelNach, id));
   if (sauber && zeit.endLeer > 0 && !schnell) { status("%s: Messkammer leersaugen", c.name); sauber = leeren(zeit.endLeer); }
   if (sauber && dyn::an(dyn::SCHUTZ)) {
@@ -665,7 +677,7 @@ static bool einmessen(uint8_t p) {
   if (schritte >= n) return fehler("Nicht eingemessen: bis %.0f ml nicht bestaetigt", EINMESS_MAX_ML);
   if (ml < 0.03f) return fehler("Nicht eingemessen: zu frueh getippt");
   { Sperre s; beh.schlauch[p] = ml; }
-  if (!leeren() || (titrierLeitung(p) && !dosiere(p, -rueckzug(p)))) return false;
+  if (!leeren() || (titrierLeitung(p) && !zieheZurueck(p))) return false;
   merkeLeer(p, false);
   status("%s: Schlauch hat %.3f ml", PUMPE[p].name, ml);
   return true;
@@ -811,7 +823,7 @@ static void ausfuehren(const Auftrag &a) {
       if (!leeren() || !dosiere(a.id, 2.0f)) break;
       // Titrierleitungen muessen im Ruhezustand zurueckgezogen sein
       if (!leeren()) break;
-      if (titrierLeitung(a.id) && !dosiere(a.id, -rueckzug(a.id))) break;
+      if (titrierLeitung(a.id) && !zieheZurueck(a.id)) break;
       merkeLeer(a.id, false); status("Entlueften fertig");
       break;
     case B_LEEREN:

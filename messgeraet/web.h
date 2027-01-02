@@ -408,6 +408,7 @@ static void befehl() {
           std::swap(beh.groesse[id], beh.groesse[j]);
           std::swap(beh.schlauch[id], beh.schlauch[j]);
           std::swap(beh.leer[id], beh.leer[j]);
+          std::swap(zurueck[id], zurueck[j]); nvs.putBytes("rzug", zurueck, sizeof zurueck);
         }
         pumpen::port[j] = pumpen::port[id];
       } else if (pumpen::port[id] >= 0) { Sperre s; cfg.pumpeKal[id] = false; }   // dort haengt ein anderer, unbekannter Motor
