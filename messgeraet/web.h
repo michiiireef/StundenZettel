@@ -196,7 +196,10 @@ static void sendeStatus() {
              cfg.pumpeKal[p] ? g / cfg.schritteProMl[p] : 0.0f, (float)r / pumpen::hzVon(p), leert ? "true" : "false"); j += b;
   }
   j += ergNeu ? ",\"ergNeu\":true" : ",\"ergNeu\":false";
-  snprintf(b, sizeof b, ",\"rzug\":[%.2f,%.2f],\"vorf\":%.2f", zurueck[P_HCL], zurueck[P_EDTA], dyn::v[dyn::VORF]); j += b;
+  float stand[dyn::FELDER]; dynStand(stand);
+  const MessCfg &ms = messStand(); const ZeitCfg &zt = zeitStand();
+  j += vormerk.dynDa || vormerk.messDa ? ",\"vormerk\":true" : ",\"vormerk\":false";
+  snprintf(b, sizeof b, ",\"rzug\":[%.2f,%.2f],\"vorf\":%.2f", zurueck[P_HCL], zurueck[P_EDTA], stand[dyn::VORF]); j += b;
   j += ",\"kurven\":[";                  // je Element [Startzeit, Zustand]; Inhalt: /api/kurve?id=
   for (int i = 0; i < TESTS; i++) {
     if (kurven[i].k.zustand == K_LAEUFT) lauf = i;
@@ -209,18 +212,18 @@ static void sendeStatus() {
   { uint32_t n = jetzt(); for (int i = 0; i < TESTS; i++) { if (i) j += ','; j += (zp.h[i] && n) ? String((long)(zp.letzt[i] + zp.h[i] * 3600UL) - (long)n) : String("null"); } }
   j += "],\"mess\":{\"t\":[";
   for (int i = 0; i < TESTS; i++) {
-    auto &t = mes.t[i];
+    auto &t = ms.t[i];
     snprintf(b, sizeof b, "%s{\"smin\":%.3f,\"smax\":%.3f,\"vorlauf\":%.0f,\"umschlag\":%.2f,\"puffer\":%.2f,\"indikator\":%.2f,\"hatPuffer\":%s,\"hatIndikator\":%s,\"mlMax\":%.2f}",
              i ? "," : "", t.schrittMin, t.schrittMax, t.vorlauf * 100, t.minAenderung, t.pufferMl, t.indikatorMl,
              TEST[i].pufferPumpe >= 0 ? "true" : "false", TEST[i].indikatorPumpe >= 0 ? "true" : "false", cfg.maxMl[i]);
     j += b; fl();
   }
   snprintf(b, sizeof b, "],\"probe\":%.2f,\"spuelv\":%u,\"spueln\":%u,\"misch\":%.1f,\"ruhe\":%.1f,\"pruehr\":%.1f,\"roehrchenMax\":%.0f",
-           mes.probeMl, mes.spuelVor, mes.spuelNach, mes.mischMs / 1000.0f, mes.beruhigMs / 1000.0f, mes.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b; fl();
+           ms.probeMl, ms.spuelVor, ms.spuelNach, ms.mischMs / 1000.0f, ms.beruhigMs / 1000.0f, ms.pufferRuehrMs / 1000.0f, ROEHRCHEN_MAX_ML); j += b; fl();
   snprintf(b, sizeof b, ",\"spuelkh\":%.1f,\"spuelcm\":%.1f,\"nachlauf\":%.0f,\"vorleer\":%.1f,\"endleer\":%.1f,\"spuelr\":%.1f}",
-           zeit.spuelKh, zeit.spuelCaMg, (zeit.abpump - 1) * 100, zeit.vorLeer, zeit.endLeer, zeit.spuelRuehrS); j += b; fl();
+           zt.spuelKh, zt.spuelCaMg, (zt.abpump - 1) * 100, zt.vorLeer, zt.endLeer, zt.spuelRuehrS); j += b; fl();
   j += ",\"dyn\":{";                       // Werte und Standardwerte, Reihenfolge wie dyn::D
-  for (int i = 0; i < dyn::FELDER; i++) { snprintf(b, sizeof b, "%s\"%s\":[%.5g,%.5g]", i ? "," : "", dyn::D[i].key, dyn::v[i], dyn::D[i].std); j += b; fl(); }
+  for (int i = 0; i < dyn::FELDER; i++) { snprintf(b, sizeof b, "%s\"%s\":[%.5g,%.5g]", i ? "," : "", dyn::D[i].key, stand[i], dyn::D[i].std); j += b; fl(); }
   snprintf(b, sizeof b, "},\"kalZeit\":[%lu,%lu,%lu],\"rezept\":", (unsigned long)dyn::kalZeit[0], (unsigned long)dyn::kalZeit[1], (unsigned long)dyn::kalZeit[2]); j += b;
   text(dyn::rezept); fl();
   snprintf(b, sizeof b, ",\"led\":{\"pin\":%d,\"n\":%u,\"hell\":%u,\"an\":%s,\"zeigt\":%d,\"pins\":[2,16,17],\"von\":[%u,%u,%u],\"bis\":[%u,%u,%u],\"farbe\":[%lu,%lu,%lu]}",
@@ -263,6 +266,23 @@ static void sendeStatus() {
   web.sendContent("");
 }
 
+// Flash schreiben haelt die Schrittpulse kurz an, eine laufende Pumpe koennte Schritte verlieren. Was waehrend eines
+// Laufs gespeichert wird, kommt deshalb erst danach in den NVS.
+enum : uint8_t { N_PLAN = 1, N_HZ = 2, N_RUEHR = 4, N_ANLAUF = 8, N_REZEPT = 16, N_PH = 32, N_CFG = 64 };
+static uint8_t nvsOffen = 0;
+static void nvsNachholen() {                // nur aus loop()/Webserver
+  if (!nvsOffen || beschaeftigt) return;
+  uint8_t o = nvsOffen; nvsOffen = 0;
+  if (o & N_PLAN)   nvs.putBytes("plan1", &zp, sizeof zp);
+  if (o & N_HZ)     nvs.putBytes("hz1", pumpen::hz, sizeof pumpen::hz);
+  if (o & N_RUEHR)  nvs.putBytes("ruehr1", &ruehr, sizeof ruehr);
+  if (o & N_ANLAUF) nvs.putBytes("ranlauf", &anlauf, sizeof anlauf);
+  if (o & N_REZEPT) nvs.putString("rezept", dyn::rezept);
+  if (o & N_PH)     ph::speichern();
+  if (o & N_CFG)    speichern();
+}
+static void sichere(uint8_t was) { nvsOffen |= was; nvsNachholen(); }
+
 static void befehl() {
   String c = web.arg("cmd");
   int id = web.arg("id").toInt();
@@ -301,22 +321,22 @@ static void befehl() {
     else if (c == "phoff") { k = fabsf(w) <= 5; if (k) ph::c.off = w; }
     else if (c == "phtage") { k = w >= 0 && w <= 365; if (k) ph::c.tage = (uint16_t)w; }
     else { uint8_t an = ph::c.an, kn = ph::c.kanal; uint16_t tg = ph::c.tage; ph::standard(); ph::c.an = an; ph::c.kanal = kn; ph::c.tage = tg; k = true; }   // Kalibrierung zurück
-    if (k) ph::speichern();
+    if (k) sichere(N_PH);
     web.send(k ? 200 : 400, "text/plain", k ? "ok" : "Eingabe ungueltig oder Sonde nicht bereit");
     return;
   }
   if (c == "ranlauf") {                    // Anlaufstoss: w = ms (0 = aus), n = Prozent
     int pz = web.arg("n").toInt();
     if (!(w >= 0 && w <= RUEHR_ANLAUF_MAX_MS) || pz < 1 || pz > 100) { web.send(400, "text/plain", "Anlauf: 0 bis 2 s und 1 bis 100 %"); return; }
-    anlauf.ms = (uint16_t)w; anlauf.prozent = (uint16_t)pz; nvs.putBytes("ranlauf", &anlauf, sizeof anlauf);
+    anlauf.ms = (uint16_t)w; anlauf.prozent = (uint16_t)pz; sichere(N_ANLAUF);
     web.send(200, "text/plain", "ok"); return;
   }
   if (c == "ruehrer" || c == "rtempo" || c == "rfreq") {            // geht auch, waehrend eine Pumpe von Hand laeuft
-    if (beschaeftigt && !ruehrenErlaubt(aktuell)) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
+    if (c != "rtempo" && beschaeftigt && !ruehrenErlaubt(aktuell)) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
     if (c == "ruehrer" && (w == 0 || w == 1)) { ruehrHand = w == 1; ruehrer(ruehrHand); web.send(200, "text/plain", "ok"); return; }
     if (c == "rtempo" && w >= 1 && w <= 100) {
-      ruehr.prozent = (uint8_t)w; nvs.putBytes("ruehr1", &ruehr, sizeof ruehr);
-      if (ruehrHand) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
+      ruehr.prozent = (uint8_t)w; sichere(N_RUEHR);
+      if (ruehrAn) ledcWrite(ruehr.pin, ruehr.prozent * 255 / 100);
       web.send(200, "text/plain", "ok"); return;
     }
     if (c == "rfreq" && w >= RUEHR_HZ_MIN && w <= RUEHR_HZ_MAX) {
@@ -331,7 +351,9 @@ static void befehl() {
     abbruch = true;
     for (int i = 0; i < 200 && beschaeftigt; i++) delay(10);
   }
-  if (beschaeftigt) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
+  // Reine Einstellungen gehen auch waehrend eines Laufs; dyn und mess gelten dann ab der naechsten Messung
+  bool einstellung = c == "dyn" || c == "mess" || c == "plan" || c == "intervall" || c == "max" || c == "rezept" || c == "warn" || c == "abfallmax" || c == "tempo";
+  if (beschaeftigt && !einstellung) { web.send(409, "text/plain", "Geraet arbeitet gerade"); return; }
 
   if (pOk && (c == "kallauf" || c == "mansek" || c == "dauer" || c == "manuell" || c == "testml" || c == "entlueften" || c == "wechsel" || c == "schlauch" || c == "einmessen")) {
     bool ohneKal = c == "kallauf" || c == "mansek" || c == "dauer";  // gleich sagen, was fehlt, statt "ok"
@@ -378,7 +400,7 @@ static void befehl() {
     float h = w * spm / 60.0f;
     if (h > pumpen::HZ_MAX && h < pumpen::HZ_MAX * 1.1f) h = pumpen::HZ_MAX;   // gerundeter Hoechstwert aus der App
     ok = pOk && cfg.pumpeKal[id] && h >= pumpen::HZ_MIN && h <= pumpen::HZ_MAX;
-    if (ok) { pumpen::hz[id] = (uint16_t)lroundf(h); nvs.putBytes("hz1", pumpen::hz, sizeof pumpen::hz); }
+    if (ok) { pumpen::hz[id] = (uint16_t)lroundf(h); sichere(N_HZ); }
   }
   else if (c == "port") {                 // w = Port-Index, -1 = keiner; belegter Port wird getauscht
     int k = (int)w;
@@ -454,17 +476,17 @@ static void befehl() {
   else if (c == "ref")         ok = tOk && kalibriereTest(id, w);
   else if (c == "max")       {
     float platz = 0;
-    if (tOk) platz = platzMl(mes, id);
+    if (tOk) { float d[dyn::FELDER]; dynStand(d); platz = min(platzMl(mes, id), platzMl(messStand(), id, d)); }
     ok = tOk && w >= 0.5f && w <= platz;
     if (ok) { Sperre s; cfg.maxMl[id] = w; }
   }
   else if (c == "intervall") {             // alle drei Tests gleich (alte Weboberflaeche)
     ok = w >= 0 && w <= 168;
-    if (ok) { Sperre s; cfg.intervallH = (uint16_t)w; for (int i = 0; i < TESTS; i++) zp.h[i] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
+    if (ok) { Sperre s; cfg.intervallH = (uint16_t)w; for (int i = 0; i < TESTS; i++) zp.h[i] = (uint16_t)w; } sichere(N_PLAN);
   }
   else if (c == "plan") {                  // Intervall eines Tests in Stunden, 0 = aus
     ok = tOk && w >= 0 && w <= 720;
-    if (ok) { zp.h[id] = (uint16_t)w; nvs.putBytes("plan1", &zp, sizeof zp); }
+    if (ok) { zp.h[id] = (uint16_t)w; sichere(N_PLAN); }
   }
   else if (c == "leitungvoll") {           // Nutzer sieht: die Titrierleitung ist bis zum Schlauchende voll
     ok = pOk && titrierLeitung((uint8_t)id);
@@ -474,29 +496,27 @@ static void befehl() {
   else if (c == "rezept") {                // Notiz; Steuerzeichen werden zu Leerzeichen
     String t = web.arg("text"); for (unsigned i = 0; i < t.length(); i++) if ((uint8_t)t[i] < 32) t.setCharAt(i, ' ');
     ok = t.length() < sizeof dyn::rezept;
-    if (ok) { { Sperre s; strlcpy(dyn::rezept, t.c_str(), sizeof dyn::rezept); } nvs.putString("rezept", dyn::rezept); }
+    if (ok) { { Sperre s; strlcpy(dyn::rezept, t.c_str(), sizeof dyn::rezept); } sichere(N_REZEPT); }
   }
   else if (c == "dyn") {                   // beliebige Felder aus dyn::D; alles oder nichts
-    float alt[dyn::FELDER], neu[dyn::FELDER]; memcpy(alt, dyn::v, sizeof alt); memcpy(neu, alt, sizeof neu);
-    bool da = false;
+    float neu[dyn::FELDER]; dynStand(neu);
+    bool da[dyn::FELDER] = {}, eins = false;
     for (int i = 0; i < dyn::FELDER; i++) if (web.hasArg(dyn::D[i].key) && web.arg(dyn::D[i].key).length()) {
-      String t = web.arg(dyn::D[i].key); t.replace(',', '.'); neu[i] = t.toFloat(); da = true;
+      String t = web.arg(dyn::D[i].key); t.replace(',', '.'); neu[i] = t.toFloat(); da[i] = eins = true;
     }
-    ok = da && dyn::gueltig(neu);
+    ok = eins && dyn::gueltig(neu) && messGueltig(messStand(), neu) && zeitGueltig(zeitStand(), neu);   // Restwasser kann den Platz im Roehrchen sprengen
     if (ok) {
-      Sperre s;
-      memcpy(dyn::v, neu, sizeof neu);
-      ok = messGueltig(mes) && zeitGueltig(zeit);          // Restwasser kann den Platz im Roehrchen sprengen
-      if (!ok) memcpy(dyn::v, alt, sizeof alt);
-      else for (int i = 0; i < TESTS; i++) cfg.maxMl[i] = min(cfg.maxMl[i], platzMl(mes, i));
+      for (int i = 0; i < dyn::FELDER; i++) if (da[i]) { vormerk.feld[i] = true; vormerk.v[i] = neu[i]; }
+      vormerk.dynDa = true;
+      vormerkUebernehmen();
     }
-    if (ok) nvs.putBytes("dyn1", dyn::v, sizeof dyn::v);
   }
   else if (c == "mess" || c == "messreset") {   // Messeinstellungen; id = Test, 9 = nur allgemeine
-    MessCfg m = mes; ZeitCfg z = zeit;
-    if (c == "messreset") { messStandard(); MessCfg st = mes; mes = m; m = st; z = ZEIT_STANDARD; ok = true;
-      { Sperre s; for (int i = 0; i < dyn::LEITUNG; i++) dyn::v[i] = dyn::D[i].std; dyn::v[dyn::RUECK] = dyn::D[dyn::RUECK].std; }     // Leitung, Konzentration und Offsets bleiben
-      nvs.putBytes("dyn1", dyn::v, sizeof dyn::v); }
+    MessCfg m = messStand(); ZeitCfg z = zeitStand();
+    float d[dyn::FELDER]; dynStand(d);
+    if (c == "messreset") { messStandard(); m = mes; z = ZEIT_STANDARD; ok = true;
+      { Sperre s; for (int i = 0; i < dyn::LEITUNG; i++) dyn::v[i] = dyn::D[i].std; dyn::v[dyn::RUECK] = dyn::D[dyn::RUECK].std; dyn::v[dyn::DURCH] = dyn::D[dyn::DURCH].std; }     // Leitung, Konzentration und Offsets bleiben
+      dynStand(d); nvs.putBytes("dyn1", dyn::v, sizeof dyn::v); }
     else {
       ok = tOk || id == 9;
       auto da = [](const char *k) { return web.hasArg(k) && web.arg(k).length() > 0; };
@@ -525,9 +545,11 @@ static void befehl() {
         if (da("pruehr")) m.pufferRuehrMs = (uint16_t)(f("pruehr") * 1000);
       }
     }
-    ok = ok && messGueltig(m) && zeitGueltig(z);
-    for (int i = 0; ok && i < TESTS; i++) cfg.maxMl[i] = min(cfg.maxMl[i], platzMl(m, i));
-    if (ok) { { Sperre s; mes = m; zeit = z; } nvs.putBytes("mes1", &mes, sizeof mes); nvs.putBytes("zeit1", &zeit, sizeof zeit); }
+    ok = ok && messGueltig(m, d) && zeitGueltig(z, d);
+    if (ok) {
+      vormerk.m = m; vormerk.z = z; vormerk.messDa = true;
+      vormerkUebernehmen();
+    }
   }
   else if (c.startsWith("led")) {
     leds::Cfg x = leds::c;
@@ -557,7 +579,7 @@ static void befehl() {
       return;
     }
   }
-  if (ok && !beschaeftigt) speichern();
+  if (ok) sichere(N_CFG);
   if (ok) web.send(200, "text/plain", "ok");
   else web.send(400, "text/plain", "Eingabe ungueltig oder unplausibel");
 }

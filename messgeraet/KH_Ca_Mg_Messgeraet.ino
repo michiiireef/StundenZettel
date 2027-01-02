@@ -36,6 +36,8 @@ void loop() {
   leds::schritt();
   ph::schritt();
   diagnose::schritt();
+  vormerkUebernehmen();
+  nvsNachholen();
   static uint32_t t = 0;
   if (millis() - t > 10000) {               // Automatik
     t = millis();

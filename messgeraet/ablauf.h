@@ -108,11 +108,11 @@ static bool fehler(const char *fmt, ...) { va_list a; va_start(a, fmt); setText(
 struct ZeitCfg { float spuelKh, spuelCaMg, abpump, vorLeer, endLeer, spuelRuehrS; };
 static const ZeitCfg ZEIT_STANDARD = { SPUEL_ML, SPUEL_ML, ABPUMP_FAKTOR, VORLEER_ML, ENDLEER_ML, 3.0f };
 static ZeitCfg zeit = ZEIT_STANDARD;
-static bool zeitGueltig(const ZeitCfg &z) {
+static bool zeitGueltig(const ZeitCfg &z, const float *d = dyn::v) {
   return z.spuelKh >= 2 && z.spuelKh <= ROEHRCHEN_MAX_ML - 1 && z.spuelCaMg >= 2 && z.spuelCaMg <= ROEHRCHEN_MAX_ML - 1
       && z.abpump >= 1.099f && z.abpump <= 2.001f && z.vorLeer >= 0 && z.vorLeer <= 50 && z.endLeer >= 0 && z.endLeer <= 50
       && z.spuelRuehrS >= 0 && z.spuelRuehrS <= 30
-      && dyn::v[dyn::REST] + max(z.spuelKh, z.spuelCaMg) <= ROEHRCHEN_MAX_ML && dyn::v[dyn::REST] + dyn::v[dyn::SCHUTZ_ML] <= ROEHRCHEN_MAX_ML;
+      && d[dyn::REST] + max(z.spuelKh, z.spuelCaMg) <= ROEHRCHEN_MAX_ML && d[dyn::REST] + d[dyn::SCHUTZ_ML] <= ROEHRCHEN_MAX_ML;
 }
 
 inline void messStandard() {
@@ -124,8 +124,8 @@ inline void messStandard() {
   mes.mischMs = MISCH_MS; mes.beruhigMs = BERUHIG_MS; mes.pufferRuehrMs = 8000;
 }
 // Platz zum Titrieren: Roehrchen minus Restwasser, Probe, Puffer und Indikator
-static float platzMl(const MessCfg &m, uint8_t i) { return ROEHRCHEN_MAX_ML - dyn::v[dyn::REST] - m.probeMl - m.t[i].pufferMl - m.t[i].indikatorMl; }
-inline bool messGueltig(const MessCfg &m) {
+static float platzMl(const MessCfg &m, uint8_t i, const float *d = dyn::v) { return ROEHRCHEN_MAX_ML - d[dyn::REST] - m.probeMl - m.t[i].pufferMl - m.t[i].indikatorMl; }
+inline bool messGueltig(const MessCfg &m, const float *d = dyn::v) {
   if (!(m.probeMl >= 2 && m.probeMl <= 8) || m.spuelVor > 5 || m.spuelNach > 5) return false;
   if (m.mischMs < 300 || m.mischMs > 20000 || m.beruhigMs > 10000 || m.pufferRuehrMs < 1000 || m.pufferRuehrMs > 30000) return false;
   for (int i = 0; i < TESTS; i++) {
@@ -133,7 +133,7 @@ inline bool messGueltig(const MessCfg &m) {
     if (!(t.schrittMin >= 0.002f && t.schrittMin <= t.schrittMax && t.schrittMax <= 0.5f)) return false;
     if (!(t.vorlauf >= 0 && t.vorlauf <= 0.95f) || !(t.minAenderung >= 0.03f && t.minAenderung <= 0.6f)) return false;
     if (!(t.pufferMl >= 0 && t.pufferMl <= 2) || !(t.indikatorMl >= 0 && t.indikatorMl <= 1)) return false;
-    if (platzMl(m, i) < 0.5f) return false;   // Platz zum Titrieren
+    if (platzMl(m, i, d) < 0.5f) return false;   // Platz zum Titrieren
   }
   return true;
 }
@@ -928,9 +928,30 @@ static void arbeitsTask(void *) {
     beschaeftigt = false; ablaufSchritt = 0; planMaske = 0; planFertig = 0;
   }
 }
+// Messeinstellungen, die waehrend eines Laufs gespeichert wurden: gelten erst danach, damit sich eine laufende
+// Messung nicht mittendrin aendert. Alles hier nur aus loop()/Webserver aufrufen.
+static struct { bool feld[dyn::FELDER], dynDa, messDa; float v[dyn::FELDER]; MessCfg m; ZeitCfg z; } vormerk = {};
+static void dynStand(float *z) { for (int i = 0; i < dyn::FELDER; i++) z[i] = vormerk.feld[i] ? vormerk.v[i] : dyn::v[i]; }
+static const MessCfg &messStand() { return vormerk.messDa ? vormerk.m : mes; }
+static const ZeitCfg &zeitStand() { return vormerk.messDa ? vormerk.z : zeit; }
+static void vormerkUebernehmen() {
+  if (beschaeftigt || !(vormerk.dynDa || vormerk.messDa)) return;
+  float d[dyn::FELDER]; dynStand(d);
+  MessCfg m = messStand(); ZeitCfg z = zeitStand();
+  if (dyn::gueltig(d) && messGueltig(m, d) && zeitGueltig(z, d)) {
+    Sperre s;
+    memcpy(dyn::v, d, sizeof d); mes = m; zeit = z;
+    for (int i = 0; i < TESTS; i++) cfg.maxMl[i] = min(cfg.maxMl[i], platzMl(mes, i));
+  }
+  memset(&vormerk, 0, sizeof vormerk);
+  nvs.putBytes("dyn1", dyn::v, sizeof dyn::v);
+  nvs.putBytes("mes1", &mes, sizeof mes); nvs.putBytes("zeit1", &zeit, sizeof zeit);
+  speichern();
+}
 // Nur aus loop()/Webserver aufrufen
 static bool beauftrage(Befehl b, uint8_t id = 0, uint32_t wert = 0) {
   if (beschaeftigt) return false;
+  vormerkUebernehmen();
   aktuell = b; beschaeftigt = true;
   Auftrag a{ b, id, wert };
   if (xQueueSend(auftraege, &a, 0) == pdTRUE) return true;

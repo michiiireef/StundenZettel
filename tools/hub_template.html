@@ -1030,6 +1030,7 @@ function mgCmd(c,id,w,x){
   if(p&&p.port<0){toast('„'+p.name+'“ hat keinen Port – in der Portverwaltung einen wählen');return}
   if(p&&!p.kal&&(c=='testml'||c=='manuell')){toast('„'+p.name+'“ erst kalibrieren');return}
   if(M.laeuft){toast('Gerät ist gerade beschäftigt');return}}
+ if((c=='dyn'||c=='mess')&&M&&M.laeuft){if(fwNewer('1.14.21',M.fw)){toast('Speichern während des Laufs geht ab Firmware 1.14.21');return}toast('Wird gespeichert und gilt ab der nächsten Messung')}
  if(mU&&A.meterCmd)A.meterCmd(mU,c,+id||0,String(w??0),JSON.stringify(x||{}))}
 // Messungen bewegen Pumpen und Chemie: immer erst nachfragen
 function mgRun(c,id){const kf=mgKonf();
@@ -1168,7 +1169,7 @@ function mgDy(s){const box=$('#mDy');box.style.display=s.dyn?'':'none';if(!s.dyn
   const a=Math.abs(d[0]-d[1])>1e-6,t=$('#mDs'+x[0]);t.textContent='Standard: '+mDv(d[1])+(x[3]?' '+x[3]:'')+(a?' · angepasst':'');t.style.color=a?'var(--warn)':'var(--mut)'}));
  const k=s.tests&&s.tests[0];if(k&&k.ok)mgSet('#mDg',mDv((+k.wert).toFixed(2)));mgSet('#mDr',s.rezept||'');
  $('#mDk').textContent='Zuletzt kalibriert: '+['KH','Ca','Mg'].map((n,i)=>n+' '+(s.kalZeit&&s.kalZeit[i]?agoTxt(s.kalZeit[i]):'noch nie')).join(' · ');
- const w=$('#mDyW');w.style.display=s.warten?'':'none';w.textContent=s.warten||'';$('#mDyE').disabled=!!s.laeuft;$('#mDyS').textContent=s.laeuft?s.status||'':(s.fehler?'Fehler: '+s.fehler:'')}
+ const w=$('#mDyW');w.style.display=s.warten?'':'none';w.textContent=s.warten||'';$('#mDyE').disabled=!!s.laeuft;$('#mDyS').textContent=s.vormerk?'Gespeichert, gilt ab der nächsten Messung':s.laeuft?s.status||'':(s.fehler?'Fehler: '+s.fehler:'')}
 function mgDyS(g){const x={};for(const f of MDY.find(q=>q[0]==g)[3]){if(f[3]=='x'||!M||!M.dyn||!M.dyn[f[0]])continue;const v=mgNum('#mD'+f[0]).trim();if(!/^-?\d+(\.\d+)?$/.test(v)){toast(f[1]+': Zahl eintragen');return}x[f[0]]=v}
  mgCmd('dyn',0,0,x);MDY.find(q=>q[0]==g)[3].forEach(f=>mgClean('#mD'+f[0]))}
 function mgEinL(){if(M&&fwNewer('1.14.16',M.fw)){toast('Erst die Firmware 1.14.16 installieren: davor kann das Röhrchen beim Einmessen überlaufen');return}if(confirm('Probenleitung einmessen?\n\nDie Abwasserpumpe leert zuerst das Röhrchen, dann läuft die Probenpumpe rückwärts und danach vorwärts. Das Gerät erkennt nicht selbst, wann Wasser ankommt: Bleib dabei und tippe sofort.'))mgCmd('einmessen',0,0)}
