@@ -58,8 +58,7 @@ static volatile bool ruehrHand = false;     // von Hand eingeschaltet, laeuft bi
 static struct { uint8_t pin, prozent; } ruehr = { PIN_RUEHRER, RUEHR_PROZENT };
 static uint16_t ruehrHz = RUEHR_HZ;          // PWM-Frequenz, eigener NVS-Schluessel "ruehrhz"
 static bool ruehrAn = false;                 // laeuft gerade (kein zweiter Anlaufstoss)
-static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: aus NVS "rohr", sonst unbekannt = voll
-static volatile bool leert = false, leerOk = false;   // leeren() laeuft; Nutzer meldet "Roehrchen ist schon leer"
+static float roehrchenMl = ROEHRCHEN_MAX_ML; // nach dem Einschalten: unbekannt = voll
 // Messablauf fuer die App: 0 = keiner, 1 Vorfuellen, 2 Spuelen, 3 Probe, 4 Puffer/Ruehren, 5 Leerwert,
 // 6 Indikator, 7 Vorlauf, 8 Feinschritte, 9 Leeren/Zurueckziehen/Spuelen
 static volatile uint8_t ablaufSchritt = 0;
@@ -201,9 +200,6 @@ static void laden() {
   if (nvs.getBytesLength("dc1") == sizeof pumpen::dc) nvs.getBytes("dc1", pumpen::dc, sizeof pumpen::dc);
   pumpen::enHigh = nvs.getBool("enp", false);
   messStandard();
-  roehrchenMl = nvs.getFloat("rohr", -1);          // -1: noch nie gespeichert
-  const bool rohrNeu = roehrchenMl < 0;
-  if (!(roehrchenMl >= 0 && roehrchenMl <= ROEHRCHEN_MAX_ML)) roehrchenMl = ROEHRCHEN_MAX_ML;
   dyn::standard(dyn::v);
   { size_t n = nvs.getBytesLength("dyn1"); if (n && n <= sizeof dyn::v) nvs.getBytes("dyn1", dyn::v, n); }
   if (!dyn::gueltig(dyn::v)) dyn::standard(dyn::v);
@@ -212,8 +208,6 @@ static void laden() {
   if (nvs.getBytesLength("mes1") == sizeof mes) nvs.getBytes("mes1", &mes, sizeof mes);
   if (nvs.getBytesLength("zeit1") == sizeof zeit) nvs.getBytes("zeit1", &zeit, sizeof zeit);
   if (!zeitGueltig(zeit)) zeit = ZEIT_STANDARD;
-  // "Vor der Messung abpumpen" = 0 heisst: der Nutzer haelt das Roehrchen fuer leer. Nur solange kein Stand gespeichert ist
-  if (rohrNeu && zeit.vorLeer <= 0) roehrchenMl = dyn::v[dyn::REST];
   if (!messGueltig(mes)) messStandard();
   if (nvs.getBytesLength("plan1") == sizeof zp) nvs.getBytes("plan1", &zp, sizeof zp);
   else for (int i = 0; i < TESTS; i++) { zp.h[i] = cfg.intervallH; zp.letzt[i] = cfg.letzterLauf; }   // alte Einstellung uebernehmen
@@ -250,7 +244,7 @@ static bool fahreSchritte(uint8_t p, uint32_t schritte, bool rueck, uint32_t *ge
   while (pumpen::laeuft) {
     if (abbruch) { pumpen::stopp(); if (gefahren) *gefahren = schritte - pumpen::rest; return fehler("Abgebrochen"); }
     if (millis() - t0 > limit) { pumpen::stopp(); return fehler("Pumpe %s: Zeitlimit", PUMPE[p].name); }
-    if ((gefahren && weiter && !leert) || (leert && leerOk)) pumpen::stopp();
+    if (gefahren && weiter) pumpen::stopp();
     delay(2);
   }
   if (gefahren) *gefahren = schritte - pumpen::rest;
@@ -275,16 +269,7 @@ static bool dosiere(uint8_t p, float ml) {        // ml < 0 = zurueckziehen
 // Pumpt immer mindestens den gebuchten Inhalt (+ Zuschlag) ab, sonst stimmt der Ueberlaufschutz nicht
 static bool leeren(float mindestMl = VORLEER_ML) {
   float ml = max(roehrchenMl * zeit.abpump, mindestMl);
-  uint32_t n = lroundf(ml * cfg.schritteProMl[P_ABWASSER]), gefahren = 0;
-  leerOk = false; leert = true;
-  bool ok = n == 0 || fahreSchritte(P_ABWASSER, n, false, &gefahren);
-  leert = false;
-  if (!ok) {                                       // abgebrochen: was schon abgepumpt ist, zaehlt (vorsichtig gerechnet)
-    float weg = min(roehrchenMl, gefahren / cfg.schritteProMl[P_ABWASSER] / zeit.abpump);
-    { Sperre s; beh.abfall += weg; }
-    roehrchenMl -= weg;
-    return false;
-  }
+  if (!dosiere(P_ABWASSER, ml)) return false;
   { Sperre s; beh.abfall += max(0.0f, roehrchenMl - dyn::v[dyn::REST]); }
   roehrchenMl = dyn::v[dyn::REST];
   return true;
@@ -669,13 +654,20 @@ static bool einmessenLeitung() {
   { Frage f("Leitung ist leer"); if (!fahreSchritte(P_PROBE, n, true, &zurueck)) return false; }
   if (!warte(500)) return false;
   status("Probenleitung 2/2: beobachten, wann Wasser im Roehrchen ankommt");
-  // Ohne Antippen hoechstens 5 ml mehr als zurueckgedrueckt wurde, damit nichts ueberlaeuft
+  // In Portionen foerdern und nach jeder abpumpen: wie viel Wasser wirklich in der Leitung fehlte, ist unbekannt.
+  // So passt es auch dann ins Roehrchen, wenn niemand tippt oder viel zu weit zurueckgedrueckt wurde.
   uint32_t grenze = min(n, zurueck + (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE]));
-  roehrchenMl = ROEHRCHEN_MAX_ML;                   // bis zum Leeren unbekannt
-  bool ok;
-  { Frage f("Wasser ist im Roehrchen"); ok = fahreSchritte(P_PROBE, grenze, false, &vor); }
-  if (!ok) return false;
-  if (vor >= grenze) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  {
+    Frage f("Wasser ist im Roehrchen");
+    while (vor < grenze && !weiter) {
+      uint32_t teil = min(grenze - vor, (uint32_t)lroundf(5 * cfg.schritteProMl[P_PROBE])), g = 0;
+      roehrchenMl = min(ROEHRCHEN_MAX_ML, roehrchenMl + teil / cfg.schritteProMl[P_PROBE]);
+      if (!fahreSchritte(P_PROBE, teil, false, &g)) return false;
+      vor += g;
+      if (!weiter && !leeren()) return false;
+    }
+    if (!weiter) return fehler("Probenleitung nicht eingemessen: nicht bestaetigt");
+  }
   float ml = vor / cfg.schritteProMl[P_PROBE];
   if (ml < 0.1f) return fehler("Probenleitung nicht eingemessen: zu frueh getippt");
   { Sperre s; dyn::v[dyn::LEITUNG] = ml; }
@@ -852,10 +844,7 @@ static void bearbeiten(const Auftrag &a) {
   abbruch = false; { Sperre s; fehler_[0] = 0; }
   if (!ruehrenErlaubt(a.b)) { ruehrHand = false; ruehrer(false); }
   if (a.b != B_LIVE && a.b != B_SENSOR) pumpen::treiberWach(pumpen::wachAuftrag, true);
-  const bool bewegt = a.b != B_LIVE && a.b != B_SENSOR;
-  if (bewegt) nvs.putFloat("rohr", ROEHRCHEN_MAX_ML);     // Strom weg mitten im Auftrag: Stand unbekannt
   ausfuehren(a);
-  if (bewegt) nvs.putFloat("rohr", roehrchenMl);          // sonst bleibt der Stand ueber einen Neustart bekannt
   if (a.b != B_LIVE && a.b != B_SENSOR) speichern();      // Fuellstaende
   if (!ruehrHand) ruehrer(false);
   sensor.led(false); pumpen::stopp();
